@@ -20,7 +20,16 @@ Rien à faire : chaque changement poussé sur la branche `main` (par exemple par
 
 ## Modifier le studio depuis l'application
 
-Tout se fait dans le panneau : déplacer les meubles à la souris (les réglages de l'objet sélectionné s'affichent en haut), les faire pivoter (touche R), changer les tailles, les couleurs et les lumières. L'agencement est enregistré automatiquement sur l'ordinateur.
+L'écran est organisé comme un logiciel de conception :
+
+- **barre du haut** : nom du plan, Nouveau / Ouvrir / Enregistrer, Annuler / Rétablir (Ctrl+Z, Ctrl+Y), et les modes **Vue 3D**, **Promenade** (à hauteur d'yeux) et **Plan électrique** ;
+- **onglets à gauche** : **Objets** (tous les éléments par pièce : un clic sélectionne l'objet et y amène la vue ; l'œil le masque, le cadenas verrouille sa position ; propositions d'agencement), **Éclairage**, **Finitions** (sols et murs) et **Structure** (faux plafonds, coffrage du lit, entrée) ; touches 1 à 4 ;
+- **vue 3D au centre** : glisser pour tourner, clic droit pour déplacer la vue, molette pour zoomer vers le curseur, double-clic pour centrer ; en haut, les boutons **Tout / Salle / Cuisine / Salle de bain**, la vue de dessus (T), la rotation et le zoom ;
+- **déplacer un meuble** : clic pour le sélectionner, puis le faire glisser (un meuble non sélectionné ne bouge jamais) ; flèches pour l'ajuster de 1 cm (Maj : 10 cm), R pour le faire pivoter, L pour le verrouiller, Suppr pour supprimer un élément du décor ; actions rapides en bas (lit, portes, table, canapé) ;
+- **propriétés à droite** : dimensions, finitions et options de l'élément sélectionné ;
+- **barre d'état** : les gestes possibles à chaque instant. F1 affiche tous les raccourcis.
+
+L'agencement est enregistré automatiquement sur l'ordinateur.
 
 Les plans se gèrent dans le menu **Fichier** et sont enregistrés dans un **dépôt GitHub privé** : on retrouve les mêmes plans sur tous ses PC.
 
@@ -28,7 +37,7 @@ Les plans se gèrent dans le menu **Fichier** et sont enregistrés dans un **dé
 - **Ouvrir…** (Ctrl+O) : liste des plans, pour en ouvrir un ou le **supprimer** ;
 - **Enregistrer** (Ctrl+S) et **Enregistrer sous…** (Ctrl+Maj+S).
 
-Dans un navigateur, ce sont les boutons de la section « Mes plans » du panneau.
+Dans un navigateur, ce sont les mêmes boutons, dans la barre du haut.
 
 ### Connexion à GitHub
 

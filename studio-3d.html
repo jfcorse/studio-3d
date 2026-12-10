@@ -4,550 +4,819 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Studio 3,73 × 4,04 m en 3D</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* ======================================================================
+   Interface : barre du haut, barre latérale à onglets, vue 3D, inspecteur
+   de l'élément sélectionné, barre d'état.
+   ====================================================================== */
 :root{
-  --bg:#dfe4e6; --ink:#1f2a2e; --muted:#56666c; --panel:rgba(255,255,255,.88);
-  --line:#c4cdd1; --accent:#2f6f73; --accent-ink:#ffffff;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e3e8ea;                 /* fond de la vue 3D (lu par syncBg) */
+  --chrome:#f6f7f8; --surface:#ffffff; --surface-2:#f1f3f4; --hover:#eaeef0;
+  --ink:#1b2427; --muted:#5b696e; --faint:#8b989c;
+  --line:#e0e5e7; --line-strong:#c9d1d4;
+  --accent:#2f6f73; --accent-ink:#ffffff; --accent-soft:#e2eeee; --accent-line:#9cc4c5;
+  --danger:#b4533c; --panel:rgba(255,255,255,.94);
+  --shadow:0 1px 2px rgba(16,24,28,.06),0 6px 20px rgba(16,24,28,.10);
+  --top:48px; --status:26px; --rail:60px; --side:320px; --insp:312px;
+  color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#1a2023; --ink:#e6ecee; --muted:#9aa9ae; --panel:rgba(28,36,40,.9);
-    --line:#39464b; --accent:#86c7c6; --accent-ink:#0f1a1c;
+    --bg:#1a2023; --chrome:#14191b; --surface:#1c2326; --surface-2:#242d30; --hover:#2a3438;
+    --ink:#e6ecee; --muted:#9aa9ae; --faint:#74858a; --line:#2b3538; --line-strong:#3b474b;
+    --accent:#86c7c6; --accent-ink:#0f1a1c; --accent-soft:#213638; --accent-line:#3f6b6c;
+    --panel:rgba(28,35,38,.94); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#1a2023; --ink:#e6ecee; --muted:#9aa9ae; --panel:rgba(28,36,40,.9);
-  --line:#39464b; --accent:#86c7c6; --accent-ink:#0f1a1c;
+  --bg:#1a2023; --chrome:#14191b; --surface:#1c2326; --surface-2:#242d30; --hover:#2a3438;
+  --ink:#e6ecee; --muted:#9aa9ae; --faint:#74858a; --line:#2b3538; --line-strong:#3b474b;
+  --accent:#86c7c6; --accent-ink:#0f1a1c; --accent-soft:#213638; --accent-line:#3f6b6c;
+  --panel:rgba(28,35,38,.94); color-scheme:dark;
 }
-*,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);overflow:hidden;
-  font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-#scene{position:fixed;inset:0}
-#scene canvas{display:block;width:100%;height:100%;touch-action:none}
-.panel{
-  position:fixed;left:16px;bottom:0;
-  margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));
-  width:min(360px,calc(100vw - 32px));
-  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:14px;padding:16px 18px 14px;
-  max-height:calc(100% - 32px - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;   /* laisse la place de la barre d'icônes */
+body{
+  background:var(--chrome);color:var(--ink);overflow:hidden;
+  font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  display:grid;grid-template-rows:var(--top) minmax(0,1fr) var(--status);
+  grid-template-columns:var(--rail) auto minmax(0,1fr) auto;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
 }
-.swatches{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 10px}
-.sw{width:28px;height:28px;border-radius:50%;padding:0;border:1px solid var(--line);background:var(--c);cursor:pointer}
-.sw[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px;background:var(--c)}
-.swatches input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer}
-.swlabel{font-size:.78rem;color:var(--muted);margin:0 0 5px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+svg.i .fill,svg.i.fill{fill:currentColor;stroke:none}
+[hidden]{display:none!important}
+
+/* ---------- boutons ---------- */
+button{
+  font:inherit;font-weight:500;cursor:pointer;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;
+  padding:5px 11px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background .12s,border-color .12s,color .12s,box-shadow .12s;
+}
+button:hover{background:var(--hover)}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+button:disabled{opacity:.42;cursor:default;background:var(--surface)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.pri:hover{filter:brightness(1.07)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button.ghost:hover{background:var(--hover);color:var(--ink)}
+button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+button.danger:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.ib{width:32px;height:32px;min-height:0;padding:0;border-color:transparent;background:transparent;color:var(--muted)}
+.ib:hover{color:var(--ink)}
+.ib[aria-pressed="true"]{border-color:transparent}
+kbd{font:600 11px/1 "Segoe UI",system-ui,sans-serif;padding:2px 5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;background:var(--surface);color:var(--muted);white-space:nowrap}
+
+/* ---------- barre du haut ---------- */
+.topbar{grid-row:1;grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 10px 0 0;
+  background:var(--chrome);border-bottom:1px solid var(--line);min-width:0;z-index:30}
+.brand{width:var(--rail);display:flex;justify-content:center;flex:none}
+.brand .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.doc{display:flex;flex-direction:column;min-width:0;max-width:260px;margin-right:6px;line-height:1.2}
+.doc .app{font-size:11px;color:var(--muted)}
+.doc .name{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc .state{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+.doc .state.dirty{color:var(--danger)}
+.tsep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
+.tgroup{display:flex;align-items:center;gap:2px;flex:none}
+.spacer{flex:1;min-width:8px}
+.modes{display:flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
+.modes button{border:0;background:transparent;color:var(--muted);min-height:30px;padding:4px 12px;border-radius:6px}
+.modes button:hover{color:var(--ink);background:transparent}
+.modes button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.modes button svg.i{width:18px;height:18px}
+.menu{position:fixed;z-index:60;min-width:230px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:var(--shadow);padding:4px}
+.menu button{width:100%;justify-content:flex-start;border:0;background:transparent;border-radius:5px;padding:6px 10px}
+.menu button:hover{background:var(--hover)}
+.menu button kbd{margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+
+/* ---------- rail d'onglets ---------- */
+.rail{grid-row:2;grid-column:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;
+  background:var(--chrome);border-right:1px solid var(--line);z-index:25}
+.rail button{width:52px;min-height:0;height:52px;flex-direction:column;gap:3px;padding:0;border:0;background:transparent;color:var(--muted);border-radius:8px;font-size:10.5px;font-weight:500;position:relative}
+.rail button:hover{background:var(--hover);color:var(--ink)}
+.rail button[aria-selected="true"]{color:var(--accent);background:var(--accent-soft)}
+.rail button[aria-selected="true"]::before{content:"";position:absolute;left:-4px;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--accent)}
+.rail svg.i{width:22px;height:22px}
+.rail .grow{flex:1}
+
+/* ---------- panneau latéral ---------- */
+.side{grid-row:2;grid-column:2;width:var(--side);display:flex;flex-direction:column;min-height:0;
+  background:var(--surface);border-right:1px solid var(--line);z-index:20}
+body.side-closed .side{display:none}
+.pane{display:none;flex-direction:column;min-height:0;flex:1}
+.pane.on{display:flex}
+.ph{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:14px;font-weight:600;flex:1}
+.pbody{overflow-y:auto;flex:1;min-height:0}
+.group{padding:14px 16px 16px;border-bottom:1px solid var(--line)}
+.group:last-child{border-bottom:0}
+.group>h3,.ih3{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.search{position:relative;padding:10px 12px 6px}
+.search input{width:100%;font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px 6px 30px}
+.search svg{position:absolute;left:21px;top:17px;width:16px;height:16px;color:var(--faint)}
+
+/* liste des objets */
+.olist{padding:2px 6px 8px}
+.oroom{display:flex;align-items:center;gap:6px;margin:14px 0 4px;padding:10px 8px 6px 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--hover);border-top:2px solid var(--accent);border-radius:0 0 6px 6px}
+.oroom:first-child{margin-top:0}
+.oroom span{flex:1}
+.orow{display:flex;align-items:center;border-radius:6px;min-height:30px}
+.orow:hover{background:var(--hover)}
+.orow.sel{background:var(--accent-soft)}
+.orow.sel .oname{color:var(--accent);font-weight:600}
+.orow .oname{flex:1;min-width:0;border:0;background:transparent;justify-content:flex-start;padding:5px 6px 5px 10px;min-height:30px;font-weight:400;text-align:left;border-radius:6px}
+.orow .oname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .oname:hover{background:transparent}
+.orow .oname[aria-disabled="true"]{cursor:default}
+.orow.off .oname{color:var(--faint)}
+.orow.gone .oname span{text-decoration:line-through}
+.orow .eye,.oroom .eye{width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;color:var(--faint);flex:none}
+.orow .eye:hover,.oroom .eye:hover{color:var(--ink);background:var(--hover)}
+.orow .eye.off,.oroom .eye.off{color:var(--danger)}
+.orow .back{min-height:24px;padding:2px 8px;font-size:12px;margin-right:4px}
+.oempty{padding:16px;color:var(--muted)}
+
+/* ---------- vue 3D ---------- */
+.viewport{grid-row:2;grid-column:3;position:relative;min-width:0;min-height:0;background:var(--bg)}
+#scene{position:absolute;inset:0}
+#scene canvas{display:block;width:100%;height:100%;touch-action:none}
+.scenebar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.scenebar button{flex-direction:column;gap:2px;min-width:62px;height:50px;padding:4px 8px;border:0;background:transparent;color:var(--muted);font-size:11px;border-radius:7px}
+.scenebar button:hover{background:var(--hover);color:var(--ink)}
+.scenebar button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.scenebar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.scenebar .tsep{height:auto;align-self:stretch;margin:6px 2px}
+#tableBtn .tflat,#tableBtn[aria-pressed="true"] .tfold{display:none}#tableBtn[aria-pressed="true"] .tflat{display:inline}
+#sofaBackBtn .sdown,#sofaBackBtn[aria-pressed="true"] .sup{display:none}#sofaBackBtn[aria-pressed="true"] .sdown{display:inline}
+#bedBtn.up .arr{transform:rotate(180deg);transform-origin:20px 10px}
+#doorBtn .leaf{display:none}#doorBtn[aria-pressed="true"] .leaf{display:inline}#doorBtn[aria-pressed="true"] .knob{display:none}
+body.walking .scenebar{display:none}
+.navhud{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
+.navhud .seg{margin:0;border:0;background:transparent;padding:0;flex-wrap:nowrap}
+.navhud .seg button{flex:none;padding:4px 10px}
+.navhud .tsep{margin:0 3px}
+body.walking .navhud{display:none}
+.walkhelp{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+  padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.walkhelp .wrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.walkhelp .wrow label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.walkhelp input[type=number]{width:62px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:4px 6px}
+.walkhelp input[type=range]{width:140px;accent-color:var(--accent)}
+.walkhelp #walkFovTxt{min-width:36px;font-variant-numeric:tabular-nums}
+.walkhelp .keys{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.walkhelp #walkHOk.done{background:var(--accent);color:var(--accent-ink)}
+.walkhelp .exit{margin-left:auto}
+
+/* ---------- inspecteur ---------- */
+.insp{grid-row:2;grid-column:4;width:var(--insp);display:flex;flex-direction:column;min-height:0;overflow-y:auto;
+  background:var(--surface);border-left:1px solid var(--line);z-index:20}
+.ihead{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.ihead .kicker{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 6px}
+.sel{margin:0;color:var(--muted);min-height:1.2em}
+.sel strong{display:block;color:var(--ink);font-size:15px;font-weight:600;margin:0 0 3px}
+.seldist{display:block;margin-top:6px;color:var(--accent);font-weight:500;font-size:12px}
+.seldist:empty{display:none}
+.selcard{display:none}
+.selcard.active{display:block}
+.selactions{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.selactions button{flex-direction:column;gap:2px;height:52px;padding:4px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:500}
+.selactions button:hover{background:var(--hover);color:var(--ink)}
+.selactions button:disabled:hover{background:transparent}
+.selactions #delBtn:not(:disabled):hover{color:var(--danger)}
+.selactions #lockBtn[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+#lockBtn[aria-pressed="false"] .shackle{transform:translateX(4px) rotate(18deg);transform-origin:16px 10px}
+.orow .lock{width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;color:var(--faint);flex:none;visibility:hidden}
+.orow:hover .lock,.orow .lock.on{visibility:visible}
+.orow .lock.on{color:var(--accent)}
+.orow .lock:hover{color:var(--ink);background:var(--hover)}
+.orow .lock svg{width:16px;height:16px}
+.isec{padding:14px 16px 6px;border-bottom:1px solid var(--line)}
+.isec:last-child{border-bottom:0}
+.iempty{padding:4px 16px 16px}
+.iempty .big{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:26px 8px 20px;color:var(--muted)}
+.iempty .big svg{width:40px;height:40px;color:var(--faint);stroke-width:1.3}
+.iempty .big strong{color:var(--ink);font-size:14px}
+.tips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.tips li{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted)}
+.tips li span:last-child{display:flex;gap:3px;flex:none}
+.projcard{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 16px;background:var(--surface-2)}
+.projcard .t{font-weight:600;margin:0 0 2px}
+.dims{margin:0;color:var(--muted)}
+
+/* ---------- réglages : nuanciers, segments, champs ---------- */
+.swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.sw{width:24px;height:24px;min-height:0;border-radius:50%;padding:0;border:1px solid rgba(0,0,0,.18);background:var(--c);cursor:pointer}
+.sw:hover{background:var(--c);transform:scale(1.08)}
+.sw[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px;background:var(--c);border-color:rgba(0,0,0,.18)}
+.swatches input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:transparent;cursor:pointer}
+.swlabel{font-size:12px;color:var(--muted);margin:0 0 6px}
+.swlabel.wall-all{font-weight:600;color:var(--ink)}
+.wroom .wall-all+.swatches{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
 #wardColors,.colorset{display:none}#wardColors.on,.colorset.on{display:block}
-.seg{display:flex;gap:6px;margin:0 0 8px}
-.planrow{display:flex;gap:8px;margin:0 0 8px}
-.planrow input[type=text]{flex:1;min-width:0;font:inherit;font-size:.92rem;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
-.planrow input[type=text]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.plans{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
-.plans li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px}
-.plans .pname{flex:1;min-width:0;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plans .pdate{display:block;font-size:.74rem;color:var(--muted)}
-.plans button{padding:5px 10px;font-size:.82rem}
-.plans button.danger{border-color:#b4533c;color:#b4533c}
-.plans .empty{border:none;padding:0;font-size:.85rem;color:var(--muted)}
-h1{font-size:1.25rem;font-weight:600;margin:0 0 2px;letter-spacing:-.01em}
-h2{font-size:.95rem;font-weight:600;margin:14px 0 8px}
-/* fenêtres intégrées de l'application (Ouvrir, Enregistrer sous, Nouveau plan) */
-.appdlg{border:1px solid var(--line);border-radius:14px;padding:18px 20px;width:min(440px,calc(100vw - 32px));
-  background:var(--bg);color:var(--ink);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;margin:0 0 12px}
+.seg button{flex:1 1 0;min-width:max-content;border:0;background:transparent;color:var(--muted);min-height:28px;padding:4px 8px;border-radius:6px;font-size:12.5px;white-space:nowrap}
+.seg button:hover{color:var(--ink);background:transparent}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg.multi button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.stack>button{justify-content:flex-start}
+.sizes{display:none;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.sizes.on{display:grid}
+.sizes.three{grid-template-columns:1fr 1fr 1fr}
+.sizes label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.sizes input{font:inherit;color:var(--ink);background:var(--surface);width:100%;border:1px solid var(--line-strong);border-radius:6px;padding:5px 8px}
+.sizes label span{font-size:11px;color:var(--faint)}
+.note{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.45}
+.note.info{background:var(--surface-2);border-radius:6px;padding:8px 10px}
+.lights{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.light{display:grid;grid-template-columns:minmax(0,1fr) 84px 36px;align-items:center;gap:8px}
+.light button{justify-content:flex-start;font-size:12.5px;padding:4px 9px;text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
+.light button::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid var(--faint);flex:none}
+.light button[aria-pressed="true"]::before{background:#e0a422;border-color:#e0a422;box-shadow:0 0 6px #e0a42288}
+.light input[type=range],.isec input[type=range]{width:100%;accent-color:var(--accent)}
+.light input[type=range]:disabled{opacity:.4}
+.pct{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.toggle{width:100%;justify-content:space-between;text-align:left;padding:7px 10px}
+.toggle::after{content:"";width:28px;height:16px;border-radius:8px;background:var(--line-strong);flex:none;
+  box-shadow:inset -12px 0 0 2px var(--line-strong),inset 0 0 0 2px var(--line-strong);background:var(--surface);transition:box-shadow .15s}
+.toggle[aria-pressed="true"]{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.toggle[aria-pressed="true"]::after{background:var(--surface);box-shadow:inset 12px 0 0 2px var(--accent),inset 0 0 0 2px var(--accent)}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px;font-weight:600;text-align:center}
+
+/* ---------- barre d'état ---------- */
+.statusbar{grid-row:3;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 12px;
+  background:var(--chrome);border-top:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;z-index:30}
+.statusbar .hint{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.statusbar .hint b{color:var(--ink);font-weight:600}
+.statusbar .sp{flex:1}
+.statusbar #autosave{display:flex;align-items:center;gap:6px}
+.statusbar #autosave::before{content:"";width:7px;height:7px;border-radius:50%;background:#3aa76d}
+.statusbar #autosave:empty::before{display:none}
+
+/* ---------- fenêtres intégrées ---------- */
+.appdlg{border:1px solid var(--line-strong);border-radius:12px;padding:20px 22px;width:min(460px,calc(100vw - 32px));
+  background:var(--surface);color:var(--ink);box-shadow:0 18px 50px rgba(0,0,0,.28)}
 .appdlg::backdrop{background:rgba(10,16,18,.45)}
-.appdlg h3{margin:0 0 10px;font-size:1.05rem;font-weight:600}
-.appdlg p{margin:0 0 10px;font-size:.88rem;color:var(--muted);line-height:1.4}
-.appdlg input[type=text]{width:100%;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px}
-.appdlg input[type=text]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.appdlg .dlgbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+.appdlg h3{margin:0 0 10px;font-size:16px;font-weight:600}
+.appdlg p{margin:0 0 10px;color:var(--muted);line-height:1.45}
+.appdlg input[type=text],.appdlg input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:7px 10px;margin:0 0 10px}
+.appdlg .dlgbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 .appdlg .dlgbtns .left{margin-right:auto}
-.appdlg .warn{color:#b4533c}
-.appdlg ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px}
-.appdlg li button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;border-radius:10px;border-color:var(--line);color:var(--ink)}
+.appdlg .dlgbtns button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.appdlg .warn{color:var(--danger)}
+.appdlg ul{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.appdlg li button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;border-color:var(--line)}
 .appdlg li button:hover,.appdlg li button:focus-visible{border-color:var(--accent)}
 .appdlg ul.ghlist li{display:flex;gap:6px}
 .appdlg ul.ghlist li button.open{flex:1;min-width:0}
-.appdlg ul.ghlist li button.del{width:auto;flex:none;border-color:#b4533c;color:#b4533c;font-size:.82rem;padding:5px 10px}
-.appdlg li .d{color:var(--muted);font-size:.78rem;white-space:nowrap}
-/* accordéons du panneau */
-.acc{border-top:1px solid var(--line);padding:0}
-.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
-  font-size:.95rem;font-weight:600;padding:11px 2px;border-radius:6px}
-.acc>summary::-webkit-details-marker{display:none}
-.acc>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
-  transform:rotate(45deg) translateY(-2px);transition:transform .15s;margin-right:4px}
-.acc[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
-.acc>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.acc[open]{padding-bottom:12px}
-/* carte de l'élément sélectionné, en haut du panneau */
-.selcard{margin:12px 0 10px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
-.selcard .selactions{display:none}
-.selcard.active{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
-.selcard.active .selactions{display:flex}
-.selcard .sel{margin:0}
-.selcard.active .sel{margin:0 0 8px}
-/* lumières avec variateur */
-.lights{display:flex;flex-direction:column;gap:8px}
-.light{display:grid;grid-template-columns:minmax(0,1fr) 96px 42px;align-items:center;gap:8px}
-.light button{text-align:left;font-size:.84rem;padding:6px 11px}
-.light input[type=range]{width:100%;accent-color:var(--accent)}
-.light[hidden]{display:none}
-.light input[type=range]:disabled{opacity:.4}
-.pct{font-size:.78rem;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.dims{margin:0 0 12px;color:var(--muted);font-size:.9rem}
-.actions{display:flex;flex-wrap:wrap;gap:8px}
-button{
-  font:inherit;font-size:.9rem;font-weight:500;cursor:pointer;
-  border:1px solid var(--accent);background:transparent;color:var(--accent);
-  border-radius:999px;padding:7px 13px;transition:background .15s,color .15s,opacity .15s;
+.appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
+.appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
+.appdlg table{width:100%;border-collapse:collapse}
+.appdlg td{padding:6px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.appdlg td:last-child{text-align:right;white-space:nowrap}
+.appdlg td:last-child kbd+kbd{margin-left:3px}
+.appdlg h4{margin:14px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+/* anciens éléments « Mes plans » (navigateur) : gardés pour le code, hors de l'interface */
+.planrow,.plans{display:none}
+
+.error{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted);z-index:100;background:var(--bg)}
+
+/* ---------- petits écrans : panneaux par-dessus la vue ---------- */
+@media (max-width:960px){
+  :root{--side:min(300px,calc(100vw - var(--rail) - 16px))}
+  .side{position:fixed;left:var(--rail);top:calc(var(--top) + env(safe-area-inset-top,0px));bottom:calc(var(--status) + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow)}
+  .insp{position:fixed;right:0;left:var(--rail);bottom:calc(var(--status) + env(safe-area-inset-bottom,0px));top:auto;width:auto;max-height:46vh;
+    border-left:0;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+  body:not(.has-sel) .insp{display:none}
+  .viewport{grid-column:2/5}
+  .doc{max-width:150px}
+  .topbar .optional{display:none}
+  .modes button span{display:none}
+  .scenebar button{min-width:48px}
 }
-button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-button.ghost{border-color:var(--line);color:var(--muted)}
-.sel{margin:0 0 8px;font-size:.88rem;color:var(--muted);min-height:1.2em}
-.sel strong{color:var(--ink);font-weight:600}
-.wroom[hidden]{display:none}
-.swlabel.wall-all{font-weight:600;color:var(--ink);margin-top:4px}
-.wroom .wall-all+.swatches{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
-.seldist{color:var(--accent);font-weight:500}
-.sizes{display:none;gap:8px;margin:0 0 10px}
-.sizes.on{display:flex}
-#shelfSizes,#ctSizes{flex-wrap:wrap}#shelfSizes label,#ctSizes label{flex:1 1 40%}   /* 4 réglages : deux par ligne */
-#tableSizes.on{display:flex}
-.note{margin:-4px 0 10px;font-size:.78rem;color:var(--muted)}
-.sizes label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);flex:1}
-.sizes input{font:inherit;font-size:.92rem;color:var(--ink);background:transparent;width:100%;
-  border:1px solid var(--line);border-radius:8px;padding:6px 8px}
-.sizes input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.hint{margin:12px 0 0;font-size:.8rem;color:var(--muted);line-height:1.4}
-.toolbar{position:fixed;left:16px;top:calc(16px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;align-items:center;gap:6px;
-  max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:14px;padding:6px}
-.toolbar .ib{position:relative;width:40px;height:40px;padding:0;display:inline-grid;place-items:center;border-radius:11px;border-color:transparent}
-.toolbar .ib:hover{border-color:var(--accent)}
-.toolbar .ib[hidden]{display:none}
-.toolbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.toolbar svg .fill,.toolbar svg.fill{fill:currentColor;stroke:none}
-.toolbar .walkgrp{display:flex;align-items:center;gap:4px}
-.toolbar .hgt{display:flex;align-items:center;gap:3px;font-size:.78rem;color:var(--muted)}
-.toolbar .hgt input{width:56px;font:inherit;font-size:.9rem;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 4px 5px 7px}
-.toolbar .hgt input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.toolbar .ib.ok{width:32px;height:32px}.toolbar .ib.ok svg{width:20px;height:20px}
-.toolbar .ib.ok.done{background:var(--accent);color:var(--accent-ink)}
-.toolbar .tsep{width:1px;align-self:stretch;margin:4px 2px;background:var(--line)}
-.toolbar .badge{position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#b4533c;color:#fff;font-size:.66rem;line-height:16px;font-weight:600}
-#tableBtn .tflat,#tableBtn[aria-pressed="true"] .tfold{display:none}#tableBtn[aria-pressed="true"] .tflat{display:inline}
-#sofaBackBtn .sdown,#sofaBackBtn[aria-pressed="true"] .sup{display:none}#sofaBackBtn[aria-pressed="true"] .sdown{display:inline}
-#freezeBtn .bar{display:none}#freezeBtn.barred .bar{display:inline}
-#bedBtn.up .arr{transform:rotate(180deg);transform-origin:20px 10px}
-#doorBtn .leaf{display:none}#doorBtn[aria-pressed="true"] .leaf{display:inline}#doorBtn[aria-pressed="true"] .knob{display:none}
-.walkhelp{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 32px);
-  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;
-  padding:8px 14px;font-size:.85rem;color:var(--ink);text-align:center}
-.walkhelp[hidden]{display:none}
-.walkhelp .recul{display:inline-flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px}
-.walkhelp .recul input{width:160px;accent-color:var(--accent)}
-.walkhelp .recul span{min-width:40px;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
-.error{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted)}
-@media (max-width:520px){
-  .panel{left:8px;right:8px;width:auto;margin-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:12px 14px;max-height:calc(100% - 130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
-  .toolbar{left:8px;top:calc(8px + env(safe-area-inset-top,0px));max-width:calc(100vw - 16px)}
-  .toolbar .ib{width:36px;height:36px}
-  .hint{display:none}
-  h2{margin-top:10px}
+@media (max-width:560px){
+  :root{--rail:52px}
+  .rail button{width:46px;height:46px;font-size:0;gap:0}
+  .scenebar button span{display:none}
+  .scenebar button{height:40px}
+  .doc .app{display:none}
 }
 </style>
 </head>
-<body>
-<div id="scene" aria-label="Vue 3D du studio"></div>
+<body class="side-closed">
 
-<!-- barre d'icônes, en haut à gauche de la vue -->
-<div class="toolbar" id="toolbar" role="toolbar" aria-label="Actions rapides">
-  <div class="walkgrp">
-    <button id="walkBtn" class="ib" aria-pressed="false" title="Se promener à hauteur d'yeux" aria-label="Se promener à hauteur d'yeux">
-      <svg viewBox="0 0 24 24" class="fill"><path d="M4.2 13.2c0-3 1.2-5.2 3.3-5.2s3.1 2.3 2.9 5.3c-.2 2.4-.7 3.6-.9 5.6-.2 1.7-1 2.6-2.3 2.6-1.4 0-2.2-1-2.4-2.8-.2-2-.6-3.2-.6-5.5z"/><path d="M13.6 8.2c-.2-3 .8-5.3 2.9-5.3s3.3 2.2 3.3 5.2c0 2.3-.4 3.5-.6 5.5-.2 1.8-1 2.8-2.4 2.8-1.3 0-2.1-.9-2.3-2.6-.2-2-.7-3.2-.9-5.6z"/></svg>
-    </button>
-    <label class="hgt" title="Taille de la personne (de 5 en 5 cm)"><input id="walkH" type="number" min="100" max="220" step="5" value="175" inputmode="numeric" aria-label="Taille de la personne en centimètres"><span>cm</span></label>
-    <button id="walkHOk" class="ib ok" title="Valider la taille" aria-label="Valider la taille"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+<!-- ============ Barre du haut ============ -->
+<header class="topbar" id="topbar">
+  <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div></div>
+  <div class="doc"><span class="app">Studio 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
+  <span class="tsep"></span>
+  <div class="tgroup" role="group" aria-label="Fichier">
+    <button class="ib" id="fNew" title="Nouveau plan (Ctrl+N)" aria-label="Nouveau plan"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11.5v6M9 14.5h6"/></svg></button>
+    <button class="ib" id="fOpen" title="Ouvrir un plan (Ctrl+O)" aria-label="Ouvrir un plan"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 18.5V6A1.5 1.5 0 0 1 5 4.5h4l2 2.5h7.5A1.5 1.5 0 0 1 20 8.5V10"/><path d="M3.5 18.5 6 11h16l-2.6 7.5z"/></svg></button>
+    <button class="ib" id="fSave" title="Enregistrer (Ctrl+S)" aria-label="Enregistrer"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/></svg></button>
+    <button class="ib" id="fMore" title="Plus d'options de fichier" aria-label="Plus d'options de fichier" aria-haspopup="menu"><svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
   </div>
-  <span class="tsep" aria-hidden="true"></span>
-  <button id="bedBtn" class="ib" aria-pressed="true" title="Descendre le lit" aria-label="Descendre le lit">
-    <svg viewBox="0 0 24 24"><path d="M2.5 20v-8.5h13V20M2.5 16h13M5 11.5V9.5h4.5v2"/><path class="arr" d="M20 5v10m-3-3 3 3 3-3"/></svg>
-  </button>
-  <button id="doorBtn" class="ib" aria-pressed="false" title="Ouvrir les portes" aria-label="Ouvrir les portes">
-    <svg viewBox="0 0 24 24"><path d="M4 21h16M6 21V3h10v18"/><path class="leaf" d="M6 3l7 2.5V21"/><circle cx="13.3" cy="12.5" r=".9" class="knob"/></svg>
-  </button>
-  <button id="tableBtn" class="ib" aria-pressed="true" title="Replier la table" aria-label="Replier la table">
-    <svg viewBox="0 0 24 24"><path d="M3 4v16"/><path class="tflat" d="M3 9h16M16 9v11"/><path class="tfold" d="M5.5 8v11M3 8h2.5M5.5 13.5h3"/></svg>
-  </button>
-  <button id="sofaBackBtn" class="ib" aria-pressed="false" title="Baisser le dossier" aria-label="Baisser le dossier">
-    <svg viewBox="0 0 24 24"><path d="M3 14h18v4H3zM5 18v2M19 18v2"/><path class="sup" d="M4 14V7h16v7"/><path class="sdown" d="M4 14l-1-3.5h18l-1 3.5"/></svg>
-  </button>
-  <button id="sitterBtn" class="ib" aria-pressed="false" title="Personne assise sur les WC" aria-label="Personne assise sur les WC">
-    <svg viewBox="0 0 24 24"><circle cx="9" cy="4" r="2.2"/><path d="M9 7.5v7h6.5V21M9 10.5l4.5 2.5"/><path d="M4 14.5h3.5M4.5 14.5c0 3 1.5 4.5 4 5v1.5"/></svg>
-  </button>
-  <button id="entryBtn" class="ib" aria-pressed="false" title="Étagères à la place de l'entrée" aria-label="Étagères à la place de l'entrée">
-    <svg viewBox="0 0 24 24"><path d="M5 3v18M19 3v18M5 7.5h14M5 12.5h14M5 17.5h14M8 5.5v2M10 5v2.5M14 10.5v2M16.5 15v2.5"/></svg>
-  </button>
-  <button id="freezeBtn" class="ib" aria-pressed="false" title="Figer les éléments" aria-label="Figer les éléments">
-    <svg viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 3.8 12 6l2.5-2.2M9.5 20.2 12 18l2.5 2.2"/><path class="bar" d="M3 3l18 18"/></svg>
-  </button>
-  <button id="randBtn" class="ib" title="Proposer un agencement" aria-label="Proposer un agencement">
-    <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><g class="fill"><circle cx="8.3" cy="8.3" r="1.4"/><circle cx="15.7" cy="8.3" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8.3" cy="15.7" r="1.4"/><circle cx="15.7" cy="15.7" r="1.4"/></g></svg>
-  </button>
-  <button id="restoreBtn" class="ib" hidden title="Remettre les éléments supprimés" aria-label="Remettre les éléments supprimés">
-    <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg><span class="badge" id="restoreN"></span>
-  </button>
-  <button id="resetBtn" class="ib" title="Replacer les meubles" aria-label="Replacer les meubles">
-    <svg viewBox="0 0 24 24"><path d="M3.5 20.5h17M5 20.5v-6h8v6M5 16.5h8M16 20.5V9.5"/><path d="M13.5 3.5h7v7"/><path d="M20.5 3.5l-7 7"/></svg>
-  </button>
-  <button id="dimsBtn" class="ib" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)">
-    <svg viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg>
-  </button>
-  <button id="viewBtn" class="ib" title="Recentrer la vue" aria-label="Recentrer la vue">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" class="fill"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-  </button>
-</div>
+  <span class="tsep"></span>
+  <div class="tgroup" role="group" aria-label="Historique">
+    <button class="ib" id="undoBtn" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="ib" id="redoBtn" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="modes" role="group" aria-label="Mode d'affichage">
+    <button id="modeOrbit" aria-pressed="true" title="Vue 3D : tourner autour du studio"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span>Vue 3D</span></button>
+    <button id="walkBtn" aria-pressed="false" title="Se promener à hauteur d'yeux"><svg class="i" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 11l3-3.5h3l2.5 3.5 2.5 1M11.5 14.5 12 7.5"/></svg><span>Promenade</span></button>
+    <span id="elecSlot"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="tgroup" role="group" aria-label="Vue">
+    <button class="ib" id="dimsBtn" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg></button>
+    <span class="tsep optional"></span>
+    <button class="ib" id="helpBtn" title="Aide et raccourcis clavier (F1)" aria-label="Aide et raccourcis clavier"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" class="fill"/></svg></button>
+  </div>
+</header>
 
-<div class="panel" id="panel">
-  <h1>Studio</h1>
-  <p class="dims" id="dims">3,73 × 4,04 m, plafond 2,94 m, sol granito</p>
-  <p class="note" id="autosave" style="margin:-6px 0 12px" aria-live="polite"></p>
+<!-- ============ Onglets de la barre latérale ============ -->
+<nav class="rail" id="rail" role="tablist" aria-orientation="vertical" aria-label="Panneaux">
+  <button role="tab" data-tab="objects" aria-selected="false" title="Objets : liste, visibilité, disposition"><svg class="i" viewBox="0 0 24 24"><path d="M4 13v-2.5A2.5 2.5 0 0 1 6.5 8h11a2.5 2.5 0 0 1 2.5 2.5V13"/><path d="M3 13.5a1.5 1.5 0 0 1 3 0V15h12v-1.5a1.5 1.5 0 0 1 3 0V18H3zM5 18v2M19 18v2"/></svg>Objets</button>
+  <button role="tab" data-tab="lights" aria-selected="false" title="Éclairage, ventilateur et lumière du jour"><svg class="i" viewBox="0 0 24 24"><path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Éclairage</button>
+  <button role="tab" data-tab="finish" aria-selected="false" title="Finitions : sols et murs"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" class="fill"/><circle cx="10.5" cy="7" r="1.2" class="fill"/><circle cx="15.5" cy="7.5" r="1.2" class="fill"/></svg>Finitions</button>
+  <button role="tab" data-tab="build" aria-selected="false" title="Structure : faux plafonds, coffrage, entrée"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5M5 9v11h14V9"/><path d="M9.5 20v-5.5h5V20"/></svg>Structure</button>
+  <div class="grow"></div>
+</nav>
 
-  <!-- Élément sélectionné : ses réglages s'affichent ici, en haut du panneau -->
-  <section class="selcard" id="selCard" aria-live="polite">
-    <p class="sel" id="sel">Clique sur un meuble pour le sélectionner.</p>
-    <div id="bedColors" class="colorset">
-      <div class="actions" style="margin:0 0 10px"><button id="pillowBtn">Oreillers à gauche</button></div>
-      <p class="swlabel">Structure du lit</p><div class="swatches" id="bedFrameSw"></div>
-      <p class="swlabel">Panneaux et étagères</p><div class="swatches" id="bedPanelSw"></div>
-      <p class="swlabel">Linge de lit</p><div class="swatches" id="bedLinenSw"></div>
-    </div>
-    <div id="bathDoorColors" class="colorset">
-      <p class="swlabel">Finition de la porte coulissante</p>
-      <div class="seg" style="flex-wrap:wrap">
-        <button data-bdstyle="paint" aria-pressed="true">Peinte</button>
-        <button data-bdstyle="wood" aria-pressed="false">Bois</button>
-        <button data-bdstyle="glass" aria-pressed="false">Bois + verre martelé</button>
+<!-- ============ Panneau latéral ============ -->
+<aside class="side" id="side" aria-label="Panneau latéral">
+
+  <!-- Objets -->
+  <section class="pane" data-pane="objects" role="tabpanel" aria-label="Objets">
+    <div class="ph"><h2>Objets</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="objSearch" placeholder="Rechercher un objet" aria-label="Rechercher un objet"></div>
+      <div class="olist" id="objList"></div>
+      <div class="group">
+        <h3>Disposition</h3>
+        <div class="stack">
+          <button id="randBtn" title="Proposer un agencement"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><g class="fill"><circle cx="8.3" cy="8.3" r="1.4"/><circle cx="15.7" cy="8.3" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8.3" cy="15.7" r="1.4"/><circle cx="15.7" cy="15.7" r="1.4"/></g></svg>Proposer un agencement</button>
+          <button id="resetBtn" title="Replacer les meubles"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>Replacer les meubles à leur place d'origine</button>
+          <button id="restoreBtn" hidden title="Remettre les éléments supprimés"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Remettre les éléments supprimés<span class="badge" id="restoreN"></span></button>
+          <button id="freezeBtn" class="toggle" aria-pressed="false" title="Figer les éléments">Figer les éléments (plus de sélection)</button>
+        </div>
+        <p class="note info" id="layoutNote" style="margin:10px 0 0" hidden></p>
       </div>
-      <p class="swlabel">Couleur (ou essence de bois)</p><div class="swatches" id="bathDoorSw"></div>
-    </div>
-    <div id="wcSet" class="colorset">
-      <p class="swlabel">Pose du WC</p>
-      <div class="seg">
-        <button data-wcmode="wall" aria-pressed="true">Contre un mur</button>
-        <button data-wcmode="corner" aria-pressed="false">En angle (bâti d'angle)</button>
-      </div>
-      <p class="note" style="margin:0 0 8px">En angle, le WC se place à 45° dans l'angle le plus proche ; glisse-le pour changer d'angle.</p>
-    </div>
-    <div id="basinColors" class="colorset">
-      <p class="swlabel">Couleur du meuble du lave-main</p><div class="swatches" id="basinSw"></div>
-    </div>
-    <div id="tapColors" class="colorset">
-      <p class="swlabel">Couleur de la robinetterie (douche et lave-main)</p><div class="swatches" id="bathTapsSw"></div>
-    </div>
-    <div class="sizes" id="shelfSizes">
-      <label>Longueur (cm)<input id="shelfW" type="number" min="30" max="200" step="5" inputmode="numeric"></label>
-      <label>Profondeur (cm)<input id="shelfD" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
-      <label>Hauteur du dessus (cm)<input id="shelfY" type="number" min="40" max="220" step="1" inputmode="numeric"></label>
-      <label>Rabat (cm)<input id="shelfF" type="number" min="0" max="70" step="5" inputmode="numeric"></label>
-    </div>
-    <div class="sizes" id="mirrorSizes">
-      <label>Largeur (cm)<input id="mirrorW" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="mirrorH" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
-      <label>Bas à (cm du sol)<input id="mirrorY" type="number" min="40" max="220" step="5" inputmode="numeric"></label>
-    </div>
-    <div id="mirrorColors" class="colorset">
-      <p class="note" style="margin:0 0 8px">Glisse le miroir pour le déplacer le long des murs de la salle de bain.</p>
-      <p class="swlabel">Cadre du miroir</p><div class="swatches" id="mirrorFrameSw"></div>
-    </div>
-    <div class="sizes" id="fireSizes">
-      <label>Largeur (cm)<input id="fireW" type="number" min="50" max="180" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="fireH" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
-      <label>Bas à (cm du sol)<input id="fireY" type="number" min="0" max="150" step="5" inputmode="numeric"></label>
-    </div>
-    <div id="fireColors" class="colorset">
-      <div class="actions" style="margin:0 0 10px"><button id="fireBtn" aria-pressed="true">Éteindre le feu</button></div>
-      <p class="swlabel">Cadre de la cheminée</p><div class="swatches" id="fireFrameSw"></div>
-      <p class="note" style="margin:8px 0 0">Glisse la cheminée le long des murs de la pièce principale.</p>
-    </div>
-    <div class="sizes" id="ctSizes">
-      <label>Largeur (cm)<input id="ctW" type="number" min="60" max="160" step="5" inputmode="numeric"></label>
-      <label>Profondeur (cm)<input id="ctD" type="number" min="40" max="90" step="5" inputmode="numeric"></label>
-      <label>Hauteur basse (cm)<input id="ctH" type="number" min="35" max="55" step="1" inputmode="numeric"></label>
-      <label>Hauteur relevée (cm)<input id="ctHH" type="number" min="60" max="76" step="1" inputmode="numeric"></label>
-    </div>
-    <div id="ctColors" class="colorset">
-      <div class="actions" style="margin:0 0 10px"><button id="ctLiftBtn">Relever le plateau</button></div>
-      <p class="swlabel">Plateau</p><div class="swatches" id="ctTopSw"></div>
-      <p class="swlabel">Pieds et mécanisme cigogne</p><div class="swatches" id="ctLegsSw"></div>
-    </div>
-    <div class="sizes" id="artSizes">
-      <label>Largeur (cm)<input id="artW" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="artH" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
-      <label>Bas à (cm du sol)<input id="artY" type="number" min="30" max="250" step="5" inputmode="numeric"></label>
-    </div>
-    <div id="art1Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art1Sw"></div></div>
-    <div id="art2Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art2Sw"></div></div>
-    <div id="art3Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art3Sw"></div></div>
-    <div class="sizes" id="acSizes">
-      <label>Bas à (cm du sol)<input id="acY" type="number" min="150" max="270" step="1" inputmode="numeric"></label>
-    </div>
-    <div id="acColors" class="colorset">
-      <p class="note" style="margin:0 0 8px">Glisse le climatiseur pour le déplacer le long des murs de la cuisine ; touche Suppr pour l’enlever.</p>
-    </div>
-    <div class="sizes" id="cshelfSizes">
-      <label>Longueur (cm)<input id="cshelfW" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
-      <label>Profondeur (cm)<input id="cshelfD" type="number" min="15" max="50" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="cshelfH" type="number" min="60" max="220" step="5" inputmode="numeric"></label>
-      <label>Étagères<input id="cshelfN" type="number" min="2" max="8" step="1" inputmode="numeric"></label>
-    </div>
-    <div id="cshelfColors" class="colorset">
-      <p class="swlabel">Couleur de l'étagère</p><div class="swatches" id="cshelfSw"></div>
-      <p class="swlabel">Planche fixée sur l'étagère (aux dimensions des étagères)</p>
-      <div class="seg" style="flex-wrap:wrap">
-        <button data-cboard="back" aria-pressed="true">Planche du fond</button>
-        <button data-cboard="side" aria-pressed="false">Planche côté libre</button>
-      </div>
-      <p class="swlabel">Couleur de la planche</p><div class="swatches" id="cshelfBoardSw"></div>
-    </div>
-    <div id="shelfColors" class="colorset">
-      <div class="actions" style="margin:0 0 10px"><button id="shelfFoldBtn">Rabattre / relever le rabat</button></div>
-      <p class="swlabel">Couleur de la tablette</p><div class="swatches" id="shelfSw"></div>
-    </div>
-    <div class="sizes" id="kwin2Sizes">
-      <label>Largeur (cm)<input id="kwin2W" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="kwin2H" type="number" min="20" max="65" step="5" inputmode="numeric"></label>
-      <label>Bas à (cm du sol)<input id="kwin2Y" type="number" min="95" max="250" step="5" inputmode="numeric"></label>
-    </div>
-    <div id="kwin2Colors" class="colorset">
-      <p class="swlabel">Couleur du cadre de la fenêtre</p><div class="swatches" id="kwin2Sw"></div>
-    </div>
-    <div id="washerColors" class="colorset">
-      <p class="swlabel">Couleur du lave-linge</p><div class="swatches" id="washerSw"></div>
-      <p class="swlabel">Contour du hublot</p><div class="swatches" id="washerRingSw"></div>
-      <p class="swlabel">Vitre du hublot</p><div class="swatches" id="washerPortSw"></div>
-    </div>
-    <div id="showerColors" class="colorset">
-      <p class="swlabel">Porte de douche</p>
-      <div class="seg" style="flex-wrap:wrap">
-        <button data-shower="two" aria-pressed="true">2 coulissants · passage 60 cm</button>
-        <button data-shower="one" aria-pressed="false">1 coulissant · passage 46 cm</button>
-        <button data-shower="swing" aria-pressed="false">Battante · 60 cm</button>
-        <button data-shower="swing2" aria-pressed="false">2 battants · toute la largeur</button>
-      </div>
-      <p class="swlabel">Faïence marbre sur les murs de la douche (jusqu'à 2,02 m, hauteur de la paroi)</p>
-      <div class="seg" style="flex-wrap:wrap">
-        <button data-stile="x1" aria-pressed="false">Mur côté studio · 102 cm</button>
-        <button data-stile="z1" aria-pressed="false">Mur du fond · 70 cm</button>
-        <button data-stile="z0" aria-pressed="false">Mur d'entrée · 70 cm</button>
-      </div>
-      <div class="light" style="margin:0 0 10px"><span class="swlabel" style="margin:0">Faïence plus foncée ↔ plus claire</span>
-        <input type="range" id="tileTone" min="-50" max="50" step="5" aria-label="Faïence plus foncée ou plus claire"><span class="pct" id="tileTonePct"></span></div>
-      <p class="swlabel">Couleur des montants de la porte de douche</p><div class="swatches" id="showerFrameSw"></div>
-    </div>
-    <div id="armColors" class="colorset">
-      <p class="swlabel">Bois de la petite armoire</p><div class="swatches" id="armWoodSw"></div>
-    </div>
-    <div id="wardColors">
-      <p class="swlabel">Teinte de l'armoire</p>
-      <div class="swatches" id="wardSwatches"></div>
-    </div>
-    <div class="sizes" id="wardSizes">
-      <label>Largeur (cm)<input id="wardW" type="number" min="50" max="130" step="5" inputmode="numeric"></label>
-      <label>Profondeur (cm)<input id="wardD" type="number" min="35" max="75" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="wardH" type="number" min="120" max="260" step="5" inputmode="numeric"></label>
-    </div>
-    <div class="sizes" id="sofaSizes">
-      <label>Largeur (cm)<input id="sofaW" type="number" min="100" max="300" step="5" inputmode="numeric"></label>
-      <label>Profondeur (cm)<input id="sofaD" type="number" min="60" max="120" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="sofaH" type="number" min="60" max="110" step="5" inputmode="numeric"></label>
-    </div>
-    <div id="sofaColors" class="colorset">
-      <p class="swlabel">Tissu du canapé</p><div class="swatches" id="sofaFabricSw"></div>
-    </div>
-    <div id="tableColors" class="colorset">
-      <p class="swlabel">Plateau de la table</p><div class="swatches" id="tableWoodSw"></div>
-    </div>
-    <div id="chairColors" class="colorset">
-      <p class="swlabel">Assise et dossier des chaises</p><div class="swatches" id="chairWoodSw"></div>
-      <p class="swlabel">Pieds des chaises</p><div class="swatches" id="chairFrameSw"></div>
-    </div>
-    <div id="fanSizes" class="sizes">
-      <label>Diamètre du ventilateur (cm)<input id="fanD" type="number" min="76" max="132" step="1" inputmode="numeric"></label>
-    </div>
-    <div class="sizes" id="tableSizes">
-      <label>Largeur le long du mur (cm)<input id="tableW" type="number" min="40" max="160" step="5" inputmode="numeric"></label>
-      <label>Profondeur dépliée (cm)<input id="tableD" type="number" min="30" max="90" step="5" inputmode="numeric"></label>
-      <label>Hauteur (cm)<input id="tableH" type="number" min="60" max="110" step="1" inputmode="numeric"></label>
-    </div>
-    <p class="note" id="tableNote" hidden></p>
-    <div class="actions selactions">
-      <button id="rotBtn" disabled>Pivoter de 90°</button>
-      <button id="rot15Btn" disabled>Pivoter de 15°</button>
-      <button id="delBtn" disabled>Supprimer l'élément</button>
-      <button id="deselBtn" class="ghost">Terminer</button>
     </div>
   </section>
 
-  <p class="note" id="layoutNote" style="margin:0 0 8px" hidden></p>
-  <details class="acc" data-acc="lights">
-    <summary>Lumières et ventilateur</summary>
-    <p class="note" style="margin:0 0 8px">Clique sur un luminaire pour l'allumer ou l'éteindre (rempli = allumé), le curseur règle son intensité.</p>
-    <div class="lights">
-      <div class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
-        <input type="range" data-dim="spots" min="5" max="100" step="5" aria-label="Intensité des spots"><span class="pct" data-pct="spots"></span></div>
-      <div class="actions" style="margin:0 0 4px"><button id="spotCountBtn" class="ghost">6 spots</button></div>
-      <div class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
-        <input type="range" data-dim="bed" min="5" max="100" step="5" aria-label="Intensité des spots sous le lit"><span class="pct" data-pct="bed"></span></div>
-      <div class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
-        <input type="range" data-dim="fan" min="5" max="100" step="5" aria-label="Intensité de la lampe du ventilateur"><span class="pct" data-pct="fan"></span></div>
-      <div class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
-        <input type="range" data-dim="kCeil" min="5" max="100" step="5" aria-label="Intensité du plafonnier de la cuisine"><span class="pct" data-pct="kCeil"></span></div>
-      <div class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
-        <input type="range" data-dim="kUnder" min="5" max="100" step="5" aria-label="Intensité des lumières sous les meubles hauts de la cuisine"><span class="pct" data-pct="kUnder"></span></div>
-      <div class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
-        <input type="range" data-dim="bath" min="5" max="100" step="5" aria-label="Intensité des spots de la salle de bain"><span class="pct" data-pct="bath"></span></div>
-    </div>
-    <div class="actions" style="margin:8px 0 0"><button id="fanBtn" aria-pressed="false">Mettre en marche le ventilateur</button></div>
-    <p class="swlabel" style="margin:12px 0 5px">Lumière du jour</p>
-    <div class="seg">
-      <button data-amb="jour" aria-pressed="true">Jour</button>
-      <button data-amb="soir" aria-pressed="false">Soir</button>
-      <button data-amb="nuit" aria-pressed="false">Nuit</button>
-    </div>
-    <div class="light" id="dayRow"><span class="swlabel" style="margin:0">Intensité du jour</span>
-      <input type="range" id="dayLevel" min="30" max="160" step="10" aria-label="Intensité de la lumière du jour"><span class="pct" id="dayPct"></span></div>
-  </details>
-
-  <details class="acc" data-acc="plans">
-    <summary>Mes plans</summary>
-    <p class="note" style="margin:0 0 8px">Les plans sont enregistrés dans ton dépôt GitHub privé, et donc retrouvés sur tous tes PC.</p>
-    <div class="actions" style="margin:0 0 4px">
-      <button id="planGithubSave">Enregistrer</button>
-      <button id="planGithubSaveAs" class="ghost">Enregistrer sous…</button>
-      <button id="planGithub" class="ghost">Ouvrir…</button>
-      <button id="planGithubFolder" class="ghost">Ouvrir le dossier GitHub</button>
-    </div>
-    <div class="planrow" hidden>
-      <input type="text" id="planName" placeholder="Nom du plan, ex. Version canapé sous le lit" maxlength="60" aria-label="Nom du plan">
-      <button id="planSave">Enregistrer</button>
-    </div>
-    <ul class="plans" id="planList" hidden><li class="empty">Chargement des plans…</li></ul>
-    <div class="actions" hidden>
-      <button id="planExport" class="ghost">Exporter en fichier</button>
-      <button id="planImport" class="ghost">Importer un fichier</button>
-      <input type="file" id="planFile" accept=".json,application/json" hidden>
-    </div>
-    <p class="note" id="planNote" style="margin:8px 0 0" hidden></p>
-  </details>
-
-  <details class="acc" data-acc="floor">
-    <summary>Sol</summary>
-    <div class="seg">
-      <button id="floorGranito" aria-pressed="true">Granito</button>
-      <button id="floorParquet" aria-pressed="false">Parquet</button>
-    </div>
-    <div class="swatches" id="floorSwatches"></div>
-    <p class="swlabel">Sol de la cuisine</p>
-    <div class="swatches" id="kitchenFloorSw"></div>
-    <p class="swlabel">Sol de la salle de bain</p>
-    <div class="swatches" id="bathFloorSw"></div>
-  </details>
-
-  <details class="acc" data-acc="walls">
-    <summary>Couleur des murs</summary>
-    <div class="seg" id="wallRoomSeg">
-      <button data-wroom="studio" aria-pressed="true">Pièce principale</button>
-      <button data-wroom="kitchen" aria-pressed="false">Cuisine</button>
-      <button data-wroom="bath" aria-pressed="false">Salle de bain</button>
-    </div>
-    <div class="wroom" data-wroom="studio">
-      <p class="swlabel wall-all">Tous les murs de la pièce principale</p><div class="swatches" id="wallAllStudioSw"></div>
-      <p class="swlabel">Mur du fond</p><div class="swatches" id="wallBackSw"></div>
-      <p class="swlabel">Mur de gauche (portes-fenêtres)</p><div class="swatches" id="wallLeftSw"></div>
-      <p class="swlabel">Mur de droite</p><div class="swatches" id="wallRightSw"></div>
-      <p class="swlabel">Mur d'entrée</p><div class="swatches" id="wallFrontSw"></div>
-      <p class="swlabel">Ébrasements des portes-fenêtres</p><div class="swatches" id="revealSw"></div>
-    </div>
-    <div class="wroom" data-wroom="kitchen" hidden>
-      <p class="swlabel wall-all">Tous les murs de la cuisine</p><div class="swatches" id="wallAllKitchenSw"></div>
-      <p class="swlabel">Mur de la fenêtre et du lave-linge</p><div class="swatches" id="wallKFarSw"></div>
-      <p class="swlabel">Mur des meubles hauts (petite fenêtre)</p><div class="swatches" id="wallKRightSw"></div>
-      <p class="swlabel">Mur de la porte de la salle de bain</p><div class="swatches" id="wallKDoorSw"></div>
-      <p class="swlabel">Mur de la porte-fenêtre (côté pièce principale)</p><div class="swatches" id="wallKStudioSw"></div>
-    </div>
-    <div class="wroom" data-wroom="bath" hidden>
-      <p class="swlabel wall-all">Tous les murs de la salle de bain</p><div class="swatches" id="wallAllBathSw"></div>
-      <p class="swlabel">Mur de la douche (côté pièce principale)</p><div class="swatches" id="wallBShowerSw"></div>
-      <p class="swlabel">Mur du fond (WC)</p><div class="swatches" id="wallBBackSw"></div>
-      <p class="swlabel">Mur du lave-main</p><div class="swatches" id="wallBBasinSw"></div>
-      <p class="swlabel">Mur de la porte</p><div class="swatches" id="wallBDoorSw"></div>
-      <p class="swlabel wall-all" style="margin-top:12px">Carrelage mural comme le sol (120 × 120 cm, jusqu'à 2,02 m)</p>
-      <div class="seg" style="flex-wrap:wrap">
-        <button data-ftile="x1" aria-pressed="false">Mur de la douche</button>
-        <button data-ftile="z1" aria-pressed="false">Mur du fond</button>
-        <button data-ftile="x0" aria-pressed="false">Mur du lave-main</button>
-        <button data-ftile="z0" aria-pressed="false">Mur de la porte</button>
+  <!-- Éclairage -->
+  <section class="pane" data-pane="lights" role="tabpanel" aria-label="Éclairage">
+    <div class="ph"><h2>Éclairage</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Luminaires</h3>
+        <p class="note">Clique sur un luminaire pour l'allumer ou l'éteindre ; le curseur règle son intensité.</p>
+        <div class="lights">
+          <div class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
+            <input type="range" data-dim="spots" min="5" max="100" step="5" aria-label="Intensité des spots"><span class="pct" data-pct="spots"></span></div>
+          <div class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
+          <div class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
+            <input type="range" data-dim="bed" min="5" max="100" step="5" aria-label="Intensité des spots sous le lit"><span class="pct" data-pct="bed"></span></div>
+          <div class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
+            <input type="range" data-dim="fan" min="5" max="100" step="5" aria-label="Intensité de la lampe du ventilateur"><span class="pct" data-pct="fan"></span></div>
+          <div class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
+            <input type="range" data-dim="kCeil" min="5" max="100" step="5" aria-label="Intensité du plafonnier de la cuisine"><span class="pct" data-pct="kCeil"></span></div>
+          <div class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
+            <input type="range" data-dim="kUnder" min="5" max="100" step="5" aria-label="Intensité des lumières sous les meubles hauts de la cuisine"><span class="pct" data-pct="kUnder"></span></div>
+          <div class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
+            <input type="range" data-dim="bath" min="5" max="100" step="5" aria-label="Intensité des spots de la salle de bain"><span class="pct" data-pct="bath"></span></div>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Ventilateur</h3>
+        <button id="fanBtn" aria-pressed="false" class="toggle">Mettre en marche le ventilateur</button>
+      </div>
+      <div class="group">
+        <h3>Lumière du jour</h3>
+        <div class="seg">
+          <button data-amb="jour" aria-pressed="true">Jour</button>
+          <button data-amb="soir" aria-pressed="false">Soir</button>
+          <button data-amb="nuit" aria-pressed="false">Nuit</button>
+        </div>
+        <div class="light" id="dayRow" style="grid-template-columns:auto minmax(0,1fr) 38px"><span class="swlabel" style="margin:0">Intensité</span>
+          <input type="range" id="dayLevel" min="5" max="160" step="5" aria-label="Intensité de la lumière du jour"><span class="pct" id="dayPct"></span></div>
       </div>
     </div>
-  </details>
+  </section>
 
-  <details class="acc" data-acc="show">
-    <summary>Afficher</summary>
-    <div class="actions" id="showBar">
-      <button data-show="bed" aria-pressed="true">Lit</button>
-      <button data-show="sofa" aria-pressed="true">Canapé</button>
-      <button data-show="table" aria-pressed="true">Table</button>
-      <button data-show="chairs" aria-pressed="true">Chaises</button>
-      <button data-show="wardrobe" aria-pressed="true">Grande armoire</button>
-      <button data-show="fan" aria-pressed="true">Ventilateur</button>
-      <button data-show="plant" aria-pressed="true">Plante</button>
-      <button data-show="garden" aria-pressed="true">Vue jardin</button>
-      <button data-show="mountains" aria-pressed="true">Montagnes</button>
-      <button data-show="kitchen" aria-pressed="true">Cuisine voisine</button>
-      <button data-show="shelf" aria-pressed="true">Tablette lave-linge</button>
-      <button data-show="fire" aria-pressed="true">Cheminée</button>
-      <button data-show="coffee" aria-pressed="true">Table basse</button>
-      <button data-show="art1" aria-pressed="true">Tableau 1</button>
-      <button data-show="art2" aria-pressed="true">Tableau 2</button>
-      <button data-show="art3" aria-pressed="true">Tableau 3</button>
+  <!-- Finitions -->
+  <section class="pane" data-pane="finish" role="tabpanel" aria-label="Finitions">
+    <div class="ph"><h2>Finitions</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Sol</h3>
+        <p class="swlabel">Salle</p>
+        <div class="seg">
+          <button id="floorGranito" aria-pressed="true">Granito</button>
+          <button id="floorParquet" aria-pressed="false">Parquet</button>
+        </div>
+        <div class="swatches" id="floorSwatches"></div>
+        <p class="swlabel">Cuisine</p>
+        <div class="swatches" id="kitchenFloorSw"></div>
+        <p class="swlabel">Salle de bain</p>
+        <div class="swatches" id="bathFloorSw"></div>
+      </div>
+      <div class="group">
+        <h3>Murs</h3>
+        <div class="seg" id="wallRoomSeg">
+          <button data-wroom="studio" aria-pressed="true">Salle</button>
+          <button data-wroom="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-wroom="bath" aria-pressed="false">Salle de bain</button>
+        </div>
+        <div class="wroom" data-wroom="studio">
+          <p class="swlabel wall-all">Tous les murs de la salle</p><div class="swatches" id="wallAllStudioSw"></div>
+          <p class="swlabel">Mur du fond</p><div class="swatches" id="wallBackSw"></div>
+          <p class="swlabel">Mur de gauche (portes-fenêtres)</p><div class="swatches" id="wallLeftSw"></div>
+          <p class="swlabel">Mur de droite</p><div class="swatches" id="wallRightSw"></div>
+          <p class="swlabel">Mur d'entrée</p><div class="swatches" id="wallFrontSw"></div>
+          <p class="swlabel">Ébrasements des portes-fenêtres</p><div class="swatches" id="revealSw"></div>
+        </div>
+        <div class="wroom" data-wroom="kitchen" hidden>
+          <p class="swlabel wall-all">Tous les murs de la cuisine</p><div class="swatches" id="wallAllKitchenSw"></div>
+          <p class="swlabel">Mur de la fenêtre et du lave-linge</p><div class="swatches" id="wallKFarSw"></div>
+          <p class="swlabel">Mur des meubles hauts (petite fenêtre)</p><div class="swatches" id="wallKRightSw"></div>
+          <p class="swlabel">Mur de la porte de la salle de bain</p><div class="swatches" id="wallKDoorSw"></div>
+          <p class="swlabel">Mur de la porte-fenêtre (côté salle)</p><div class="swatches" id="wallKStudioSw"></div>
+        </div>
+        <div class="wroom" data-wroom="bath" hidden>
+          <p class="swlabel wall-all">Tous les murs de la salle de bain</p><div class="swatches" id="wallAllBathSw"></div>
+          <p class="swlabel">Mur de la douche (côté salle)</p><div class="swatches" id="wallBShowerSw"></div>
+          <p class="swlabel">Mur du fond (WC)</p><div class="swatches" id="wallBBackSw"></div>
+          <p class="swlabel">Mur du lave-main</p><div class="swatches" id="wallBBasinSw"></div>
+          <p class="swlabel">Mur de la porte</p><div class="swatches" id="wallBDoorSw"></div>
+          <p class="swlabel wall-all" style="margin-top:4px">Carrelage mural comme le sol (120 × 120 cm, jusqu'à 2,02 m)</p>
+          <div class="seg multi">
+            <button data-ftile="x1" aria-pressed="false">Douche</button>
+            <button data-ftile="z1" aria-pressed="false">Fond</button>
+            <button data-ftile="x0" aria-pressed="false">Lave-main</button>
+            <button data-ftile="z0" aria-pressed="false">Porte</button>
+          </div>
+        </div>
+      </div>
     </div>
-  </details>
+  </section>
 
-  <details class="acc" data-acc="fauxceil">
-    <summary>Faux plafond</summary>
-    <p class="note" style="margin:0 0 8px">Choisis les pièces qui reçoivent un faux plafond, puis règle sa hauteur : l'espace entre le plafond d'origine et le faux plafond. La hauteur sous plafond qui reste s'affiche en dessous. Les spots, le plafonnier et le ventilateur descendent avec lui.</p>
-    <div class="seg" style="flex-wrap:wrap">
-      <button data-fc="studio" aria-pressed="false">Pièce principale</button>
-      <button data-fc="kitchen" aria-pressed="false">Cuisine</button>
-      <button data-fc="bath" aria-pressed="false">Salle de bain</button>
+  <!-- Structure -->
+  <section class="pane" data-pane="build" role="tabpanel" aria-label="Structure">
+    <div class="ph"><h2>Structure</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Faux plafonds</h3>
+        <p class="note">Choisis les pièces qui reçoivent un faux plafond, puis règle l'espace entre le plafond d'origine et le faux plafond. Les spots, le plafonnier et le ventilateur descendent avec lui.</p>
+        <div class="seg multi">
+          <button data-fc="studio" aria-pressed="false">Salle</button>
+          <button data-fc="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-fc="bath" aria-pressed="false">Salle de bain</button>
+        </div>
+        <div class="sizes on three">
+          <label>Salle (cm)<input data-fch="studio" type="number" min="4" max="54" step="1" inputmode="numeric"><span data-fcr="studio"></span></label>
+          <label>Cuisine (cm)<input data-fch="kitchen" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="kitchen"></span></label>
+          <label>Bain (cm)<input data-fch="bath" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="bath"></span></label>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Coffrage du lit élévateur</h3>
+        <button id="bedBoxBtn" class="toggle" aria-pressed="false">Coffrage autour du lit</button>
+        <p class="note" style="margin:8px 0 12px">Le coffrage entoure le lit du plafond (ou du faux plafond) jusqu'au dessous du lit monté : seul le dessous du lit reste visible.</p>
+        <p class="swlabel">Devant</p><div class="swatches" id="bedBoxFrontSw"></div>
+        <p class="swlabel">Côté gauche (vu depuis la pièce, face au lit)</p><div class="swatches" id="bedBoxLeftSw"></div>
+        <p class="swlabel">Côté droit</p><div class="swatches" id="bedBoxRightSw"></div>
+      </div>
+      <div class="group">
+        <h3>Entrée</h3>
+        <button id="entryBtn" class="toggle" aria-pressed="false" title="Étagères à la place de l'entrée">Étagères à la place de la porte d'entrée</button>
+      </div>
     </div>
-    <div class="sizes on">
-      <label>Pièce (cm)<input data-fch="studio" type="number" min="4" max="54" step="1" inputmode="numeric"><span data-fcr="studio"></span></label>
-      <label>Cuisine (cm)<input data-fch="kitchen" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="kitchen"></span></label>
-      <label>Bain (cm)<input data-fch="bath" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="bath"></span></label>
+  </section>
+</aside>
+
+<!-- ============ Vue 3D ============ -->
+<main class="viewport" id="viewport">
+  <div id="scene" aria-label="Vue 3D du studio"></div>
+  <div class="navhud" id="navHud" role="toolbar" aria-label="Navigation">
+    <div class="seg" id="frameSeg" aria-label="Cadrer une pièce">
+      <button data-frame="all" title="Tout l'appartement (Début)">Tout</button>
+      <button data-frame="studio" title="Cadrer la salle">Salle</button>
+      <button data-frame="kitchen" title="Cadrer la cuisine">Cuisine</button>
+      <button data-frame="bath" title="Cadrer la salle de bain">Salle de bain</button>
     </div>
-    <p class="swlabel">Lit élévateur</p>
-    <div class="actions" style="margin:0">
-      <button id="bedBoxBtn" aria-pressed="false">Coffrage autour du lit</button>
+    <span class="tsep"></span>
+    <button class="ib" id="navTop" aria-pressed="false" title="Vue de dessus (T)" aria-label="Vue de dessus"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h7V4M11 12v8"/></svg></button>
+    <button class="ib" id="navXray" aria-pressed="false" title="Vue en coupe : ne montre que le fond de la pièce en face (X)" aria-label="Vue en coupe"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" stroke-dasharray="2.4 2.2"/><path d="M4 16.5 12 12l8 4.5M12 12V3"/></svg></button>
+    <button class="ib" id="navRotL" title="Tourner la vue vers la gauche (←)" aria-label="Tourner la vue vers la gauche"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+    <button class="ib" id="navRotR" title="Tourner la vue vers la droite (→)" aria-label="Tourner la vue vers la droite"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+    <span class="tsep"></span>
+    <button class="ib" id="navOut" title="Dézoomer (−)" aria-label="Dézoomer"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/></svg></button>
+    <button class="ib" id="navIn" title="Zoomer (+)" aria-label="Zoomer"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  </div>
+  <div class="scenebar" role="toolbar" aria-label="Actions rapides">
+    <button id="bedBtn" aria-pressed="true" title="Descendre le lit" aria-label="Descendre le lit">
+      <svg viewBox="0 0 24 24"><path d="M2.5 20v-8.5h13V20M2.5 16h13M5 11.5V9.5h4.5v2"/><path class="arr" d="M20 5v10m-3-3 3 3 3-3"/></svg><span>Lit</span>
+    </button>
+    <button id="doorBtn" aria-pressed="false" title="Ouvrir les portes" aria-label="Ouvrir les portes">
+      <svg viewBox="0 0 24 24"><path d="M4 21h16M6 21V3h10v18"/><path class="leaf" d="M6 3l7 2.5V21"/><circle cx="13.3" cy="12.5" r=".9" class="knob"/></svg><span>Portes</span>
+    </button>
+    <button id="tableBtn" aria-pressed="true" title="Replier la table" aria-label="Replier la table">
+      <svg viewBox="0 0 24 24"><path d="M3 4v16"/><path class="tflat" d="M3 9h16M16 9v11"/><path class="tfold" d="M5.5 8v11M3 8h2.5M5.5 13.5h3"/></svg><span>Table</span>
+    </button>
+    <button id="sofaBackBtn" aria-pressed="false" title="Baisser le dossier" aria-label="Baisser le dossier">
+      <svg viewBox="0 0 24 24"><path d="M3 14h18v4H3zM5 18v2M19 18v2"/><path class="sup" d="M4 14V7h16v7"/><path class="sdown" d="M4 14l-1-3.5h18l-1 3.5"/></svg><span>Canapé</span>
+    </button>
+  </div>
+  <div class="walkhelp" id="walkHelp" hidden>
+    <div class="wrow">
+      <label title="Taille de la personne (de 5 en 5 cm)">Taille <input id="walkH" type="number" min="100" max="220" step="5" value="175" inputmode="numeric" aria-label="Taille de la personne en centimètres"> cm</label>
+      <button id="walkHOk" class="ib" title="Valider la taille" aria-label="Valider la taille"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <label>Recul <input type="range" id="walkFov" min="0" max="100" step="5" value="0" aria-label="Recul, en pourcentage"> <span id="walkFovTxt">0 %</span></label>
+      <button class="exit" id="walkExit">Quitter <kbd>Échap</kbd></button>
     </div>
-    <p class="note" style="margin:8px 0 0">Le lit monté s'arrête sous le faux plafond. Le coffrage l'entoure du plafond (ou du faux plafond) jusqu'au dessous du lit monté : le matelas et le sommier sont cachés, seul le dessous du lit reste visible.</p>
-    <p class="swlabel" style="margin-top:10px">Couleur du coffrage : devant</p><div class="swatches" id="bedBoxFrontSw"></div>
-    <p class="swlabel">Côté gauche (vu depuis la pièce, face au lit)</p><div class="swatches" id="bedBoxLeftSw"></div>
-    <p class="swlabel">Côté droit</p><div class="swatches" id="bedBoxRightSw"></div>
-  </details>
+    <div class="keys"><span>Personne de <b id="walkHTxt">1,75 m</b></span><span><kbd>↑</kbd> <kbd>↓</kbd> avancer / reculer</span><span><kbd>←</kbd> <kbd>→</kbd> tourner</span><span><kbd>Maj</kbd> + flèches : pas de côté</span><span>glisser : regarder</span></div>
+  </div>
+</main>
+
+<!-- ============ Inspecteur : réglages de l'élément sélectionné ============ -->
+<aside class="insp" id="panel" aria-label="Propriétés">
+  <div class="ihead">
+    <p class="kicker" id="inspKicker">Propriétés</p>
+    <p class="sel" id="sel" aria-live="polite">Clique sur un meuble pour le sélectionner.</p>
+  </div>
+  <section class="selcard" id="selCard">
+    <div class="selactions">
+      <button id="rotBtn" disabled title="Pivoter de 90° (R)"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>90°</button>
+      <button id="rot15Btn" disabled title="Pivoter de 15° (Maj+R)"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/><path d="M12 12V8"/></svg>15°</button>
+      <button id="lockBtn" aria-pressed="false" title="Verrouiller la position (L)"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path class="shackle" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Verrouiller</span></button>
+      <button id="delBtn" disabled title="Supprimer (Suppr)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Supprimer</button>
+      <button id="deselBtn" title="Terminer (Échap)"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Terminer</button>
+    </div>
+
+    <!-- Dimensions de l'élément -->
+    <div class="isec" id="secDims">
+      <p class="ih3">Dimensions</p>
+      <div class="sizes" id="sofaSizes">
+        <label>Largeur (cm)<input id="sofaW" type="number" min="100" max="300" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="sofaD" type="number" min="60" max="120" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="sofaH" type="number" min="60" max="110" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="tableSizes">
+        <label>Largeur le long du mur (cm)<input id="tableW" type="number" min="40" max="160" step="5" inputmode="numeric"></label>
+        <label>Profondeur dépliée (cm)<input id="tableD" type="number" min="30" max="90" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="tableH" type="number" min="60" max="110" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="note" id="tableNote" hidden></p>
+      <div class="sizes" id="wardSizes">
+        <label>Largeur (cm)<input id="wardW" type="number" min="50" max="130" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="wardD" type="number" min="35" max="75" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="wardH" type="number" min="120" max="260" step="5" inputmode="numeric"></label>
+      </div>
+      <div id="fanSizes" class="sizes">
+        <label>Diamètre (cm)<input id="fanD" type="number" min="76" max="132" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="shelfSizes">
+        <label>Longueur (cm)<input id="shelfW" type="number" min="30" max="200" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="shelfD" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
+        <label>Hauteur du dessus (cm)<input id="shelfY" type="number" min="40" max="220" step="1" inputmode="numeric"></label>
+        <label>Rabat (cm)<input id="shelfF" type="number" min="0" max="70" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="cshelfSizes">
+        <label>Longueur (cm)<input id="cshelfW" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="cshelfD" type="number" min="15" max="50" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="cshelfH" type="number" min="60" max="220" step="5" inputmode="numeric"></label>
+        <label>Étagères<input id="cshelfN" type="number" min="2" max="8" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="mirrorSizes">
+        <label>Largeur (cm)<input id="mirrorW" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="mirrorH" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="mirrorY" type="number" min="40" max="220" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="fireSizes">
+        <label>Largeur (cm)<input id="fireW" type="number" min="50" max="180" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="fireH" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="fireY" type="number" min="0" max="150" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="ctSizes">
+        <label>Largeur (cm)<input id="ctW" type="number" min="60" max="160" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="ctD" type="number" min="40" max="90" step="5" inputmode="numeric"></label>
+        <label>Hauteur basse (cm)<input id="ctH" type="number" min="35" max="55" step="1" inputmode="numeric"></label>
+        <label>Hauteur relevée (cm)<input id="ctHH" type="number" min="60" max="76" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="artSizes">
+        <label>Largeur (cm)<input id="artW" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="artH" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="artY" type="number" min="30" max="250" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="acSizes">
+        <label>Bas à (cm du sol)<input id="acY" type="number" min="150" max="270" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="kwin2Sizes">
+        <label>Largeur (cm)<input id="kwin2W" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="kwin2H" type="number" min="20" max="65" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="kwin2Y" type="number" min="95" max="250" step="5" inputmode="numeric"></label>
+      </div>
+    </div>
+
+    <!-- Finitions et options de l'élément -->
+    <div class="isec" id="secFin">
+      <p class="ih3">Finitions et options</p>
+      <div id="bedColors" class="colorset">
+        <div class="actions"><button id="pillowBtn">Oreillers à gauche</button></div>
+        <p class="swlabel">Structure du lit</p><div class="swatches" id="bedFrameSw"></div>
+        <p class="swlabel">Panneaux et étagères</p><div class="swatches" id="bedPanelSw"></div>
+        <p class="swlabel">Linge de lit</p><div class="swatches" id="bedLinenSw"></div>
+      </div>
+      <div id="sofaColors" class="colorset">
+        <p class="swlabel">Tissu du canapé</p><div class="swatches" id="sofaFabricSw"></div>
+      </div>
+      <div id="tableColors" class="colorset">
+        <p class="swlabel">Plateau de la table</p><div class="swatches" id="tableWoodSw"></div>
+      </div>
+      <div id="chairColors" class="colorset">
+        <p class="swlabel">Assise et dossier des chaises</p><div class="swatches" id="chairWoodSw"></div>
+        <p class="swlabel">Pieds des chaises</p><div class="swatches" id="chairFrameSw"></div>
+      </div>
+      <div id="wardColors" class="colorset">
+        <p class="swlabel">Teinte de l'armoire</p>
+        <div class="swatches" id="wardSwatches"></div>
+      </div>
+      <div id="armColors" class="colorset">
+        <p class="swlabel">Bois de la petite armoire</p><div class="swatches" id="armWoodSw"></div>
+      </div>
+      <div id="fireColors" class="colorset">
+        <div class="actions"><button id="fireBtn" aria-pressed="true">Éteindre le feu</button></div>
+        <p class="swlabel">Cadre de la cheminée</p><div class="swatches" id="fireFrameSw"></div>
+        <p class="note">Glisse la cheminée le long des murs de la salle.</p>
+      </div>
+      <div id="ctColors" class="colorset">
+        <div class="actions"><button id="ctLiftBtn">Relever le plateau</button></div>
+        <p class="swlabel">Plateau</p><div class="swatches" id="ctTopSw"></div>
+        <p class="swlabel">Pieds et mécanisme cigogne</p><div class="swatches" id="ctLegsSw"></div>
+      </div>
+      <div id="art1Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art1Sw"></div></div>
+      <div id="art2Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art2Sw"></div></div>
+      <div id="art3Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art3Sw"></div></div>
+      <div id="shelfColors" class="colorset">
+        <div class="actions"><button id="shelfFoldBtn">Rabattre / relever le rabat</button></div>
+        <p class="swlabel">Couleur de la tablette</p><div class="swatches" id="shelfSw"></div>
+      </div>
+      <div id="cshelfColors" class="colorset">
+        <p class="swlabel">Couleur de l'étagère</p><div class="swatches" id="cshelfSw"></div>
+        <p class="swlabel">Planche fixée sur l'étagère</p>
+        <div class="seg">
+          <button data-cboard="back" aria-pressed="true">Planche du fond</button>
+          <button data-cboard="side" aria-pressed="false">Côté libre</button>
+        </div>
+        <p class="swlabel">Couleur de la planche</p><div class="swatches" id="cshelfBoardSw"></div>
+      </div>
+      <div id="washerColors" class="colorset">
+        <p class="swlabel">Couleur du lave-linge</p><div class="swatches" id="washerSw"></div>
+        <p class="swlabel">Contour du hublot</p><div class="swatches" id="washerRingSw"></div>
+        <p class="swlabel">Vitre du hublot</p><div class="swatches" id="washerPortSw"></div>
+      </div>
+      <div id="kwin2Colors" class="colorset">
+        <p class="swlabel">Cadre de la fenêtre</p><div class="swatches" id="kwin2Sw"></div>
+      </div>
+      <div id="acColors" class="colorset">
+        <p class="note">Glisse le climatiseur pour le déplacer le long des murs de la cuisine.</p>
+      </div>
+      <div id="bathDoorColors" class="colorset">
+        <p class="swlabel">Finition de la porte coulissante</p>
+        <div class="seg">
+          <button data-bdstyle="paint" aria-pressed="true">Peinte</button>
+          <button data-bdstyle="wood" aria-pressed="false">Bois</button>
+          <button data-bdstyle="glass" aria-pressed="false">Bois + verre martelé</button>
+        </div>
+        <p class="swlabel">Couleur (ou essence de bois)</p><div class="swatches" id="bathDoorSw"></div>
+      </div>
+      <div id="showerColors" class="colorset">
+        <p class="swlabel">Porte de douche</p>
+        <div class="seg">
+          <button data-shower="two" aria-pressed="true">2 coulissants · 60 cm</button>
+          <button data-shower="one" aria-pressed="false">1 coulissant · 46 cm</button>
+          <button data-shower="swing" aria-pressed="false">Battante · 60 cm</button>
+          <button data-shower="swing2" aria-pressed="false">2 battants</button>
+        </div>
+        <p class="swlabel">Faïence marbre (jusqu'à 2,02 m)</p>
+        <div class="seg multi">
+          <button data-stile="x1" aria-pressed="false">Côté salle · 102 cm</button>
+          <button data-stile="z1" aria-pressed="false">Fond · 70 cm</button>
+          <button data-stile="z0" aria-pressed="false">Entrée · 70 cm</button>
+        </div>
+        <div class="light" style="grid-template-columns:auto minmax(0,1fr) 38px;margin:0 0 12px"><span class="swlabel" style="margin:0">Teinte</span>
+          <input type="range" id="tileTone" min="-50" max="50" step="5" aria-label="Faïence plus foncée ou plus claire"><span class="pct" id="tileTonePct"></span></div>
+        <p class="swlabel">Montants de la porte de douche</p><div class="swatches" id="showerFrameSw"></div>
+      </div>
+      <div id="tapColors" class="colorset">
+        <p class="swlabel">Robinetterie (douche et lave-main)</p><div class="swatches" id="bathTapsSw"></div>
+      </div>
+      <div id="wcSet" class="colorset">
+        <p class="swlabel">Pose du WC</p>
+        <div class="seg">
+          <button data-wcmode="wall" aria-pressed="true">Contre un mur</button>
+          <button data-wcmode="corner" aria-pressed="false">En angle</button>
+        </div>
+        <p class="note">En angle, le WC se place à 45° dans l'angle le plus proche ; glisse-le pour changer d'angle.</p>
+        <button id="sitterBtn" class="toggle" aria-pressed="false" title="Personne assise sur les WC" style="margin:0 0 12px">Personne assise (vérifier l'encombrement)</button>
+      </div>
+      <div id="basinColors" class="colorset">
+        <p class="swlabel">Meuble du lave-main</p><div class="swatches" id="basinSw"></div>
+      </div>
+      <div id="mirrorColors" class="colorset">
+        <p class="swlabel">Cadre du miroir</p><div class="swatches" id="mirrorFrameSw"></div>
+        <p class="note">Glisse le miroir pour le déplacer le long des murs de la salle de bain.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="iempty" id="inspEmpty">
+    <div class="big">
+      <svg class="i" viewBox="0 0 24 24"><path d="m5 3 6.5 16 2.3-6.7L20.5 10z"/></svg>
+      <strong>Aucun élément sélectionné</strong>
+      <span>Clique sur un meuble dans la vue 3D, ou choisis-le dans l'onglet <b>Objets</b>.</span>
+    </div>
+    <div class="projcard"><p class="t">Salle</p><p class="dims" id="dims">3,73 × 4,04 m, plafond 2,94 m, sol granito</p></div>
+    <p class="ih3">Manipuler la vue</p>
+    <ul class="tips">
+      <li><span>Tourner autour</span><span><kbd>Glisser</kbd></span></li>
+      <li><span>Déplacer la vue</span><span><kbd>Clic droit</kbd></span></li>
+      <li><span>Zoomer vers le curseur</span><span><kbd>Molette</kbd></span></li>
+      <li><span>Centrer sur un point</span><span><kbd>Double-clic</kbd></span></li>
+      <li><span>Vue de dessus</span><span><kbd>T</kbd></span></li>
+      <li><span>Vue en coupe (fond de la pièce)</span><span><kbd>X</kbd></span></li>
+      <li><span>Tout l'appartement</span><span><kbd>Début</kbd></span></li>
+      <li><span>Tous les raccourcis</span><span><kbd>F1</kbd></span></li>
+    </ul>
+    <p class="ih3" style="margin-top:16px">Déplacer un meuble</p>
+    <p class="note">Clique dessus pour le sélectionner, puis fais-le glisser. Un meuble non sélectionné ne bouge jamais : glisser dessus fait tourner la vue.</p>
+  </div>
+</aside>
+
+<!-- ============ Barre d'état ============ -->
+<footer class="statusbar" id="statusbar">
+  <span class="hint" id="hint"></span>
+  <span class="sp"></span>
+  <span id="autosave" aria-live="polite"></span>
+</footer>
+
+<!-- anciens réglages « Mes plans » du navigateur : le code les utilise encore, ils restent cachés -->
+<div hidden>
+  <button id="planGithubSave"></button><button id="planGithubSaveAs"></button><button id="planGithub"></button><button id="planGithubFolder"></button>
+  <div class="planrow"><input type="text" id="planName" maxlength="60" aria-label="Nom du plan"><button id="planSave"></button></div>
+  <ul class="plans" id="planList"></ul>
+  <button id="planExport"></button><button id="planImport"></button><input type="file" id="planFile" accept=".json,application/json">
+  <p id="planNote"></p>
+  <button id="viewBtn"></button>
 </div>
-<div class="walkhelp" id="walkHelp" hidden><label class="recul">Recul <input type="range" id="walkFov" min="0" max="100" step="5" value="0" aria-label="Recul, en pourcentage"> <span id="walkFovTxt">0 %</span></label><br>Promenade à hauteur d'yeux (personne de <span id="walkHTxt">1,75 m</span>) — <strong>↑ ↓</strong> avancer / reculer · <strong>← →</strong> tourner · <strong>Maj</strong> + flèches : pas de côté · glisser la souris : regarder · <strong>Échap</strong> : quitter</div>
-<div class="error" id="err">La vue 3D n'a pas pu se charger. Vérifie que WebGL est activé dans le navigateur.</div>
+
+<dialog class="appdlg" id="helpDlg">
+  <h3>Aide et raccourcis clavier</h3>
+  <h4>Vue 3D</h4>
+  <table>
+    <tr><td>Tourner autour</td><td><kbd>Glisser</kbd> ou <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Déplacer la vue</td><td><kbd>Clic droit</kbd> ou <kbd>Maj</kbd> + glisser</td></tr>
+    <tr><td>Zoomer vers le curseur</td><td><kbd>Molette</kbd> ou <kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Centrer sur un objet ou un point</td><td><kbd>Double-clic</kbd></td></tr>
+    <tr><td>Vue de dessus</td><td><kbd>T</kbd></td></tr>
+    <tr><td>Vue en coupe (seul le fond de la pièce en face reste visible)</td><td><kbd>X</kbd></td></tr>
+    <tr><td>Tout l'appartement</td><td><kbd>Début</kbd></td></tr>
+    <tr><td>Cadrer une pièce</td><td>boutons en haut de la vue</td></tr>
+    <tr><td>Ouvrir ou fermer une porte</td><td><kbd>Clic</kbd> sur la porte</td></tr>
+  </table>
+  <h4>Objets</h4>
+  <table>
+    <tr><td>Sélectionner (et centrer depuis la liste)</td><td><kbd>Clic</kbd></td></tr>
+    <tr><td>Déplacer l'objet sélectionné</td><td><kbd>Glisser</kbd></td></tr>
+    <tr><td>Le décaler de 1 cm / 10 cm</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> (+ <kbd>Maj</kbd>)</td></tr>
+    <tr><td>Verrouiller / déverrouiller sa position</td><td><kbd>L</kbd></td></tr>
+    <tr><td>Pivoter de 90° / de 15°</td><td><kbd>R</kbd> <kbd>Maj</kbd>+<kbd>R</kbd></td></tr>
+    <tr><td>Supprimer (décor, chaises, plante…)</td><td><kbd>Suppr</kbd></td></tr>
+    <tr><td>Désélectionner</td><td><kbd>Échap</kbd></td></tr>
+  </table>
+  <h4>Plan</h4>
+  <table>
+    <tr><td>Annuler / Rétablir</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr>
+    <tr><td>Nouveau / Ouvrir</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd> <kbd>Ctrl</kbd>+<kbd>O</kbd></td></tr>
+    <tr><td>Enregistrer / Enregistrer sous</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td></tr>
+    <tr><td>Panneaux Objets, Éclairage, Finitions, Structure</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td></tr>
+  </table>
+  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés sont enregistrés dans ton dépôt GitHub.</p>
+  <div class="dlgbtns"><button class="pri" id="helpClose">Fermer</button></div>
+</dialog>
+
+<div class="error" id="err">La vue 3D n'a pas pu se charger. Vérifie que WebGL est activé.</div>
 
 <!-- three.js : copie locale (dossier vendor/, utilisée par l'application Windows hors ligne), sinon CDN -->
 <script src="vendor/three.min.js"></script>
@@ -583,7 +852,7 @@ const canvas=renderer.domElement;
 
 const scene=new THREE.Scene();
 let ambiance='jour';
-let dayLevel=100;   // intensité de la lumière du jour, en % (30 à 160)
+let dayLevel=100;   // intensité de la lumière du jour, en % (5 à 160)
 function syncBg(){
   const c=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#dfe4e6';
   // le soir et la nuit, le fond s'assombrit pour que les lampes se voient
@@ -603,6 +872,9 @@ const dim={spots:100,bed:100,fan:100,kCeil:100,kUnder:100,bath:100};
 const dimF=k=>dim[k]/100;
 let kCeilOn=false,kUnderOn=false,bathOn=false;
 const removed=new Set();   // identifiants des éléments supprimés (décor, plante, chaises)
+const hiddenIds=new Set();   // éléments masqués un par un (liste des objets)
+const lockedIds=new Set();   // éléments verrouillés : ni déplacés, ni pivotés, ni supprimés
+const isLocked=it=>!!it&&lockedIds.has(it.id);
 function setRay(e){
   const r=canvas.getBoundingClientRect();
   ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
@@ -615,7 +887,7 @@ function pickOpenable(){
   openables.forEach(o=>o.objs().forEach(ob=>{if(shown(ob))targets.push(ob);}));
   items.forEach(i=>{if(shown(i.obj))targets.push(i.obj);});targets.push(arm);
   walls.forEach(w=>{if(w.op>0.98&&shown(w.g))targets.push(w.g);});
-  const hits=ray.intersectObjects(targets,true);
+  const hits=ray.intersectObjects(targets,true).filter(h=>shown(h.object));
   if(!hits.length)return null;
   for(let o=hits[0].object;o;o=o.parent)if(o.userData.openable)return o.userData.openable;
   return null;
@@ -625,9 +897,9 @@ function pickItem(){
   if(frozen)return null;   // éléments figés : un clic ne sélectionne plus rien, la vue tourne librement
   const targets=items.filter(i=>i.obj.visible).map(i=>i.obj);targets.push(arm);
   if(gardenG.visible)decor.forEach(d=>{if(d.obj.visible)targets.push(d.obj);});
-  if(kitchenG.visible)targets.push(bathDoorG,showerItem.obj,kWin2G);
+  targets.push(bathDoorG,showerItem.obj,kWin2G);
   walls.forEach(w=>{if(w.op>0.98&&w.g.visible)targets.push(w.g);});
-  const hits=ray.intersectObjects(targets,true);
+  const hits=ray.intersectObjects(targets,true).filter(h=>shown(h.object));
   if(!hits.length)return null;
   let o=hits[0].object;
   while(o&&!o.userData.item)o=o.parent;
@@ -636,13 +908,13 @@ function pickItem(){
 canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
   if(walk.on){walk.look={x:e.clientX,y:e.clientY};walk.down={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation();e.preventDefault();return;}
-  down={x:e.clientX,y:e.clientY,door:null,keepSel:false};
+  down={x:e.clientX,y:e.clientY,door:null,pick:null};
   setRay(e);
   down.door=pickOpenable();   // un clic sans glisser sur une porte l'ouvre ou la ferme
   const it=pickItem();
-  if(!it)return;
-  select(it);
-  if(it.fixed){down.keepSel=true;return;}   // non déplaçable : reste sélectionné au relâchement, la vue peut tourner normalement
+  down.pick=it;   // un clic (sans glisser) sélectionne l'élément au relâchement
+  // seul l'élément déjà sélectionné se déplace : ailleurs, glisser fait toujours tourner la vue
+  if(!it||it!==selected||it.fixed||isLocked(it))return;
   // plan horizontal à la hauteur du point saisi : un objet au-dessus des yeux (climatiseur) se déplace aussi
   const h=ray.intersectObject(it.obj,true)[0],plane=new THREE.Plane(new THREE.Vector3(0,1,0),-(h?h.point.y:0));
   if(!ray.ray.intersectPlane(plane,hitP)){plane.constant=0;ray.ray.intersectPlane(plane,hitP);}
@@ -670,7 +942,8 @@ function endDrag(e){
   const click=!!(down&&e&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<4);
   if(click&&down.door)toggleOpenable(down.door);
   if(drag){drag=null;controls.enabled=true;save();down=null;return;}
-  if(click&&!down.keepSel&&!down.door)select(null);
+  if(click&&down.pick)select(down.pick);
+  else if(click&&!down.door)select(null);
   down=null;
 }
 canvas.addEventListener('pointerup',endDrag);
@@ -1071,6 +1344,9 @@ frenchWindow(2.64,true);
 const KD=1.65,KZ1=D,KZ0=KZ1-2.00,KX0=-TL,KX1=-TL-KD,KT=0.20;
 const kitchenG=new THREE.Group();scene.add(kitchenG);
 const kitchenWalls=[];
+// salle de bain : groupe à part, pour l'afficher ou la masquer indépendamment de la cuisine
+const bathG=new THREE.Group();scene.add(bathG);
+const bathWalls=[];
 /* Carrelage de 120 × 120 cm (cuisine et salle de bain) : la texture contient 2 × 2 carreaux et joints fins.
    Calepinage centré sur la pièce : on centre un joint ou un carreau, selon ce qui laisse les coupes les plus larges. */
 function tileLayout(L){   // renvoie [repeat, offset] pour une longueur de pièce L (m)
@@ -1170,11 +1446,12 @@ const bathWallG={
   x1:wall(1,0,(g,m)=>box(g,m,SBX1,SBX1+KT,0,H,KZ1,SBZ1+KT)),
   z1:wall(0,1,(g,m)=>box(g,m,SBX0-KT,SBX1+KT,0,H,SBZ1,SBZ1+KT)),
 };
-Object.values(bathWallG).forEach(g=>kitchenWalls.push(g));
+// le mur de la porte (z0) sépare la cuisine de la salle de bain : il suit la cuisine
+kitchenWalls.push(bathWallG.z0);[bathWallG.x0,bathWallG.x1,bathWallG.z1].forEach(g=>bathWalls.push(g));
 // Plafonds blancs (pièce principale, cuisine, salle de bain) : plans tournés vers le bas, donc visibles
 // seulement depuis l'intérieur ; vus de dessus (vue d'ensemble), ils disparaissent d'eux-mêmes.
 M.ceiling=new THREE.MeshStandardMaterial({color:0xfbfbf9,roughness:0.9,emissive:0x2a2a2a});   // légère auto-illumination : reste blanc même peu éclairé
-[[scene,0,W,0,D],[kitchenG,KX1-0.01,KX0,KZ0,KZ1],[kitchenG,SBX0,SBX1,SBZ0,SBZ1]].forEach(([par,x0,x1,z0,z1])=>{
+[[scene,0,W,0,D],[kitchenG,KX1-0.01,KX0,KZ0,KZ1],[bathG,SBX0,SBX1,SBZ0,SBZ1]].forEach(([par,x0,x1,z0,z1])=>{
   const m=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),M.ceiling);
   m.rotation.x=Math.PI/2;m.position.set((x0+x1)/2,H-0.001,(z0+z1)/2);m.receiveShadow=true;par.add(m);
 });
@@ -1196,7 +1473,7 @@ const BATH_WALLS={
   // a0,a1 : étendue le long du mur ; face : repère du plan ; trous : zones sans faïence [a0,a1,y0,y1]
   z0:{name:'Mur d\u2019entrée de la douche (70 cm)',a0:BDX1,a1:SBX1,holes:[]},
   z1:{name:'Mur du fond de la douche',a0:SBX1-SHW,a1:SBX1,holes:[]},
-  x1:{name:'Mur de la douche côté studio',a0:SBZ0,a1:SBZ1,holes:[]},
+  x1:{name:'Mur de la douche côté salle',a0:SBZ0,a1:SBZ1,holes:[]},
 };
 function tileRect(g,mat,k,a0,a1,y0,y1,lower){
   const W=a1-a0,Hh=y1-y0,geo=new THREE.PlaneGeometry(W,Hh);
@@ -1312,7 +1589,7 @@ M.basinRed=new THREE.MeshStandardMaterial({color:0xb3262e,roughness:0.18});   //
 M.basinWood=new THREE.MeshStandardMaterial({map:woodTex('#5a4d44'),roughness:0.7});   // caisson et plateaux : bois foncé veiné
 M.bathSpotLens=new THREE.MeshStandardMaterial({color:0xfafafa,emissive:0xffe8c4,emissiveIntensity:0});
 const bathSpots=[];
-const bathCeilG=new THREE.Group();kitchenG.add(bathCeilG);   // spots de la salle de bain : descendent avec le faux plafond
+const bathCeilG=new THREE.Group();bathG.add(bathCeilG);   // spots de la salle de bain : descendent avec le faux plafond
 let bathDoorG,bathDoorItem,showerItem,showerModels;
 /* Porte coulissante : peinte, en bois, ou en bois avec un panneau de verre martelé au centre */
 let bathDoorStyle='paint';
@@ -1353,8 +1630,8 @@ const wcG=new THREE.Group(),basinG=new THREE.Group(),showerColG=new THREE.Group(
   // sol carrelé
   // carrelage 120 × 120 cm, grille continue avec la cuisine ; couleur réglable (menu Sol)
   M.bathFloor=new THREE.MeshStandardMaterial({map:bathFloorTex('#e6e5e0'),roughness:0.35});
-  tiledFloor(kitchenG,M.bathFloor,SBX0,SBX1,SBZ0,SBZ1,0.001);
-  box(kitchenG,M.slab,SBX0-KT,SBX1+KT,-0.08,0,KZ1+KT,SBZ1+KT,false);
+  tiledFloor(bathG,M.bathFloor,SBX0,SBX1,SBZ0,SBZ1,0.001);
+  box(bathG,M.slab,SBX0-KT,SBX1+KT,-0.08,0,KZ1+KT,SBZ1+KT,false);
   // seuil de la porte
   tiledFloor(kitchenG,M.kitchenFloor,BDX0,BDX1,KZ1,SBZ0,0.002);   // seuil : même carrelage que la cuisine, pose continue
 
@@ -1367,7 +1644,7 @@ const wcG=new THREE.Group(),basinG=new THREE.Group(),showerColG=new THREE.Group(
   markOpenable(openable('bath',e=>{bathDoorG.position.x=0.63*e;},()=>[bathDoorG]),bathDoorG);
 
   // douche 100 × 70 cm, dans l'angle à gauche en entrant (contre le mur du côté du studio et le mur du fond)
-  const showerG=new THREE.Group();kitchenG.add(showerG);
+  const showerG=new THREE.Group();bathG.add(showerG);
   const SX0=SBX1-SHW,SZ0=SBZ1-1.00,SZ1=SBZ1;
   box(showerG,M.ceramic,SX0,SBX1,0,0.05,SZ0,SZ1);
   box(showerG,M.chromeFix,SBX1-0.40,SBX1-0.30,0.051,0.053,(SZ0+SZ1)/2-0.05,(SZ0+SZ1)/2+0.05,false);   // bonde
@@ -2080,7 +2357,7 @@ function applyFanLamp(){
 // Faux plafonds : plans tournés vers le bas (invisibles vus de dessus, comme les plafonds). Ils couvrent toute la pièce ;
 // le lit monté s'arrête dessous et le coffrage (lié au lit) cache son pourtour.
 const fauxG={studio:new THREE.Group(),kitchen:new THREE.Group(),bath:new THREE.Group()};
-scene.add(fauxG.studio);kitchenG.add(fauxG.kitchen,fauxG.bath);
+scene.add(fauxG.studio);kitchenG.add(fauxG.kitchen);bathG.add(fauxG.bath);
 const bedBoxG=new THREE.Group();bedUnit.add(bedBoxG);
 const BB=0.025;   // épaisseur du coffrage
 // une teinte par face du coffrage (blanc plafond par défaut)
@@ -2271,7 +2548,7 @@ M.kMicroGlass=new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:0.15,meta
 M.kShelfBlack=new THREE.MeshStandardMaterial({map:woodTex('#2a2623'),roughness:0.45});
 M.kLed=new THREE.MeshStandardMaterial({color:0xf4f4f0,roughness:0.4,emissive:0xfff0d8,emissiveIntensity:0});
 const kUnderLights=[];
-let kitchenItem;
+let kitchenItem,kGeo;
 {
   // Bâti le long d'un mur imaginaire en x=0..0.62, longueur en z=0..1.66 ; pivot au centre du bâti.
   const CW=0.62,CL=1.66,cpx=KX1+CW/2,cpz=KZ0+0.02+CL/2;
@@ -2300,6 +2577,8 @@ let kitchenItem;
   box(counter,M.kMicroGlass,cx0+0.33,cx0+0.336,UY0+0.035,1.815,r0+0.05,r1-0.13,false);   // porte vitrée, face à la pièce
   box(counter,M.kApplianceLine,cx0+0.33,cx0+0.338,UY0+0.06,1.79,r1-0.11,r1-0.04,false);   // panneau de commande
   box(counter,M.kShelfBlack,cx0,cx0+0.34,UY1-0.03,UY1,r1,l0);   // tablette en bois noir, même profondeur que les meubles hauts (34 cm)
+  // repères du plan de travail (repère du bloc : profondeur en x, longueur en z), pour les appareils posés dessus
+  kGeo={top:0.93,uy0:UY0,shelfY:UY1-0.03,cabs:[[r0,r1],[l0,l1]],sink:[sz-0.24,sz+0.24],cx0,cx1,cz0,cz1,gapMid:(r1+l0)/2};
   // poignées profilées noires en bas des portes hautes
   box(counter,M.kHandle,cx0+0.34,cx0+0.354,UY0+0.012,UY0+0.03,l0+0.04,l1-0.04,false);
   box(counter,M.kHandle,cx0+0.34,cx0+0.354,1.862,1.88,r0+0.04,r1-0.04,false);   // tablette en bois noir, en haut, au niveau du dessus des meubles
@@ -2384,7 +2663,7 @@ shelfInfo();
    la porte coulissante ouverte (6 cm de recul pour la porte). Longueur, profondeur, hauteur, nombre d'étagères et
    couleur réglables ; elle se cale dans l'angle de la cuisine le plus proche et peut être supprimée (touche Suppr). */
 M.cshelf=new THREE.MeshStandardMaterial({color:0xf1efe9,roughness:0.5});
-const cshelf={w:0.50,d:0.30,h:1.80,n:5,back:true,side:false,turn:false};   // back / side : planche du fond (contre le mur) / côté libre ; turn : pivotée dans l'angle
+const cshelf={w:0.50,d:0.30,h:1.80,n:3,back:true,side:false,turn:false};   // back / side : planche du fond (contre le mur) / côté libre ; turn : pivotée dans l'angle
 M.cshelfBoard=new THREE.MeshStandardMaterial({color:0x6f4a30,roughness:0.55});
 const cshelfG=new THREE.Group();
 const boxM=box;   // box « normal », pour la version en miroir ci-dessous
@@ -2633,6 +2912,159 @@ acInfo();
   });
   syncAcInputs();
 }
+/* ---------- Multicuiseur Ninja Combi (38 × 30,99 cm, 40,01 cm de haut) ----------
+   Deux supports possibles : l'étagère d'angle (par défaut, en face du lave-linge) ou le plan de travail.
+   - Sur l'étagère d'angle : posé sur la planche la plus proche de 93 cm (hauteur du plan de travail) où il tient
+     en hauteur, dos contre le panneau du fond ; il suit l'étagère quand on la déplace, la pivote ou la redimensionne.
+   - Sur le plan de travail : il y glisse (jamais sur l'évier) et suit la cuisine quand on la déplace ou la pivote.
+   On le fait passer d'un support à l'autre en le faisant glisser. Si l'étagère est supprimée ou masquée,
+   il retourne sur le plan de travail.
+   Porte vitrée abattante à gauche (clic dessus pour l'abaisser), bandeau de commandes noir à droite. */
+M.combiSteel=new THREE.MeshStandardMaterial({color:0xb4b8bc,roughness:0.32,metalness:0.55});
+M.combiLid=new THREE.MeshStandardMaterial({color:0x9ea3a8,roughness:0.38,metalness:0.5});
+M.combiDark=new THREE.MeshStandardMaterial({color:0x2a2c2f,roughness:0.55});
+M.combiPanel=new THREE.MeshStandardMaterial({color:0x0e0f10,roughness:0.25});
+M.combiGlass=new THREE.MeshStandardMaterial({color:0x15181b,roughness:0.08,metalness:0.2,transparent:true,opacity:0.85});
+M.combiInside=new THREE.MeshStandardMaterial({color:0x3a3d40,roughness:0.6,metalness:0.3});
+M.combiScreen=new THREE.MeshStandardMaterial({color:0x10161c,roughness:0.3,emissive:0x5fb4ff,emissiveIntensity:0.35});
+const COMBI={w:0.38,d:0.3099,h:0.4001};   // dimensions du fabricant
+const COMBI_DEF_ON='cshelf';   // support par défaut : l'étagère d'angle
+let combiOn=COMBI_DEF_ON;
+// position sur le plan de travail : u le long du plan, v en profondeur (repère du bloc cuisine)
+const COMBI_DEF={u:kGeo.gapMid,v:kGeo.cx0+0.05+COMBI.d/2};
+let combiAt=Object.assign({},COMBI_DEF);
+const combiG=new THREE.Group(),combiBody=new THREE.Group(),combiDoor=new THREE.Group();
+combiBody.position.y=kGeo.top;combiG.add(combiBody);
+{
+  const g=combiBody,w=COMBI.w/2,d=COMBI.d/2,zf=d-0.012;   // largeur en x, profondeur en z, façade du côté +z
+  box(g,M.combiDark,-w+0.004,w-0.004,0,0.045,-d+0.004,d-0.004);              // socle gris foncé
+  box(g,M.combiSteel,-w,w,0.045,0.375,-d,zf);                                 // caisson inox
+  box(g,M.combiLid,-w+0.004,w-0.004,0.375,COMBI.h,-d+0.004,d-0.004);          // couvercle plat
+  for(let i=0;i<9;i++){const x=-w+0.05+i*(2*w-0.10)/8;box(g,M.combiDark,x-0.006,x+0.006,COMBI.h-0.001,COMBI.h+0.002,-d+0.03,-d+0.10,false);}   // ouïes du couvercle, à l'arrière
+  [-1,1].forEach(sx=>{for(let i=0;i<6;i++){const z=-d+0.05+i*0.035;box(g,M.combiDark,sx*w-0.002,sx*w+0.002,0.30,0.355,z-0.007,z+0.007,false);}});   // ouïes latérales
+  // cavité, visible porte ouverte
+  const dx0=-w+0.02,dx1=w-0.115,dy0=0.065,dy1=0.315;
+  box(g,M.combiInside,dx0+0.012,dx1-0.012,dy0+0.012,dy1-0.012,zf-0.004,zf+0.001,false);
+  // porte abattante : charnière en bas de la façade
+  combiDoor.position.set((dx0+dx1)/2,dy0,zf);g.add(combiDoor);
+  const dw=(dx1-dx0)/2,dh=dy1-dy0;
+  box(combiDoor,M.combiSteel,-dw,dw,0,dh,0,0.012);                                    // cadre
+  box(combiDoor,M.combiGlass,-dw+0.018,dw-0.018,0.018,dh-0.032,0.012,0.014,false);    // vitre fumée
+  box(combiDoor,M.combiPanel,-dw+0.03,dw-0.03,dh-0.024,dh-0.008,0.012,0.024,false);   // prise de la porte, en haut
+  // bandeau de commandes noir : écran, molette et touches
+  const px0=w-0.105,px1=w-0.012;
+  box(g,M.combiPanel,px0,px1,0.06,0.36,zf,zf+0.012);
+  box(g,M.combiScreen,px0+0.015,px1-0.015,0.29,0.325,zf+0.012,zf+0.014,false);
+  const dial=new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.028,0.02,28),M.combiSteel);
+  dial.rotation.x=Math.PI/2;dial.position.set((px0+px1)/2,0.20,zf+0.022);g.add(dial);
+  [0.13,0.10].forEach(y=>box(g,M.combiLid,px0+0.02,px1-0.02,y-0.008,y+0.008,zf+0.012,zf+0.016,false));
+}
+markOpenable(openable('combiDoor',e=>{combiDoor.rotation.x=Math.PI/2*e;},()=>[combiDoor],0.9),combiDoor);
+// repère du bloc cuisine ↔ monde
+function combiWorld(kx,kz,r,u,v){const c=Math.cos(r),s=Math.sin(r);return{x:kx+v*c+u*s,z:kz-v*s+u*c};}
+const combiItem=(()=>{
+  const k=kitchenItem.def,p=combiWorld(k.x,k.z,k.r,COMBI_DEF.u,COMBI_DEF.v);
+  return addItem('combi','Multicuiseur Ninja Combi',combiG,COMBI.w,COMBI.d,{x:p.x,z:p.z,r:k.r+Math.PI/2},'');
+})();
+// rotation par quarts de tour sur son support (bouton 90° ou touche R) ; combiQ : nombre de quarts de tour
+let combiQ=0;
+combiItem.onRotate=()=>{combiQ=(combiQ+1)%4;placeCombi();};
+const shelfOk=()=>!removed.has('cshelf')&&!hiddenIds.has('cshelf');
+// planches de l'étagère d'angle : hauteur du dessus et hauteur libre jusqu'à la planche suivante
+function cshelfBoards(){
+  const T=0.022,out=[];
+  for(let i=0;i<cshelf.n;i++){
+    const y=0.10+i*(cshelf.h-0.12)/(cshelf.n-1);
+    out.push({top:y+T/2,free:i<cshelf.n-1?(0.10+(i+1)*(cshelf.h-0.12)/(cshelf.n-1)-T/2)-(y+T/2):H-(y+T/2)});
+  }
+  return out;
+}
+// planche choisie : la plus proche de 93 cm parmi celles où il tient en hauteur, à 1,40 m du sol au plus ;
+// s'il ne tient nulle part, la planche la plus proche de 93 cm (et un avertissement)
+function combiBoard(){
+  const b=cshelfBoards(),fit=b.filter(x=>x.free>=COMBI.h&&x.top<=1.40),near=(a,x)=>Math.abs(x.top-0.93)<Math.abs(a.top-0.93)?x:a;
+  return(fit.length?fit:b).reduce(near);
+}
+// premier ajout du multicuiseur à un plan : on enlève des planches à l'étagère d'angle (sans changer ses dimensions)
+// jusqu'à ce qu'il tienne sur une planche entre 75 et 115 cm du sol
+function fitShelfForCombi(){
+  const n0=cshelf.n;
+  for(let n=n0;n>=2;n--){
+    cshelf.n=n;
+    if(cshelfBoards().some(x=>x.free>=COMBI.h+0.01&&x.top>=0.75&&x.top<=1.15))break;
+  }
+  if(cshelf.n!==n0){buildCShelf();cshelfInfo();if(window.syncCShelfInputs)syncCShelfInputs();}
+}
+function combiCm(v){return String(Math.round(v*1000)/10).replace('.',',');}
+let combiBoardNow=null;
+// demi-encombrement du multicuiseur dans le repère de son support : [en x, en z] selon le quart de tour
+const combiHalf=()=>combiQ%2?[COMBI.w/2,COMBI.d/2]:[COMBI.d/2,COMBI.w/2];
+let combiShelfFit=null;   // calculé par placeCombi sur l'étagère : dépassement à l'avant, côté de la porte
+function combiInfo(onShelf){
+  const tail=' ; « Pivoter de 90° » (touche R) pour le tourner, glisse-le vers '+(onShelf?'le plan de travail':'l\u2019étagère d\u2019angle')+' pour l\u2019y poser, clic sur sa porte pour l\u2019abaisser';
+  if(onShelf){
+    const b=combiBoardNow,f=combiShelfFit,warn=[];
+    if(b.free<COMBI.h)warn.push('il ne tient pas en hauteur : '+combiCm(b.free)+' cm entre deux planches pour 40 cm, enlève une planche');
+    if(f.width<f.need)warn.push('l\u2019étagère est trop étroite ('+combiCm(f.width)+' cm utiles pour '+combiCm(f.need)+' cm)');
+    if(f.door==='back'||f.door==='panel')warn.push('sa porte est contre '+(f.door==='back'?'le fond':'le panneau')+' de l\u2019étagère, elle ne peut pas s\u2019ouvrir');
+    combiItem.info='38 × 31 cm, 40 cm de haut, posé sur l\u2019étagère d\u2019angle à '+Math.round(b.top*100)+' cm du sol'
+      +(f.door==='front'?', porte vers l\u2019avant':f.door==='side'?', porte du côté ouvert de l\u2019étagère':'')
+      +(b.free>=COMBI.h?' ; '+Math.round((b.free-COMBI.h)*100)+' cm de libre au-dessus pour la vapeur':'')
+      +(f.over>0.001?' ; il dépasse de '+combiCm(f.over)+' cm à l\u2019avant de la planche':'')
+      +(warn.length?' ; attention : '+warn.join(' ; '):'')+tail;
+    return;
+  }
+  const hu=combiHalf()[1],a=combiAt.u-hu,b=combiAt.u+hu,under=kGeo.cabs.some(([c0,c1])=>a<c1-0.005&&b>c0+0.005);
+  const free=Math.round(((under?kGeo.uy0:kGeo.shelfY)-kGeo.top-COMBI.h)*100);
+  combiItem.info='38 × 31 cm, 40 cm de haut, posé sur le plan de travail'+['',', porte de côté',' ; attention : sa porte est contre le mur, elle ne peut pas s\u2019ouvrir',', porte de côté'][combiQ]+' ; '+(under
+    ?'sous un meuble haut : '+free+' cm seulement au-dessus, la vapeur et la chaleur montent dans le meuble'
+    :'entre les meubles hauts : '+free+' cm de libre au-dessus pour la vapeur')+tail;
+}
+// position sur le plan de travail ramenée dans ses limites (le long du plan sans aller sur l'évier, en profondeur)
+function clampCombiAt(){
+  const[hv,hu]=combiHalf(),cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+  combiAt={u:cl(combiAt.u,kGeo.cz0+hu+0.01,kGeo.sink[0]-hu-0.02),v:cl(combiAt.v,kGeo.cx0+hv+0.02,kGeo.cx1-hv)};
+}
+// pose le multicuiseur sur son support (appelé aussi quand la cuisine ou l'étagère d'angle bouge ou change)
+function placeCombi(){
+  const onShelf=combiOn==='cshelf'&&shelfOk(),q=combiQ*Math.PI/2;
+  if(onShelf){
+    const o=cshelfG,r=o.rotation.y,sg=cshelf.turn?-1:1,b=combiBoardNow=combiBoard(),[hz,hx]=combiHalf();   // l'étagère est tournée d'un quart de tour par rapport au plan de travail
+    // repère de l'étagère : dos en z = +d/2, ouverte vers −z ; planches entre le côté libre (−sg) et le panneau (+sg)
+    const xa=cshelf.side?-cshelf.w/2+0.018:-cshelf.w/2,xb=cshelf.w/2-0.018,zb=cshelf.d/2-(cshelf.back?0.012:0);
+    // porte : quart de tour 0 → avant (−z), 1 → −x, 2 → fond, 3 → +x ; vers le côté libre, il s'adosse au panneau
+    const dirX=combiQ===1?-1:combiQ===3?1:0,door=combiQ===0?'front':combiQ===2?'back':dirX===-sg?'side':'panel';
+    const ux=door==='side'?xb-0.003-hx:(xa+xb)/2,lx=sg*ux,lz=zb-0.003-hz;
+    combiShelfFit={door,over:-cshelf.d/2-(lz-hz),width:xb-xa,need:2*hx};
+    const p=combiWorld(o.position.x,o.position.z,r,lz,lx);
+    combiG.position.set(p.x,0,p.z);combiG.rotation.y=r+Math.PI+q;combiBody.position.y=b.top;
+  }else{
+    clampCombiAt();
+    const k=kitchenItem.obj,r=k.rotation.y,p=combiWorld(k.position.x,k.position.z,r,combiAt.u,combiAt.v);
+    combiG.position.set(p.x,0,p.z);combiG.rotation.y=r+Math.PI/2+q;combiBody.position.y=kGeo.top;
+  }
+  combiInfo(onShelf);
+  if(selected===combiItem){selBox.setFromObject(combiG);showSel(combiItem);}
+}
+combiItem.snapFn=it=>{
+  const px=it.obj.position.x,pz=it.obj.position.z;
+  if(shelfOk()){
+    const[x0,x1,z0,z1]=itemBox(cshelfItem),m=0.15;
+    if(px>x0-m&&px<x1+m&&pz>z0-m&&pz<z1+m){combiOn='cshelf';placeCombi();return;}
+  }
+  const k=kitchenItem.obj,r=k.rotation.y,c=Math.cos(r),s=Math.sin(r),dx=px-k.position.x,dz=pz-k.position.z;
+  combiAt={u:dx*s+dz*c,v:dx*c-dz*s};
+  if(shelfOk())combiOn='counter';   // étagère supprimée ou masquée : il y retournera quand elle reviendra
+  placeCombi();
+};
+// le multicuiseur suit son support : cuisine ou étagère d'angle déplacée, pivotée, redimensionnée, supprimée ou masquée
+{
+  const clamp0=clampItem;
+  clampItem=function(it){clamp0(it);if(it===kitchenItem||it===cshelfItem)placeCombi();};
+  const show0=applyShow;
+  applyShow=function(){const r=show0.apply(this,arguments);placeCombi();return r;};
+}
+placeCombi();
 /* ---------- Pièce principale : cheminée électrique encastrée et trois tableaux ----------
    Objets muraux : ils glissent le long des murs de la pièce et se collent au mur le plus proche.
    Repère local commun : mur en x = 0, l'objet avance vers −x, largeur le long de z. */
@@ -3002,9 +3434,9 @@ let tableT=1,tableTarget=1;
 /* ---------- Cotes : distances entre l'élément sélectionné et les murs de sa pièce, mises à jour pendant qu'on le déplace ---------- */
 const ROOMS=[
   {x0:0,x1:W,z0:0,z1:D,n:['mur de gauche','mur de droite','mur du fond',"mur d'entrée"]},
-  {x0:KX1,x1:KX0,z0:KZ0,z1:KZ1,n:['mur de la fenêtre','mur du studio','mur des meubles hauts','mur de la salle de bain']},
+  {x0:KX1,x1:KX0,z0:KZ0,z1:KZ1,n:['mur de la fenêtre','mur de la salle','mur des meubles hauts','mur de la salle de bain']},
   // salle de bain : la paroi vitrée de la douche compte comme un mur ; la douche est une « pièce » à part (colonne de douche)
-  {x0:SBX1-SHW,x1:SBX1,z0:SBZ0,z1:SBZ1,n:['porte de la douche','mur côté studio','mur d\u2019entrée','mur du fond']},
+  {x0:SBX1-SHW,x1:SBX1,z0:SBZ0,z1:SBZ1,n:['porte de la douche','mur côté salle','mur d\u2019entrée','mur du fond']},
   {x0:SBX0,x1:SBX1-SHW,z0:SBZ0,z1:SBZ1,n:['mur du lave-main','porte de la douche','mur de la porte','mur du fond']},
 ];
 let dimsOn=true,dimTxt='';
@@ -3048,7 +3480,7 @@ function updateDims(){
     const pos=p.line.geometry.attributes.position;pos.setXYZ(0,ax,y,az);pos.setXYZ(1,bx,y,bz);pos.needsUpdate=true;p.line.geometry.computeBoundingSphere();
     p.sp.position.set((ax+bx)/2,0.12,(az+bz)/2);dimLabel(p,d);
   });
-  const t=' — Distances : '+txt.join(' · ');
+  const t='Distances aux murs : '+txt.join(' · ');
   if(el&&t!==dimTxt){el.textContent=t;dimTxt=t;}
 }
 function footprint(it){
@@ -3076,29 +3508,34 @@ const selBox=new THREE.BoxHelper(undefined,0x2f8f93);selBox.visible=false;scene.
 const selEl=document.getElementById('sel'),rotBtn=document.getElementById('rotBtn'),rot15Btn=document.getElementById('rot15Btn');
 const delBtn=document.getElementById('delBtn'),restoreBtn=document.getElementById('restoreBtn'),freezeBtn=document.getElementById('freezeBtn');
 // Supprimables : le décor du jardin, la grande plante et les chaises (les meubles se masquent avec « Afficher »).
-const isRemovable=it=>!!it.deco||it.id==='plant'||it.id==='cshelf'||it.id==='mirror'||it.id==='ac'||it.id.startsWith('chair');
+const isRemovable=it=>!!it.deco||it.id==='plant'||it.id==='cshelf'||it.id==='mirror'||it.id==='ac'||it.id==='combi'||it.id.startsWith('chair');
 function removeSelected(){
-  if(!selected||!isRemovable(selected))return;
+  if(!selected||!isRemovable(selected)||isLocked(selected))return;
   const name=selected.name;removed.add(selected.id);select(null);applyShow();save();
   selEl.innerHTML='<strong>'+name+'</strong> supprimé. « Remettre les éléments supprimés » le fait revenir.';
 }
 delBtn.addEventListener('click',removeSelected);
 document.getElementById('deselBtn').addEventListener('click',()=>select(null));
-// accordéons du panneau : une seule section ouverte à la fois (la carte de sélection, en haut, reste toujours visible) ;
-// la section ouverte est mémorisée sur cet appareil
+// onglets de la barre latérale : un clic ouvre le panneau, un second clic sur le même onglet le referme ;
+// l'onglet ouvert est mémorisé sur cet appareil
+const TAB_KEY='studio3d-tab';
+function setTab(name){
+  const tabs=[...document.querySelectorAll('#rail [data-tab]')];
+  if(!tabs.some(t=>t.dataset.tab===name))name='';
+  tabs.forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===name)));
+  document.querySelectorAll('#side .pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===name));
+  document.body.classList.toggle('side-closed',!name);
+  try{localStorage.setItem(TAB_KEY,name);}catch(e){}
+}
+document.querySelectorAll('#rail [data-tab]').forEach(t=>t.addEventListener('click',()=>{
+  setTab(t.getAttribute('aria-selected')==='true'?'':t.dataset.tab);
+}));
+document.querySelectorAll('#side [data-close]').forEach(b=>b.addEventListener('click',()=>setTab('')));
 {
-  const ACC_KEY='studio3d-accordion-open';
-  const accs=[...document.querySelectorAll('details.acc')];
-  let openAcc='lights';
-  try{const v=localStorage.getItem(ACC_KEY);if(v!==null)openAcc=v;}catch(e){}
-  accs.forEach(d=>{
-    d.open=d.dataset.acc===openAcc;
-    d.addEventListener('toggle',()=>{
-      if(d.open)accs.forEach(o=>{if(o!==d)o.open=false;});
-      const cur=accs.find(o=>o.open);
-      try{localStorage.setItem(ACC_KEY,cur?cur.dataset.acc:'');}catch(e){}
-    });
-  });
+  let v='objects';
+  try{const s=localStorage.getItem(TAB_KEY);if(s!==null)v=s;}catch(e){}
+  if(window.innerWidth<=960)v='';   // petit écran : la vue 3D d'abord
+  setTab(v);
 }
 restoreBtn.addEventListener('click',()=>{removed.clear();applyShow();save();});
 function syncFreeze(){
@@ -3118,9 +3555,9 @@ function select(it){
   selBox.visible=!!it;
   if(it){selBox.setFromObject(it.obj);showSel(it);}
   else{selEl.textContent=frozen?'Éléments figés : plus rien n\u2019est sélectionnable. Clique sur « Défiger les éléments » pour les modifier.':'Clique sur un meuble pour le sélectionner.';document.getElementById('sofaSizes').classList.remove('on');document.getElementById('wardSizes').classList.remove('on');document.getElementById('wardColors').classList.remove('on');document.getElementById('bedColors').classList.remove('on');document.getElementById('armColors').classList.remove('on');['tableColors','chairColors','fanSizes','sofaColors','bathDoorColors','showerColors','washerColors','tapColors','shelfSizes','shelfColors','basinColors','wcSet','cshelfSizes','cshelfColors','mirrorSizes','mirrorColors','acSizes','acColors','fireSizes','fireColors','ctSizes','ctColors','artSizes','art1Colors','art2Colors','art3Colors','kwin2Sizes','kwin2Colors'].forEach(i=>document.getElementById(i).classList.remove('on'));document.getElementById('tableSizes').classList.remove('on');document.getElementById('tableNote').hidden=true;}
-  rotBtn.disabled=rot15Btn.disabled=!it||!!it.wallSnap||!!it.fixed||!!it.noRotate;
+  rotBtn.disabled=rot15Btn.disabled=!it||!!it.wallSnap||!!it.fixed||!!it.noRotate||isLocked(it);
   if(it&&it.onRotate)rot15Btn.disabled=true;
-  delBtn.disabled=!it||!isRemovable(it);
+  delBtn.disabled=!it||!isRemovable(it)||isLocked(it);
 }
 function showSel(it){
   document.getElementById('sofaSizes').classList.toggle('on',it===sofaItem);
@@ -3157,10 +3594,10 @@ function showSel(it){
   document.getElementById('cshelfColors').classList.toggle('on',it.id==='cshelf');
   document.getElementById('tapColors').classList.toggle('on',it.id==='shower'||it.id==='basin'||it.id==='showercol');
   if(it!==tableItem)document.getElementById('tableNote').hidden=true;
-  selEl.innerHTML='<strong>'+it.name+'</strong>, '+(it.wallSnap?wallInfo(it):it.id==='fan'?fanInfo():it.info)+'<span class="seldist" id="selDist"></span>';dimTxt='';
+  selEl.innerHTML='<strong>'+it.name+'</strong>'+(it.wallSnap?wallInfo(it):it.id==='fan'?fanInfo():it.info)+'<span class="seldist" id="selDist"></span>';dimTxt='';
 }
 function rotate(deg){
-  if(!selected||selected.wallSnap||selected.fixed||selected.noRotate)return;
+  if(!selected||selected.wallSnap||selected.fixed||selected.noRotate||isLocked(selected))return;
   if(selected.onRotate){if(Math.abs(deg)>=90){selected.onRotate();save();}return;}   // pivot propre à l'élément (étagère d'angle)
   selected.obj.rotation.y+=deg*Math.PI/180;
   clampItem(selected);save();
@@ -3219,10 +3656,12 @@ rot15Btn.addEventListener('click',()=>rotate(15));
 window.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&selected&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){rotate(e.shiftKey?15:90);}});
 
 function applyDefaults(){
-  items.forEach(it=>{it.obj.position.set(it.def.x,0,it.def.z);it.obj.rotation.y=it.def.r;});
-  items.forEach(it=>{if(it.wallSnap)snapWall(it);});
+  items.forEach(it=>{if(isLocked(it))return;it.obj.position.set(it.def.x,0,it.def.z);it.obj.rotation.y=it.def.r;});
+  items.forEach(it=>{if(it.wallSnap&&!isLocked(it))snapWall(it);});
+  if(!isLocked(combiItem)){combiOn=COMBI_DEF_ON;combiAt=Object.assign({},COMBI_DEF);combiQ=0;}
+  placeCombi();
 }
-const showState={bed:true,sofa:true,table:true,chairs:true,wardrobe:true,fan:true,plant:true,garden:true,mountains:true,kitchen:true,shelf:true,fire:true,coffee:true,art1:true,art2:true,art3:true};
+const showState={bed:true,sofa:true,table:true,chairs:true,wardrobe:true,fan:true,plant:true,garden:true,mountains:true,kitchen:true,bath:true,shelf:true,fire:true,coffee:true,art1:true,art2:true,art3:true};
 function groupItems(k){
   if(k==='bed')return[bedItem];
   if(k==='sofa')return[sofaItem];
@@ -3234,20 +3673,25 @@ function groupItems(k){
   if(k==='fire')return[fireItem];
   if(k==='coffee')return[coffeeItem];
   if(/^art\d$/.test(k))return[artItems[+k[3]-1]];
-  if(k==='kitchen')return[kitchenItem,wcItem,basinItem,washerItem,showerColItem,cshelfItem,mirrorItem,acItem];
+  if(k==='kitchen')return[kitchenItem,combiItem,washerItem,cshelfItem,acItem];
+  if(k==='bath')return[wcItem,basinItem,showerColItem,mirrorItem];
   if(k==='plant')return[plantItem];
   return items.filter(i=>i.id.startsWith('chair'));
 }
 function applyShow(){
   for(const k in showState){
-    groupItems(k).forEach(it=>{it.obj.visible=showState[k]&&!removed.has(it.id);if(!it.obj.visible&&selected===it)select(null);});
+    groupItems(k).forEach(it=>{it.obj.visible=showState[k]&&!removed.has(it.id)&&!hiddenIds.has(it.id);if(!it.obj.visible&&selected===it)select(null);});
     if(k==='garden')gardenG.visible=showState[k];
     if(k==='mountains'&&gardenBack)gardenBack.visible=showState[k];
     if(k==='kitchen'){kitchenG.visible=showState[k];kitchenWalls.forEach(g=>g.visible=showState[k]);}
+    if(k==='bath'){bathG.visible=showState[k];bathWalls.forEach(g=>g.visible=showState[k]);}
     const b=document.querySelector('[data-show="'+k+'"]');
     if(b)b.setAttribute('aria-pressed',String(showState[k]));
   }
-  decor.forEach(d=>{d.obj.visible=!removed.has(d.id);if(!d.obj.visible&&selected===d)select(null);});
+  decor.forEach(d=>{d.obj.visible=!removed.has(d.id)&&!hiddenIds.has(d.id);if(!d.obj.visible&&selected===d)select(null);});
+  // éléments fixes sans groupe d'affichage : masquables un par un
+  [armItem,bathDoorItem,showerItem,kWin2Item].forEach(it=>{if(!it)return;it.obj.visible=!hiddenIds.has(it.id);if(!it.obj.visible&&selected===it)select(null);});
+  items.forEach(it=>{if(hiddenIds.has(it.id)&&it.obj.visible){it.obj.visible=false;if(selected===it)select(null);}});
   if(!showState.kitchen)shelfItem.obj.visible=false;   // la tablette suit la cuisine
   const nRemoved=[...removed].filter(id=>decor.some(d=>d.id===id)||items.some(i=>i.id===id&&isRemovable(i))).length;
   restoreBtn.hidden=!nRemoved;tip(restoreBtn,'Remettre les éléments supprimés ('+nRemoved+')');document.getElementById('restoreN').textContent=nRemoved;
@@ -3259,8 +3703,8 @@ function applyShow(){
   document.getElementById('bedSpotBtn').disabled=!showState.bed;
   document.getElementById('kCeilBtn').disabled=!showState.kitchen;
   document.getElementById('kUnderBtn').disabled=!showState.kitchen;
-  document.getElementById('bathBtn').disabled=!showState.kitchen;
-  [['bed','bed'],['fan','fan'],['kCeil','kitchen'],['kUnder','kitchen'],['bath','kitchen']].forEach(([d,k])=>{const r=document.querySelector('[data-dim="'+d+'"]');if(r)r.disabled=!showState[k];});
+  document.getElementById('bathBtn').disabled=!showState.bath;
+  [['bed','bed'],['fan','fan'],['kCeil','kitchen'],['kUnder','kitchen'],['bath','bath']].forEach(([d,k])=>{const r=document.querySelector('[data-dim="'+d+'"]');if(r)r.disabled=!showState[k];});
 }
 document.querySelectorAll('[data-show]').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.show;showState[k]=!showState[k];applyShow();save();
@@ -3449,7 +3893,7 @@ function drawBackground(g,opts){
   // armoire encastrée
   R(0.77,1.89,D,D+0.30,{fill:'#f1e6d3',stroke:'#555','stroke-width':0.01});
   const T0=(x,z,s,txt,extra)=>ce('text',Object.assign({x,y:z,'font-size':s||0.09,fill:'#555','text-anchor':'middle'},extra||{}),g,txt);
-  T0(W/2,D/2,0.13,'Pièce principale',{fill:'#999'});
+  T0(W/2,D/2,0.13,'Salle',{fill:'#999'});
   T0((KX0+KX1)/2,KZ0+0.22,0.1,'Cuisine',{fill:'#999'});
   T0((SBX0+SBX1)/2,SBZ0+0.55,0.1,'Salle de bain',{fill:'#999'});
   T0(1.33,D+0.17,0.065,'Armoire',{});
@@ -3725,15 +4169,17 @@ window.addEventListener('keydown',e=>{
 },true);
 
 const btn=he('button',{id:'elecBtn',class:'ib',title:'Plan électrique 2D','aria-label':'Plan électrique 2D'});
-btn.innerHTML='<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M13 6l-4 6h3l-1 6 4-7h-3z"/></svg>';
+btn.className='';btn.setAttribute('aria-pressed','false');btn.removeAttribute('aria-label');
+btn.innerHTML='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M13 6l-4 6h3l-1 6 4-7h-3z"/></svg><span>Plan électrique</span>';
 btn.addEventListener('click',open);
-const vb=document.getElementById('viewBtn');vb.parentNode.insertBefore(btn,vb);
+document.getElementById('elecSlot').replaceWith(btn);
+window.elecOpen=open;window.elecClose=close;window.elecIsOpen=()=>ov.classList.contains('on');
 })();
 
 function getState(){
-  const o={v:1,bedSpotsOn,bedUp:bedTarget,doorsOpen:Object.fromEntries(openables.map(o=>[o.id,o.target])),view:{cam:camera.position.toArray(),tgt:controls.target.toArray()},ambiance,fanLampOn,spotsOn,spotCount,fanOn,fanSize,pillowSide,colors,floor:floorState,wardColor,entryCup,sofaBack:sofaBackTarget,tableOpen:tableTarget,sofa:sofaSize,table:tableSize,shelf:Object.assign({},shelfSize),cshelf:Object.assign({},cshelf),mirror:Object.assign({},mirror),kwin2:{w:kWin2.w,h:kWin2.h,y:kWin2.y},ward:wardSize,show:showState,removed:[...removed],frozen,kCeilOn,kUnderOn,bathOn,showerType,bathTiles:Object.assign({},bathTiles),bathFloorTiles:Object.assign({},bathFloorTiles),tileTone,dayLevel,bathDoorStyle,sitter:sitterOn,dimsOn,wcCorner,walkRecul:walk.recul,walkH:Math.round(walk.h*100),dim:Object.assign({},dim),items:{}};
+  const o={v:1,bedSpotsOn,bedUp:bedTarget,doorsOpen:Object.fromEntries(openables.map(o=>[o.id,o.target])),view:{cam:camera.position.toArray(),tgt:controls.target.toArray()},ambiance,fanLampOn,spotsOn,spotCount,fanOn,fanSize,pillowSide,colors,floor:floorState,wardColor,entryCup,sofaBack:sofaBackTarget,tableOpen:tableTarget,sofa:sofaSize,table:tableSize,shelf:Object.assign({},shelfSize),cshelf:Object.assign({},cshelf),mirror:Object.assign({},mirror),kwin2:{w:kWin2.w,h:kWin2.h,y:kWin2.y},ward:wardSize,show:showState,removed:[...removed],frozen,kCeilOn,kUnderOn,bathOn,showerType,bathTiles:Object.assign({},bathTiles),bathFloorTiles:Object.assign({},bathFloorTiles),tileTone,dayLevel,bathDoorStyle,sitter:sitterOn,dimsOn,wcCorner,walkRecul:walk.recul,walkH:Math.round(walk.h*100),dim:Object.assign({},dim),hidden:[...hiddenIds],locked:[...lockedIds],items:{}};
   items.forEach(it=>o.items[it.id]={x:it.obj.position.x,z:it.obj.position.z,r:it.obj.rotation.y});
-  o.elec=elec;o.fauxCeil=fauxCeil;o.ac={y:ac.y};o.fire=fire;o.fireOn=fireOn;o.arts=arts;o.coffee=ct;
+  o.combiSet={on:combiOn,u:combiAt.u,v:combiAt.v,q:combiQ};o.elec=elec;o.fauxCeil=fauxCeil;o.ac={y:ac.y};o.fire=fire;o.fireOn=fireOn;o.arts=arts;o.coffee=ct;
   return JSON.parse(JSON.stringify(o));
 }
 // Sauvegarde automatique : chaque changement (déplacement, taille, couleur, état, vue) est gardé aussitôt.
@@ -3741,7 +4187,7 @@ let save=function(){
   try{
     localStorage.setItem(KEY,JSON.stringify(getState()));
     const el=document.getElementById('autosave');
-    if(el)el.textContent='Tout est enregistré automatiquement (dernière fois à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+').';
+    if(el)el.textContent='Agencement sauvegardé automatiquement à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }catch(e){
     const el=document.getElementById('autosave');if(el)el.textContent='L\u2019enregistrement automatique n\u2019est pas disponible dans ce navigateur : utilise « Mes plans ».';
   }
@@ -3749,7 +4195,7 @@ let save=function(){
 function syncBedDoorBtns(){
   const bb=document.getElementById('bedBtn'),db=document.getElementById('doorBtn');
   tip(bb,bedTarget?'Descendre le lit':'Monter le lit');bb.classList.toggle('up',!bedTarget);bb.setAttribute('aria-pressed',String(!!bedTarget));
-  const allOpen=openables.filter(o=>o.id!=='shelfFlap'&&o.id!=='coffeeLift').every(o=>o.target>0.5);   // le rabat de la tablette n'est pas une porte
+  const allOpen=openables.filter(o=>o.id!=='shelfFlap'&&o.id!=='coffeeLift'&&o.id!=='combiDoor').every(o=>o.target>0.5);   // le rabat de la tablette n'est pas une porte
   tip(db,allOpen?'Fermer les portes':'Ouvrir les portes');db.setAttribute('aria-pressed',String(allOpen));
 }
 applyDefaults();
@@ -3774,15 +4220,23 @@ function loadInto(s){
   if(s&&s.table&&s.table.w){Object.assign(tableSize,s.table);buildTable();tableInfo();}
   if(s&&s.shelf&&s.shelf.w){shelfSize.w=Math.min(2,Math.max(0.3,+s.shelf.w));shelfSize.d=Math.min(0.8,Math.max(0.2,+s.shelf.d||0.6));shelfSize.y=typeof s.shelf.y==='number'?Math.min(2.2,Math.max(0.4,s.shelf.y)):0.86;shelfSize.f=typeof s.shelf.f==='number'?Math.min(0.7,Math.max(0,s.shelf.f)):0.30;shelfItem.w=shelfSize.w;shelfItem.d=shelfSize.d;buildShelf();shelfInfo();syncShelfInputs();}
   if(s&&s.cshelf&&s.cshelf.w){cshelf.w=Math.min(1,Math.max(0.3,+s.cshelf.w));cshelf.d=Math.min(0.5,Math.max(0.15,+s.cshelf.d||0.3));cshelf.h=Math.min(2.2,Math.max(0.6,+s.cshelf.h||1.8));cshelf.n=Math.min(8,Math.max(2,Math.round(+s.cshelf.n||5)));cshelf.back=s.cshelf.back!==false;cshelf.side=!!s.cshelf.side;cshelf.turn=!!s.cshelf.turn;cshelfItem.w=cshelf.w;cshelfItem.d=cshelf.d;buildCShelf();cshelfInfo();syncCShelfInputs();}
+  if(s&&s.combiSet&&typeof s.combiSet==='object'){
+    combiOn=s.combiSet.on==='counter'?'counter':'cshelf';
+    if(isFinite(s.combiSet.u)&&isFinite(s.combiSet.v))combiAt={u:+s.combiSet.u,v:+s.combiSet.v};
+    combiQ=[0,1,2,3].includes(s.combiSet.q)?s.combiSet.q:0;
+  }else if(s){combiOn=COMBI_DEF_ON;combiAt=Object.assign({},COMBI_DEF);combiQ=0;fitShelfForCombi();}   // plan d'avant le multicuiseur : il arrive sur l'étagère d'angle
   if(s&&s.mirror&&s.mirror.w){mirror.w=Math.min(1.5,Math.max(0.2,+s.mirror.w));mirror.h=Math.min(1.5,Math.max(0.2,+s.mirror.h||0.6));mirror.y=Math.min(H-0.05-mirror.h,Math.max(0.4,+s.mirror.y||1.1));mirrorItem.d=mirror.w;buildMirror();mirrorInfo();syncMirrorInputs();}
   if(s&&s.kwin2&&s.kwin2.w){kWin2.w=Math.min(0.8,Math.max(0.2,+s.kwin2.w));kWin2.h=Math.min(0.65,Math.max(0.2,+s.kwin2.h||0.35));kWin2.y=Math.min(H-0.05-kWin2.h,Math.max(0.95,+s.kwin2.y||1.60));buildKitchenRight();syncKWin2Inputs();}
   if(s&&s.tableOpen===0){tableTarget=0;tableT=0;}
   if(s&&s.show){
     Object.assign(showState,s.show);
+    if(!('bath' in s.show))showState.bath=s.show.kitchen!==false;   // anciens plans : la salle de bain suivait la cuisine
     if('art' in s.show){['art1','art2','art3'].forEach(k=>{if(!(k in s.show))showState[k]=s.show.art;});}   // ancien réglage commun aux 3 tableaux
     delete showState.art;
   }
   if(s&&Array.isArray(s.removed)){removed.clear();s.removed.forEach(id=>removed.add(id));}
+  if(s&&Array.isArray(s.hidden)){hiddenIds.clear();s.hidden.forEach(id=>hiddenIds.add(String(id)));}
+  if(s&&Array.isArray(s.locked)){lockedIds.clear();s.locked.forEach(id=>lockedIds.add(String(id)));}
   if(s&&typeof s.frozen==='boolean')frozen=s.frozen;
   if(s&&s.fire&&s.fire.w){fire.w=Math.min(1.8,Math.max(0.5,+s.fire.w));fire.h=Math.min(1,Math.max(0.3,+s.fire.h||0.5));fire.y=Math.min(H-0.1-fire.h,Math.max(0,+s.fire.y||0));buildFire();fireInfo();syncFireInputs();}
   if(s&&s.coffee&&s.coffee.w){ct.w=Math.min(1.6,Math.max(0.6,+s.coffee.w));ct.d=Math.min(0.9,Math.max(0.4,+s.coffee.d||0.6));ct.h=Math.min(0.55,Math.max(0.35,+s.coffee.h||0.45));ct.hh=Math.min(0.76,Math.max(0.6,+s.coffee.hh||0.72));buildCoffee();coffeeInfo();syncCoffeeInputs();}
@@ -3800,7 +4254,7 @@ function loadInto(s){
   if(s&&s.bathTiles)Object.keys(bathTiles).forEach(k=>{bathTiles[k]=!!s.bathTiles[k];});
   if(s&&s.bathFloorTiles)Object.keys(bathFloorTiles).forEach(k=>{bathFloorTiles[k]=!!s.bathFloorTiles[k];});
   if(s&&typeof s.tileTone==='number')tileTone=Math.max(-50,Math.min(50,s.tileTone));
-  if(s&&typeof s.dayLevel==='number')dayLevel=Math.max(30,Math.min(160,s.dayLevel));
+  if(s&&typeof s.dayLevel==='number')dayLevel=Math.max(5,Math.min(160,s.dayLevel));
   if(s&&typeof s.walkH==='number')setWalkHeight(s.walkH);
   if(s&&typeof s.walkRecul==='number')setWalkRecul(s.walkRecul);
   if(s&&typeof s.sitter==='boolean')sitterOn=s.sitter;
@@ -3842,7 +4296,7 @@ document.getElementById('bathBtn').addEventListener('click',()=>{bathOn=!bathOn;
 applyKitchenLights();syncDims();applyShowerType();applyBathTiles();applyBathFloorTiles();applyTileTone();
 applyBedSpots();
 document.querySelectorAll('[data-amb]').forEach(b=>b.addEventListener('click',()=>{ambiance=b.dataset.amb;applyAmbiance();save();}));
-document.getElementById('dayLevel').addEventListener('input',e=>{dayLevel=Math.max(30,Math.min(160,+e.target.value||100));applyAmbiance();});
+document.getElementById('dayLevel').addEventListener('input',e=>{dayLevel=Math.max(5,Math.min(160,+e.target.value||100));applyAmbiance();});
 document.getElementById('dayLevel').addEventListener('change',()=>save());
 applyFanLamp();applyAmbiance();
 const fanIn=document.getElementById('fanD');fanIn.value=Math.round(fanSize.d*100);
@@ -3872,7 +4326,7 @@ bedBtn.addEventListener('click',()=>{
   bedTarget=bedTarget>0.5?0:1;syncBedDoorBtns();save();
 });
 doorBtn.addEventListener('click',()=>{
-  const doors=openables.filter(o=>o.id!=='shelfFlap'&&o.id!=='coffeeLift');const open=doors.every(o=>o.target>0.5)?0:1;doors.forEach(o=>o.target=open);syncBedDoorBtns();save();
+  const doors=openables.filter(o=>o.id!=='shelfFlap'&&o.id!=='coffeeLift'&&o.id!=='combiDoor');const open=doors.every(o=>o.target>0.5)?0:1;doors.forEach(o=>o.target=open);syncBedDoorBtns();save();
 });
 syncBedDoorBtns();
 // la vue (angle et zoom) est aussi mémorisée, une fois la caméra immobile
@@ -3889,6 +4343,7 @@ syncSofaBackBtn();
 // Ouvrir un plan : on repart des valeurs par défaut, on applique le plan, puis on resynchronise tout l'affichage.
 function applyPlan(state){
   const s=Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)),state);
+  if(!state||!state.combiSet)delete s.combiSet;   // plan d'avant le multicuiseur : loadInto le pose sur l'étagère d'angle
   if(!state.view)delete s.view;
   s.colors=Object.assign({},DEFAULT_STATE.colors,migrateColors(state.colors||{}));
   s.show=Object.assign({},DEFAULT_STATE.show,state.show||{});
@@ -4161,8 +4616,11 @@ if(desktop){
   const plansAcc=document.querySelector('details.acc[data-acc="plans"]');
   if(plansAcc){plansAcc.open=false;plansAcc.hidden=true;}   // dans l'application : menu Fichier (Ctrl+O, Ctrl+S)
   let curPath=null,curName='',dirty=false;
+  // « modifié » = l'agencement diffère du dernier état ouvert ou enregistré (la vue seule ne compte pas)
+  const viewless=()=>{const s=getState();delete s.view;return JSON.stringify(s);};
+  let clean=null;const markClean=()=>{clean=viewless();};
   const baseName=p=>(p||'').split(/[\\/]/).pop().replace(/\.json$/i,'');
-  const syncTitle=()=>desktop.setDocument({name:curName,path:curPath,dirty});
+  const syncTitle=()=>{desktop.setDocument({name:curName,path:curPath,dirty});if(window.setDocTitle)window.setDocTitle(curName,dirty);};
   const planData=name=>JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
   const showMsg=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
   // l'application a choisi le fichier (Enregistrer / Enregistrer sous) : la page y écrit le plan
@@ -4170,7 +4628,7 @@ if(desktop){
     const name=baseName(path);
     const r=await desktop.writeFile(path,planData(name));
     if(!r||!r.path)return;
-    curPath=r.path;curName=name;dirty=false;syncTitle();
+    curPath=r.path;curName=name;dirty=false;markClean();syncTitle();
     showMsg('Plan « '+curName+' » enregistré dans '+curPath);
   }
   /* fenêtres intégrées : pas de boîte de fichiers de Windows (elles figent l'application sur certains PC) */
@@ -4178,7 +4636,7 @@ if(desktop){
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function showDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();}
   function closeDlg(){if(dlg.open)dlg.close();}
-  function newPlan(){applyPlan(DEFAULT_STATE);setCurPlan('');curPath=null;curName='';dirty=false;syncTitle();showMsg('Nouveau plan (agencement d\u2019origine).');}
+  function newPlan(){applyPlan(DEFAULT_STATE);setCurPlan('');curPath=null;curName='';dirty=false;markClean();syncTitle();showMsg('Nouveau plan (agencement d\u2019origine).');}
   function newDialog(){
     if(!dirty){newPlan();return;}
     showDlg('<h3>Nouveau plan</h3><p>Repartir de l\u2019agencement d\u2019origine ? Les modifications'+(curName?' du plan « '+esc(curName)+' »':'')+' qui n\u2019ont pas été enregistrées dans un fichier seront perdues.</p>'+
@@ -4244,14 +4702,14 @@ if(desktop){
     };
   }
   // plan ouvert ou enregistré sur GitHub : il devient le plan courant (sans fichier sur le PC)
-  window.onPlanOpened=name=>{curPath=null;curName=name;dirty=false;syncTitle();};
+  window.onPlanOpened=name=>{curPath=null;curName=name;dirty=false;markClean();syncTitle();};
   window.currentPlanName=()=>curName;
   if(!curName&&ghCurName){curName=ghCurName;syncTitle();}   // dernier plan de la séance précédente
   function loadPlanJson(text,path){
     const j=JSON.parse(text);const st=j&&j.state?j.state:j;
     if(!st||!st.items)throw new Error('format');
     applyPlan(st);
-    curPath=path||null;curName=path?baseName(path):(j.name||'');dirty=false;syncTitle();
+    curPath=path||null;curName=path?baseName(path):(j.name||'');dirty=false;markClean();syncTitle();
     showMsg('Plan « '+curName+' » ouvert.');
   }
   desktop.onMenu(async(cmd,arg)=>{
@@ -4270,11 +4728,13 @@ if(desktop){
     }catch(e){desktop.alert(cmd==='opened'?'Ce fichier n\u2019est pas un plan du studio.':'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
   });
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
-  const _save=save;save=function(){_save();if(!dirty){dirty=true;syncTitle();}};
+  const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
+  markClean();
   // la liste des plans gardés dans l'application alimente le sous-menu du menu Fichier
   const _render=renderPlans;renderPlans=function(list){_render(list);desktop.setPlans(list.map(p=>({id:p.id,name:p.name||'Sans nom'})));};
   renderPlans(plansCache);
   syncTitle();
+  window.studioNew=newDialog;   // bouton « Nouveau plan » de la barre du haut
   desktop.ready();
 }
 
@@ -4355,24 +4815,32 @@ function tryLayout(){
       return !st.chairs.some((o,j)=>j<i&&ovl(cr,sq(o.p,0.23)));
     }));
   };
-  if(showState.bed){
+  // éléments verrouillés (ou chaises qu'on ne peut pas déplacer) : ils restent en place et deviennent des obstacles
+  const use=(key,it)=>showState[key]&&!hiddenIds.has(it.id)&&!isLocked(it);
+  const chairIts=items.filter(i=>i.id.startsWith('chair'));
+  const chairsFree=showState.chairs&&chairIts.every(c=>!isLocked(c)&&!hiddenIds.has(c.id)&&!removed.has(c.id));
+  [bedItem,sofaItem,wardItem,tableItem,plantItem,...chairIts].forEach(it=>{
+    const stay=isLocked(it)||(it.id.startsWith('chair')&&!chairsFree);
+    if(stay&&it.obj.visible){const r=itemBox(it);placed.push({rect:r});obst.push(r);}
+  });
+  if(use('bed',bedItem)){
     const o=spot(2.0,BZ,0);if(!o)return null;
     placed.push({rect:o.r,zone:true});obst.push(wrect(o.k,o.c-1,o.c+1,0,0.10));plan.bed=o;
   }
   const order=['sofa','wardrobe','table'].sort(()=>Math.random()-0.5);
   for(const it of order){
-    if(it==='sofa'&&showState.sofa){
+    if(it==='sofa'&&use('sofa',sofaItem)){
       const w=sofaSize.w,d=sofaSize.d,o=spot(w,d,0.50);if(!o)return null;
       placed.push({rect:o.r},{rect:wrect(o.k,o.c-w/2,o.c+w/2,d,d+0.50),zone:true});obst.push(o.r);targets.push(wpt(o.k,o.c,d+0.35));plan.sofa=o;
     }
-    if(it==='wardrobe'&&showState.wardrobe){
+    if(it==='wardrobe'&&use('wardrobe',wardItem)){
       const w=wardSize.w,d=wardSize.d,o=spot(w,d,0.60);if(!o)return null;
       placed.push({rect:o.r},{rect:wrect(o.k,o.c-w/2,o.c+w/2,d,d+0.60),zone:true});obst.push(o.r);targets.push(wpt(o.k,o.c,d+0.35));plan.wardrobe=o;
     }
-    if(it==='table'&&showState.table){
+    if(it==='table'&&use('table',tableItem)){
       const tw=tableSize.w,cd=0.065+tableSize.d;
-      const o=spot(tw,cd,0,showState.chairs?(k,c)=>chairSets(k,c).length>0:null);if(!o)return null;
-      const st=showState.chairs?pick(chairSets(o.k,o.c)):null;   // choisi avant de poser la table : les chaises se glissent dessous
+      const o=spot(tw,cd,0,chairsFree?(k,c)=>chairSets(k,c).length>0:null);if(!o)return null;
+      const st=chairsFree?pick(chairSets(o.k,o.c)):null;   // choisi avant de poser la table : les chaises se glissent dessous
       placed.push({rect:o.r});obst.push(o.r);plan.table={k:o.k,c:o.c,chairs:[]};
       if(st){
         st.chairs.forEach(ch=>{const cr=sq(ch.p,0.23);placed.push({rect:cr});obst.push(cr);});
@@ -4381,7 +4849,7 @@ function tryLayout(){
       targets.push(wpt(o.k,o.c,cd+0.65));
     }
   }
-  if(showState.plant){
+  if(use('plant',plantItem)){
     const o=spot(0.5,0.5,0);if(!o)return null;
     placed.push({rect:o.r});obst.push(o.r);plan.plant=o;
   }
@@ -4422,7 +4890,7 @@ document.getElementById('resetBtn').addEventListener('click',()=>{
   Object.assign(sofaSize,{w:1.60,d:0.88,h:0.80});buildSofa();sofaInfo();syncSofaInputs();
   Object.assign(wardSize,{w:0.90,d:0.55,h:2.10});buildWardrobe();wardInfo();syncWardInputs();
   Object.assign(tableSize,{w:0.80,d:0.70,h:0.75});buildTable();tableInfo();syncTableInputs();
-  Object.assign(showState,{bed:true,sofa:true,table:true,chairs:true,wardrobe:true,fan:true,plant:true,garden:true,mountains:true,kitchen:true,shelf:true,fire:true,coffee:true,art1:true,art2:true,art3:true});applyShow();
+  Object.assign(showState,{bed:true,sofa:true,table:true,chairs:true,wardrobe:true,fan:true,plant:true,garden:true,mountains:true,kitchen:true,bath:true,shelf:true,fire:true,coffee:true,art1:true,art2:true,art3:true});hiddenIds.clear();applyShow();
   sofaBackTarget=0;sofaBackT=0;syncSofaBackBtn();sofaBack.rotation.x=0;
   shelfSize.w=0.65;shelfSize.d=0.60;shelfSize.y=0.86;shelfSize.f=0.30;shelfItem.w=shelfSize.w;shelfItem.d=shelfSize.d;buildShelf();shelfInfo();syncShelfInputs();
   ac.y=WINY1+0.10;buildAC();acInfo();syncAcInputs();
@@ -4438,12 +4906,390 @@ function step(cur,target,dt,dur){
   const s=dt/dur;return cur<target?Math.min(target,cur+s):Math.max(target,cur-s);
 }
 
+/* ---------- Interface : barre du haut, liste des objets, annuler / rétablir, navigation, raccourcis, barre d'état ---------- */
+let navStep=null;   // animation de la caméra (vols vers une pièce ou un objet), appelée à chaque image
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const typing=()=>{const a=document.activeElement;return!!a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable);};
+const setP=(b,v)=>{if(b&&b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v));};
+
+/* --- nom du plan dans la barre du haut --- */
+const docName=$('docName'),docState=$('docState');
+window.setDocTitle=(name,dirty)=>{
+  docName.textContent=name||'Plan sans titre';
+  docState.textContent=dirty?'· modifié':'';docState.classList.toggle('dirty',!!dirty);
+};
+if(desktop)window.setDocTitle(window.currentPlanName?window.currentPlanName():'',false);
+else{
+  const _setCurPlan=setCurPlan;
+  setCurPlan=function(n){_setCurPlan(n);window.setDocTitle(ghCurName,false);};
+  window.setDocTitle(ghCurName,false);
+}
+
+/* --- Fichier --- */
+function fileNew(){
+  if(window.studioNew){window.studioNew();return;}
+  applyPlan(DEFAULT_STATE);setCurPlan('');
+}
+$('fNew').addEventListener('click',fileNew);
+$('fOpen').addEventListener('click',()=>githubDialog('open'));
+$('fSave').addEventListener('click',()=>githubSaveQuick());
+const menu=document.createElement('div');menu.className='menu';menu.hidden=true;menu.setAttribute('role','menu');
+menu.innerHTML='<button role="menuitem" data-m="saveas">Enregistrer sous…<kbd>Ctrl+Maj+S</kbd></button>'+
+  '<hr><button role="menuitem" data-m="folder">Ouvrir le dossier des plans sur GitHub</button>';
+document.body.appendChild(menu);
+const fMore=$('fMore');
+function closeMenu(){menu.hidden=true;fMore.setAttribute('aria-expanded','false');}
+fMore.addEventListener('click',e=>{
+  e.stopPropagation();
+  if(!menu.hidden){closeMenu();return;}
+  const r=fMore.getBoundingClientRect();menu.style.left=Math.max(8,r.left-8)+'px';menu.style.top=(r.bottom+4)+'px';
+  menu.hidden=false;fMore.setAttribute('aria-expanded','true');menu.querySelector('button').focus();
+});
+menu.addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');if(!b)return;closeMenu();
+  if(b.dataset.m==='saveas')githubDialog('save');else githubFolder();
+});
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==fMore)closeMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();fMore.focus();}});
+
+/* --- Annuler / Rétablir : chaque modification de l'agencement (hors vue) devient une étape --- */
+const hist={past:[],future:[],cur:null,lock:false,t:0};
+const snap=()=>{const s=getState();delete s.view;return JSON.stringify(s);};
+hist.cur=snap();
+const undoBtn=$('undoBtn'),redoBtn=$('redoBtn');
+function syncHist(){undoBtn.disabled=!hist.past.length;redoBtn.disabled=!hist.future.length;}
+function record(){
+  clearTimeout(hist.t);hist.t=0;
+  const s=snap();if(s===hist.cur)return;
+  hist.past.push(hist.cur);if(hist.past.length>100)hist.past.shift();
+  hist.cur=s;hist.future.length=0;syncHist();
+}
+const _saveHist=save;
+save=function(){_saveHist.apply(this,arguments);if(hist.lock)return;clearTimeout(hist.t);hist.t=setTimeout(record,300);};
+function restoreSnap(s){
+  const keep=selected&&selected.id;
+  hist.lock=true;
+  try{const st=JSON.parse(s);st.view={cam:camera.position.toArray(),tgt:controls.target.toArray()};applyPlan(st);}
+  finally{hist.lock=false;}
+  hist.cur=s;syncHist();
+  if(keep&&!frozen){const it=allItems().find(i=>i.id===keep);if(it&&shown(it.obj))select(it);}
+}
+function undo(){if(hist.t)record();if(!hist.past.length)return;hist.future.push(hist.cur);restoreSnap(hist.past.pop());}
+function redo(){if(!hist.future.length)return;hist.past.push(hist.cur);restoreSnap(hist.future.pop());}
+undoBtn.addEventListener('click',undo);redoBtn.addEventListener('click',redo);syncHist();
+// dans l'application, Ctrl+Z / Ctrl+Y passent par le menu Édition
+if(desktop)desktop.onMenu(cmd=>{
+  if(cmd!=='undo'&&cmd!=='redo')return;
+  if(typing())document.execCommand(cmd);else(cmd==='undo'?undo:redo)();
+});
+
+/* --- Modes : vue 3D, promenade, plan électrique --- */
+const modeOrbit=$('modeOrbit'),walkBtn=$('walkBtn'),elecBtn=$('elecBtn'),elecOv=$('elecOv');
+function syncModes(){
+  const el=!!(window.elecIsOpen&&window.elecIsOpen()),w=walk.on;
+  setP(modeOrbit,!el&&!w);setP(walkBtn,w);setP(elecBtn,el);
+  document.body.classList.toggle('walking',w);
+  updateHint();
+}
+modeOrbit.addEventListener('click',()=>{if(window.elecIsOpen&&window.elecIsOpen())window.elecClose();if(walk.on)setWalk(false);syncModes();});
+$('walkExit').addEventListener('click',()=>setWalk(false));
+new MutationObserver(syncModes).observe(walkBtn,{attributes:true,attributeFilter:['aria-pressed']});
+if(elecOv)new MutationObserver(syncModes).observe(elecOv,{attributes:true,attributeFilter:['class']});
+
+/* --- Navigation : cadrage des pièces, vue de dessus, zoom vers le curseur, double-clic pour centrer --- */
+const FRAMES={
+  all:{c:[(KX1+W)/2,0.5,SBZ1/2],d:9.5,phi:1.0,theta:0.59},
+  studio:{c:[W/2,0.8,D/2],d:6.2,phi:0.95},
+  // petites pièces : vues plongeantes, avec la même orientation que « Tout »
+  kitchen:{c:[(KX0+KX1)/2,0.4,(KZ0+KZ1)/2],d:5.4,phi:0.36,theta:-1.3},   // depuis le jardin : le mur de façade ne masque rien
+  bath:{c:[(SBX0+SBX1)/2,0.5,(SBZ0+SBZ1)/2],d:4.6,phi:0.5,theta:0.59},
+};
+// centre de chaque pièce : la caméra arrive sur un objet depuis l'intérieur de sa pièce
+const ROOM_C={main:[W/2,D/2],kitchen:[(KX0+KX1)/2,(KZ0+KZ1)/2],bath:[(SBX0+SBX1)/2,(SBZ0+SBZ1)/2]};
+const NAV_BOX={x0:-4.2,x1:W+0.8,y0:0,y1:2.2,z0:-1.0,z1:SBZ1+0.6};   // la vue reste centrée sur l'appartement
+const tmpV=new THREE.Vector3(),tmpS=new THREE.Spherical(),floorPl=new THREE.Plane(new THREE.Vector3(0,1,0),0),hitV=new THREE.Vector3();
+let fly=null;
+const curSph=()=>new THREE.Spherical().setFromVector3(tmpV.copy(camera.position).sub(controls.target));
+// position visée : celle de fin du vol en cours (les commandes s'enchaînent depuis la destination), sinon la position actuelle
+const endSph=()=>fly?new THREE.Spherical(fly.r1,fly.p1,fly.th0+fly.dth):curSph();
+const endTarget=()=>fly?fly.t1.clone():controls.target.clone();
+function flyTo(tgt,o={}){
+  const s0=curSph(),se=endSph();
+  const r1=Math.min(controls.maxDistance,Math.max(controls.minDistance,o.dist!=null?o.dist:se.radius));
+  const p1=Math.min(controls.maxPolarAngle,Math.max(0.001,o.phi!=null?o.phi:se.phi));
+  const th1=o.theta!=null?o.theta:se.theta,dth=Math.atan2(Math.sin(th1-s0.theta),Math.cos(th1-s0.theta));
+  fly={t0:controls.target.clone(),t1:tgt.clone(),r0:s0.radius,r1,p0:s0.phi,p1,th0:s0.theta,dth,start:performance.now(),ms:reduceMotion?0:(o.ms!=null?o.ms:650)};
+}
+const frameSeg=$('frameSeg'),navTop=$('navTop');
+function setFrame(name){frameSeg.querySelectorAll('[data-frame]').forEach(b=>setP(b,b.dataset.frame===name));}
+function frameRoom(name){
+  const f=FRAMES[name];if(!f)return;
+  if(walk.on)setWalk(false);
+  flyTo(new THREE.Vector3(...f.c),{dist:f.d,phi:f.phi,theta:f.theta});setFrame(name);
+}
+function focusItem(it){
+  const box=new THREE.Box3().setFromObject(it.obj);if(box.isEmpty())return;
+  const c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
+  c.y=Math.min(Math.max(c.y,0.4),1.6);
+  const rc=ROOM_C[roomOf(it)];let theta;
+  if(rc){const dx=rc[0]-c.x,dz=rc[1]-c.z;if(Math.hypot(dx,dz)>0.3)theta=Math.atan2(dx,dz);}
+  const small=roomOf(it)==='kitchen'||roomOf(it)==='bath';   // petites pièces : plus en plongée, pour passer au-dessus des murs
+  flyTo(c,{dist:Math.max(small?3.2:2.0,Math.min(6,Math.max(sz.x,sz.z,sz.y*0.8)*1.8+1.2)),phi:small?0.6:0.85,theta});setFrame(null);
+}
+const isTop=()=>curSph().phi<0.08;
+function toggleTop(){
+  const s=endSph();
+  if(s.phi<0.08)flyTo(endTarget(),{phi:0.95});
+  else flyTo(endTarget(),{phi:0.001,dist:Math.max(s.radius,5.5)});
+}
+const rotateBy=a=>flyTo(endTarget(),{theta:endSph().theta+a,ms:350});
+const zoomBy=f=>flyTo(endTarget(),{dist:endSph().radius*f,ms:250});
+frameSeg.addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b)frameRoom(b.dataset.frame);});
+navTop.addEventListener('click',toggleTop);
+$('navRotL').addEventListener('click',()=>rotateBy(-Math.PI/4));
+$('navRotR').addEventListener('click',()=>rotateBy(Math.PI/4));
+$('navIn').addEventListener('click',()=>zoomBy(0.75));
+$('navOut').addEventListener('click',()=>zoomBy(1/0.75));
+controls.addEventListener('start',()=>{fly=null;setFrame(null);});   // la main reprend : le vol s'arrête
+navStep=function(){
+  if(fly){
+    const k=fly.ms?Math.min(1,(performance.now()-fly.start)/fly.ms):1,e=ease(k);
+    controls.target.lerpVectors(fly.t0,fly.t1,e);
+    tmpS.set(fly.r0+(fly.r1-fly.r0)*e,fly.p0+(fly.p1-fly.p0)*e,fly.th0+fly.dth*e);
+    camera.position.copy(controls.target).add(tmpV.setFromSpherical(tmpS));
+    if(k>=1)fly=null;
+  }
+  const t=controls.target,B=NAV_BOX;
+  const cx=Math.min(B.x1,Math.max(B.x0,t.x)),cy=Math.min(B.y1,Math.max(B.y0,t.y)),cz=Math.min(B.z1,Math.max(B.z0,t.z));
+  if(cx!==t.x||cy!==t.y||cz!==t.z){camera.position.x+=cx-t.x;camera.position.y+=cy-t.y;camera.position.z+=cz-t.z;t.set(cx,cy,cz);}
+  setP(navTop,isTop());
+};
+// molette : zoom vers le point du sol sous le curseur
+controls.enableZoom=false;
+canvas.addEventListener('wheel',e=>{
+  if(walk.on)return;
+  e.preventDefault();fly=null;setFrame(null);
+  const t=controls.target,dist=camera.position.distanceTo(t);
+  const f=Math.exp(Math.max(-0.6,Math.min(0.6,e.deltaY*(e.deltaMode===1?0.05:0.0015))));
+  const k=Math.min(controls.maxDistance,Math.max(controls.minDistance,dist*f))/dist;
+  if(Math.abs(k-1)<1e-4)return;
+  setRay(e);
+  let p=ray.ray.intersectPlane(floorPl,hitV);
+  if(!p||p.distanceTo(t)>12)p=t.clone();
+  camera.position.sub(p).multiplyScalar(k).add(p);
+  t.sub(p).multiplyScalar(k).add(p);
+},{passive:false});
+// double-clic : centre la vue sur l'objet ou le point du sol visé
+canvas.addEventListener('dblclick',e=>{
+  if(walk.on)return;
+  setRay(e);
+  const it=pickItem();
+  if(it){focusItem(it);return;}
+  if(ray.ray.intersectPlane(floorPl,hitV)){flyTo(hitV.clone().setY(0.6),{dist:Math.max(2.2,curSph().radius*0.7)});setFrame(null);}
+});
+// flèches : avec un objet sélectionné, le décaler de 1 cm (Maj : 10 cm) par rapport à la vue ; sinon tourner la vue
+function nudge(dx,dz){
+  const it=selected,f=new THREE.Vector3();camera.getWorldDirection(f);
+  let fx=f.x,fz=f.z;if(Math.abs(fx)>Math.abs(fz)){fx=Math.sign(fx);fz=0;}else{fz=Math.sign(fz);fx=0;}
+  it.obj.position.x+=-fz*dx+fx*dz;it.obj.position.z+=fx*dx+fz*dz;
+  clampItem(it);save();
+}
+
+/* --- Liste des objets, par pièce : sélection, masquage et verrouillage un par un --- */
+const ROOM_UI=[['main','Salle'],['kitchen','Cuisine'],['bath','Salle de bain'],['ext','Extérieur']];
+const ROOM_LABEL=Object.fromEntries(ROOM_UI);
+const KITCHEN=new Set(['kfurn','combi','washer','shelf','cshelf','ac','kwin2']),BATH=new Set(['bathdoor','shower','showercol','wc','basin','mirror']);
+const roomOf=it=>it.deco?'ext':KITCHEN.has(it.id)?'kitchen':BATH.has(it.id)?'bath':'main';
+const SHOWABLE=new Set(['bed','sofa','table','wardrobe','fan','plant','fire','coffee','shelf','art1','art2','art3']);
+const showKey=it=>it.id.startsWith('chair')?'chairs':SHOWABLE.has(it.id)?it.id:null;
+function allItems(){return[...items,armItem,bathDoorItem,showerItem,kWin2Item,...decor].filter(Boolean);}
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const EYE='<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const EYE_OFF='<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.7M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.2M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></svg>';
+const LOCK='<svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>';
+const UNLOCK='<svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7"/></svg>';
+// l'objet lui-même est-il affiché (sans tenir compte de sa pièce) ?
+function itemOn(it){const k=showKey(it);return!hiddenIds.has(it.id)&&!(k&&!showState[k]);}
+function eyeHtml(attr,on,what){
+  const t=(on?'Masquer ':'Afficher ')+what;
+  return'<button class="eye'+(on?'':' off')+'" '+attr+' title="'+esc(t)+'" aria-label="'+esc(t)+'" aria-pressed="'+(!on)+'">'+(on?EYE:EYE_OFF)+'</button>';
+}
+const ROOM_KEY={kitchen:'kitchen',bath:'bath',ext:'garden'};
+const ROOM_WHAT={kitchen:'la cuisine',bath:'la salle de bain',ext:'le jardin'};
+const list=$('objList'),search=$('objSearch');
+function renderObjList(){
+  const q=norm(search.value.trim());
+  let html='';
+  ROOM_UI.forEach(([r,label])=>{
+    const its=allItems().filter(it=>roomOf(it)===r&&(!q||norm(it.name).includes(q)));
+    const extra=r==='ext'&&(!q||norm('montagnes toile de fond').includes(q));
+    if(!its.length&&!extra)return;
+    const hk=ROOM_KEY[r];
+    html+='<div class="oroom"><span>'+label+'</span>'+(hk?eyeHtml('data-key="'+hk+'"',!!showState[hk],ROOM_WHAT[r]):'')+'</div>';
+    its.forEach(it=>{
+      const gone=removed.has(it.id),vis=!gone&&shown(it.obj),lk=isLocked(it);
+      html+='<div class="orow'+(selected===it?' sel':'')+(vis?'':' off')+(gone?' gone':'')+'" data-id="'+esc(it.id)+'">'+
+        '<button class="oname" data-id="'+esc(it.id)+'"'+(vis?'':' aria-disabled="true"')+' title="'+(vis?'Sélectionner et centrer la vue':gone?'Élément supprimé':'Élément masqué')+'"><span>'+esc(it.name)+'</span></button>'+
+        (it.fixed||gone?'':'<button class="lock'+(lk?' on':'')+'" data-lock="'+esc(it.id)+'" title="'+(lk?'Déverrouiller':'Verrouiller la position')+'" aria-label="'+(lk?'Déverrouiller ':'Verrouiller ')+esc(it.name)+'" aria-pressed="'+lk+'">'+(lk?LOCK:UNLOCK)+'</button>')+
+        (gone?'<button class="back" data-back="'+esc(it.id)+'">Remettre</button>':eyeHtml('data-item="'+esc(it.id)+'"',itemOn(it),it.name.toLowerCase()))+'</div>';
+    });
+    if(extra)html+='<div class="orow'+(showState.mountains?'':' off')+'"><button class="oname" aria-disabled="true"><span>Montagnes (toile de fond)</span></button>'+eyeHtml('data-key="mountains"',!!showState.mountains,'les montagnes')+'</div>';
+  });
+  list.innerHTML=html||'<p class="oempty">Aucun objet ne correspond à « '+esc(search.value.trim())+' ».</p>';
+}
+function toggleItem(it){
+  const k=showKey(it);
+  if(itemOn(it)){if(k&&k!=='chairs')showState[k]=false;else hiddenIds.add(it.id);}
+  else{
+    hiddenIds.delete(it.id);
+    if(k==='chairs'&&!showState.chairs){   // les chaises étaient masquées ensemble : on n'affiche que celle-ci
+      showState.chairs=true;items.forEach(c=>{if(c.id.startsWith('chair')&&c!==it)hiddenIds.add(c.id);});
+    }else if(k)showState[k]=true;
+  }
+  applyShow();save();
+}
+function toggleLock(it){
+  if(!it||it.fixed)return;
+  if(lockedIds.has(it.id))lockedIds.delete(it.id);else lockedIds.add(it.id);
+  if(drag&&drag.it===it){drag=null;controls.enabled=true;}
+  if(selected===it)select(it);
+  renderObjList();save();
+}
+search.addEventListener('input',renderObjList);
+search.addEventListener('keydown',e=>{if(e.key==='Escape'){search.value='';renderObjList();search.blur();}});
+list.addEventListener('click',e=>{
+  const eye=e.target.closest('.eye');
+  if(eye){
+    if(eye.dataset.key){const k=eye.dataset.key;showState[k]=!showState[k];applyShow();save();}
+    else{const it=allItems().find(i=>i.id===eye.dataset.item);if(it)toggleItem(it);}
+    return;
+  }
+  const lk=e.target.closest('[data-lock]');
+  if(lk){toggleLock(allItems().find(i=>i.id===lk.dataset.lock));return;}
+  const back=e.target.closest('[data-back]');
+  if(back){removed.delete(back.dataset.back);applyShow();save();return;}
+  const b=e.target.closest('.oname');
+  if(!b||b.getAttribute('aria-disabled')==='true')return;
+  const it=allItems().find(i=>i.id===b.dataset.id);if(!it)return;
+  if(frozen){frozen=false;syncFreeze();save();}   // choisir un élément dans la liste le rend modifiable
+  if(walk.on)setWalk(false);
+  select(it);focusItem(it);
+  if(window.innerWidth<=960)setTab('');
+});
+// la liste suit l'affichage et les suppressions
+const _applyShow=applyShow;
+applyShow=function(){_applyShow.apply(this,arguments);renderObjList();};
+
+/* --- Inspecteur et barre d'état suivent la sélection --- */
+const selCardEl=$('selCard'),lockBtn=$('lockBtn');
+lockBtn.addEventListener('click',()=>toggleLock(selected));
+function onSel(){
+  const has=!!selected&&selCardEl.classList.contains('active');
+  document.body.classList.toggle('has-sel',has);
+  $('inspKicker').textContent=has?ROOM_LABEL[roomOf(selected)]:'Propriétés';
+  $('inspEmpty').hidden=has;
+  $('secDims').hidden=!selCardEl.querySelector('.sizes.on');
+  $('secFin').hidden=!selCardEl.querySelector('.colorset.on');
+  const lk=isLocked(selected);
+  lockBtn.disabled=!selected||!!selected.fixed;setP(lockBtn,lk);
+  lockBtn.title=lk?'Déverrouiller (L)':'Verrouiller la position (L)';lockBtn.querySelector('span').textContent=lk?'Verrouillé':'Verrouiller';
+  list.querySelectorAll('.orow[data-id]').forEach(r=>r.classList.toggle('sel',!!selected&&r.dataset.id===selected.id));
+  updateHint();
+}
+// (les rappels de l'observateur arrivent une fois la sélection terminée : un seul appel pour toutes les classes changées)
+new MutationObserver(onSel).observe(selCardEl,{attributes:true,subtree:true,attributeFilter:['class']});
+const _select=select;
+select=function(){const r=_select.apply(this,arguments);onSel();return r;};
+new MutationObserver(updateHint).observe(freezeBtn,{attributes:true,attributeFilter:['aria-pressed']});
+function updateHint(){
+  let h;
+  if(walk.on)h='<b>Promenade</b> · ↑ ↓ avancer / reculer · ← → tourner · Maj + flèches : pas de côté · glisser : regarder · Échap : quitter';
+  else if(selected&&isLocked(selected))h='<b>'+esc(selected.name)+'</b> · verrouillé · L : déverrouiller · Échap : terminer';
+  else if(selected)h='<b>'+esc(selected.name)+'</b> · '+(selected.fixed?'élément fixe':'glisser l’objet pour le déplacer · flèches : 1 cm (Maj : 10 cm)')+
+    (rotBtn.disabled?'':' · R : pivoter')+(selected.fixed?'':' · L : verrouiller')+(delBtn.disabled?'':' · Suppr : supprimer')+' · Échap : terminer';
+  else if(frozen)h='<b>Éléments figés</b> : la vue tourne librement. Onglet Objets › « Figer les éléments » pour les modifier.';
+  else h='Clic : sélectionner · glisser : tourner · clic droit ou Maj + glisser : déplacer la vue · molette : zoomer vers le curseur · double-clic : centrer · F1 : aide';
+  $('hint').innerHTML=h;
+}
+
+/* --- Aide --- */
+const helpDlg=$('helpDlg');
+function openHelp(){if(!helpDlg.open)helpDlg.showModal();}
+$('helpBtn').addEventListener('click',openHelp);
+$('helpClose').addEventListener('click',()=>helpDlg.close());
+
+/* --- Raccourcis clavier --- */
+const TABS=['objects','lights','finish','build'];
+window.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return;
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(mod&&!desktop&&!e.altKey){   // navigateur (dans l'application, les menus s'en chargent)
+    if(k==='z'&&!typing()){e.preventDefault();(e.shiftKey?redo:undo)();return;}
+    if(k==='y'&&!typing()){e.preventDefault();redo();return;}
+    if(k==='s'&&e.shiftKey){e.preventDefault();githubDialog('save');return;}
+  }
+  if(mod||e.altKey||typing())return;
+  if(window.elecIsOpen&&window.elecIsOpen())return;
+  if(e.key==='F1'){e.preventDefault();openHelp();return;}
+  if(walk.on)return;
+  if(e.key==='Escape'&&selected){select(null);return;}
+  if(e.key==='Home'){e.preventDefault();frameRoom('all');return;}
+  if(k==='t'){toggleTop();return;}
+  if(k==='x'){toggleXray();return;}
+  if(k==='l'&&selected&&!selected.fixed){toggleLock(selected);return;}
+  if(e.key==='+'||e.key==='='){zoomBy(0.75);return;}
+  if(e.key==='-'||e.key==='_'){zoomBy(1/0.75);return;}
+  if(/^Arrow/.test(e.key)){
+    e.preventDefault();
+    const dx=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0,dz=e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0;
+    if(selected&&!selected.fixed&&!isLocked(selected)){const st=e.shiftKey?0.10:0.01;nudge(dx*st,dz*st);return;}
+    if(dx)rotateBy(dx*Math.PI/12);
+    else flyTo(endTarget(),{phi:endSph().phi-dz*0.15,ms:200});
+    return;
+  }
+  if(/^[1-4]$/.test(e.key)){const t=TABS[+e.key-1],cur=document.querySelector('#rail [data-tab="'+t+'"]');setTab(cur&&cur.getAttribute('aria-selected')==='true'?'':t);}
+});
+
+renderObjList();onSel();syncModes();
+}
+
+/* ---------- Vue en coupe : on ne voit que le fond de la pièce en face de nous ----------
+   Un plan de coupe vertical, perpendiculaire à la direction du regard et passant par le point visé,
+   masque tout ce qui est entre la caméra et ce point (murs, portes, meubles du premier plan).
+   Il suit la caméra : on tourne, le fond change. Le point visé se déplace avec le clic droit ou le cadrage d'une pièce.
+   Réglage de cet appareil, hors promenade, non enregistré dans les plans. */
+const cut={on:false,plane:new THREE.Plane(),dir:new THREE.Vector3()};
+const CUT_KEY='studio3d-xray';
+function updateCut(){
+  const on=cut.on&&!walk.on;
+  if(!on){if(renderer.clippingPlanes.length)renderer.clippingPlanes=[];return;}
+  cut.dir.copy(controls.target).sub(camera.position);cut.dir.y=0;
+  if(cut.dir.lengthSq()<1e-6)cut.dir.set(0,0,-1);   // vue de dessus : on garde le dernier sens
+  cut.dir.normalize();
+  cut.plane.setFromNormalAndCoplanarPoint(cut.dir,controls.target);   // garde ce qui est au-delà du point visé
+  renderer.clippingPlanes=[cut.plane];
+}
+function setCut(on){
+  cut.on=!!on;
+  const b=document.getElementById('navXray');b.setAttribute('aria-pressed',String(cut.on));b.classList.toggle('on',cut.on);
+  updateCut();
+  try{localStorage.setItem(CUT_KEY,cut.on?'1':'0');}catch(e){}
+}
+const toggleXray=()=>setCut(!cut.on);
+document.getElementById('navXray').addEventListener('click',toggleXray);
+renderer.localClippingEnabled=false;
+try{if(localStorage.getItem(CUT_KEY)==='1')setCut(true);}catch(e){}
+
 /* ---------- Boucle ---------- */
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);resize();
+// la vue 3D change aussi de taille quand un panneau s'ouvre ou se ferme
+if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe(host);
 
 const clock=new THREE.Clock(),v=new THREE.Vector2();
 function frame(){
@@ -4475,8 +5321,9 @@ function frame(){
   }
   if(selected)selBox.setFromObject(selected.obj);
 
-  if(walk.on)stepWalk(dt);else controls.update();
+  if(walk.on)stepWalk(dt);else{if(navStep)navStep();controls.update();}
   updateDims();
+  if(cut.on)updateCut();
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }

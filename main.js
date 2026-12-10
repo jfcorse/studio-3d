@@ -285,8 +285,10 @@ function buildMenu() {
     {
       label: 'Édition',
       submenu: [
-        { label: 'Annuler', role: 'undo' },
-        { label: 'Rétablir', role: 'redo' },
+        // la page annule la dernière modification du studio (ou la saisie en cours dans un champ)
+        { label: 'Annuler', accelerator: 'CmdOrCtrl+Z', click: () => { if (checkPage()) sendMenu('undo'); } },
+        { label: 'Rétablir', accelerator: 'CmdOrCtrl+Y', click: () => { if (checkPage()) sendMenu('redo'); } },
+        { label: 'Rétablir', accelerator: 'CmdOrCtrl+Shift+Z', visible: false, acceleratorWorksWhenHidden: true, click: () => { if (checkPage()) sendMenu('redo'); } },
         { type: 'separator' },
         { label: 'Couper', role: 'cut' },
         { label: 'Copier', role: 'copy' },
