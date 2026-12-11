@@ -5908,9 +5908,25 @@ function furnRemove(it){
   furnSync();save();
 }
 
+// Version du format des plans. Pour changer le format : augmenter PLAN_VERSION et ajouter dans migratePlan
+// la conversion des plans de la version précédente (les anciens plans restent ainsi ouvrables).
+const PLAN_VERSION=1;
+function planError(m){const e=new Error(m);e.plan=true;return e;}
+function migratePlan(st){return st;}   // version 1 : rien à convertir
+// lit et contrôle un plan (fichier, GitHub, import) avant de l'appliquer ; renvoie {st,name} ou lève une erreur lisible
+function readPlan(text){
+  let j;try{j=JSON.parse(text);}catch(e){throw planError('Ce fichier est abîmé : il ne peut pas être lu. Essaie une version précédente du plan.');}
+  const st=j&&j.state?j.state:j;
+  if(!st||typeof st!=='object'||!st.items||typeof st.items!=='object')throw planError('Ce fichier n\u2019est pas un plan du studio.');
+  const v=st.v===undefined?1:st.v;
+  if(typeof v!=='number'||v>PLAN_VERSION)throw planError('Ce plan a été enregistré avec une version plus récente de l\u2019application. Mets l\u2019application à jour pour l\u2019ouvrir.');
+  const h=st.house;
+  if(h&&(typeof h!=='object'||['walls','ops','rooms'].some(k=>h[k]!==undefined&&!Array.isArray(h[k]))))throw planError('Ce plan est incomplet ou abîmé (pièces illisibles). Essaie une version précédente.');
+  return{st:migratePlan(st),name:j&&j.name};
+}
 function getState(){
   furnPull();
-  const o={v:1,bedSpotsOn,bedUp:bedTarget,doorsOpen:Object.fromEntries(openables.map(o=>[o.id,o.target])),view:{cam:camera.position.toArray(),tgt:controls.target.toArray()},ambiance,fanLampOn,spotsOn,spotCount,fanOn,fanSize,pillowSide,colors,floor:floorState,wardColor,entryCup,sofaBack:sofaBackTarget,tableOpen:tableTarget,sofa:sofaSize,table:tableSize,shelf:Object.assign({},shelfSize),cshelf:Object.assign({},cshelf),mirror:Object.assign({},mirror),kwin2:{w:kWin2.w,h:kWin2.h,y:kWin2.y},ward:wardSize,show:showState,removed:[...removed],frozen,kCeilOn,kUnderOn,bathOn,showerType,bathTiles:Object.assign({},bathTiles),bathFloorTiles:Object.assign({},bathFloorTiles),tileTone,dayLevel,bathDoorStyle,sitter:sitterOn,dimsOn,wcCorner,walkRecul:walk.recul,walkH:Math.round(walk.h*100),dim:Object.assign({},dim),hidden:[...hiddenIds],locked:[...lockedIds],items:{}};
+  const o={v:PLAN_VERSION,bedSpotsOn,bedUp:bedTarget,doorsOpen:Object.fromEntries(openables.map(o=>[o.id,o.target])),view:{cam:camera.position.toArray(),tgt:controls.target.toArray()},ambiance,fanLampOn,spotsOn,spotCount,fanOn,fanSize,pillowSide,colors,floor:floorState,wardColor,entryCup,sofaBack:sofaBackTarget,tableOpen:tableTarget,sofa:sofaSize,table:tableSize,shelf:Object.assign({},shelfSize),cshelf:Object.assign({},cshelf),mirror:Object.assign({},mirror),kwin2:{w:kWin2.w,h:kWin2.h,y:kWin2.y},ward:wardSize,show:showState,removed:[...removed],frozen,kCeilOn,kUnderOn,bathOn,showerType,bathTiles:Object.assign({},bathTiles),bathFloorTiles:Object.assign({},bathFloorTiles),tileTone,dayLevel,bathDoorStyle,sitter:sitterOn,dimsOn,wcCorner,walkRecul:walk.recul,walkH:Math.round(walk.h*100),dim:Object.assign({},dim),hidden:[...hiddenIds],locked:[...lockedIds],items:{}};
   items.forEach(it=>o.items[it.id]={x:it.obj.position.x,z:it.obj.position.z,r:it.obj.rotation.y});
   o.combiSet={on:combiOn,u:combiAt.u,v:combiAt.v,q:combiQ,fs:combiOn==='free'?combiFree:undefined};o.elec=elec;o.house=house;o.fauxCeil=fauxCeil;o.ac={y:ac.y};o.fire=fire;o.fireOn=fireOn;o.arts=arts;o.coffee=ct;
   return JSON.parse(JSON.stringify(o));
@@ -6165,12 +6181,10 @@ planFile.addEventListener('change',async()=>{
   const f=planFile.files&&planFile.files[0];planFile.value='';
   if(!f)return;
   try{
-    const j=JSON.parse(await f.text());
-    const st=j&&j.state?j.state:j;
-    if(!st||!st.items)throw new Error('format');
-    applyPlan(st);if(j.name)planName.value=j.name;
+    const j=readPlan(await f.text());
+    applyPlan(j.st);if(j.name)planName.value=j.name;
     note('Plan importé depuis '+f.name+'. Pense à l\u2019enregistrer pour le garder dans la liste.');
-  }catch(e){note('Ce fichier n\u2019est pas un plan du studio. Choisis un fichier exporté depuis cette page.');}
+  }catch(e){note(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio. Choisis un fichier exporté depuis cette page.');}
 });
 
 /* ---------- Plans sur GitHub : enregistrer et ouvrir des plans dans un dépôt GitHub privé ----------
@@ -6205,9 +6219,8 @@ async function ghSave(cfg,name){
 }
 async function ghOpen(cfg,file){
   const f=await ghCall(cfg,'plans/'+encodeURIComponent(file.name));
-  const j=JSON.parse(b64dec(f.content)),st=j&&j.state?j.state:j;
-  if(!st||!st.items)throw new Error('ce fichier n\u2019est pas un plan du studio');
-  applyPlan(st);
+  const j=readPlan(b64dec(f.content));
+  applyPlan(j.st);
   const name=j.name||file.name.replace(/\.json$/i,'');setCurPlan(name);
   if(window.onPlanOpened)window.onPlanOpened(name);
   const el=document.getElementById('autosave');if(el)el.textContent='Plan « '+name+' » ouvert.';
@@ -6232,9 +6245,8 @@ async function ghHistory(cfg,file){
     try{
       const c=list[+b.dataset.i];
       const f=await ghCall(cfg,'plans/'+encodeURIComponent(file.name)+'?ref='+c.sha);
-      const j=JSON.parse(b64dec(f.content)),st=j&&j.state?j.state:j;
-      if(!st||!st.items)throw new Error('cette version n’est pas un plan du studio');
-      applyPlan(st);setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
+      const j=readPlan(b64dec(f.content));
+      applyPlan(j.st);setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
       if(window.markPlanDirty)window.markPlanDirty();
       ghDlg.close();
       const el=document.getElementById('autosave');if(el)el.textContent='Version du '+fmt(c.commit.author.date)+' de « '+name+' » rouverte : enregistre pour la garder.';
@@ -6396,19 +6408,40 @@ if(desktop){
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function showDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();}
   function closeDlg(){if(dlg.open)dlg.close();}
-  function newPlan(){applyPlan(DEFAULT_STATE);setCurPlan('');curPath=null;curName='';dirty=false;markClean();syncTitle();showMsg('Nouveau plan (agencement d\u2019origine).');}
-  function newBlank(){
+  // le plan peut être nommé dès sa création : « Enregistrer » (Ctrl+S) l'enregistre alors sous ce nom
+  function startPlan(name){setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
+  function newPlan(name){applyPlan(DEFAULT_STATE);startPlan(name);showMsg('Nouveau plan'+(name?' « '+name+' »':'')+' (agencement d\u2019origine).');}
+  function newBlank(name){
     applyPlan(Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}}));
-    setCurPlan('');curPath=null;curName='';dirty=false;markClean();syncTitle();showMsg('Plan vierge : dessine tes pièces.');
+    startPlan(name);showMsg('Plan vierge'+(name?' « '+name+' »':'')+' : dessine tes pièces.');
     if(window.heOpen)heOpen();
   }
+  // un plan GitHub de ce nom existe-t-il déjà ? (pour ne pas l'écraser sans le vouloir au premier Ctrl+S)
+  async function nameTaken(name){
+    try{const cfg=await ghStore.get();if(!cfg||!cfg.repo||!cfg.token)return false;const fn=ghFileName(name);return(await ghList(cfg)).some(f=>f.name===fn);}
+    catch(e){return false;}
+  }
   function newDialog(){
-    showDlg('<h3>Nouveau plan</h3>'+(dirty?'<p>Les modifications'+(curName?' du plan « '+esc(curName)+' »':'')+' qui n’ont pas été enregistrées dans un fichier seront perdues.</p>':'')+
-      '<p>Par quoi commencer ?</p>'+
-      '<div class="dlgbtns" style="flex-wrap:wrap"><button class="ghost" data-a="cancel">Annuler</button><button data-a="studio">Studio Monaccia (modèle)</button><button data-a="blank" aria-pressed="true">Plan vierge : dessiner mes pièces</button></div>');
+    showDlg('<h3>Nouveau plan</h3>'+(dirty?'<p>Les modifications'+(curName?' du plan « '+esc(curName)+' »':'')+' qui n’ont pas été enregistrées seront perdues.</p>':'')+
+      '<input type="text" id="dlgName" maxlength="80" placeholder="Nom du plan" aria-label="Nom du plan">'+
+      '<p class="warn" id="dlgWarn" hidden></p>'+
+      '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button data-a="blank" aria-pressed="true">Créer un plan vierge</button></div>'+
+      '<p style="margin:14px 0 0;font-size:12px;text-align:right"><a href="#" data-a="studio" style="color:var(--muted);text-decoration:underline">ou partir du modèle Studio Monaccia</a></p>');
+    const inp=dlg.querySelector('#dlgName'),warn=dlg.querySelector('#dlgWarn');
+    inp.focus();inp.addEventListener('input',()=>{warn.hidden=true;});
+    async function go(kind){
+      const name=inp.value.trim();
+      if(!name){warn.hidden=false;warn.textContent='Donne un nom au plan avant de continuer.';inp.focus();return;}
+      dlg.querySelectorAll('button').forEach(x=>x.disabled=true);
+      const taken=await nameTaken(name);
+      dlg.querySelectorAll('button').forEach(x=>x.disabled=false);
+      if(taken){warn.hidden=false;warn.textContent='Un plan « '+name+' » existe déjà sur GitHub : choisis un autre nom.';inp.focus();inp.select();return;}
+      closeDlg();kind==='studio'?newPlan(name):newBlank(name);
+    }
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go('blank');}});
     dlg.querySelector('[data-a=cancel]').onclick=closeDlg;
-    dlg.querySelector('[data-a=studio]').onclick=()=>{closeDlg();newPlan();};
-    dlg.querySelector('[data-a=blank]').onclick=()=>{closeDlg();newBlank();};
+    dlg.querySelector('[data-a=blank]').onclick=()=>go('blank');
+    dlg.querySelector('[data-a=studio]').onclick=e=>{e.preventDefault();go('studio');};
   }
   // chaque étape est aussi notée dans le journal de l'application (Aide > Ouvrir le journal)
   const L=m=>{try{desktop.log&&desktop.log(m);}catch(e){}};
@@ -6458,13 +6491,13 @@ if(desktop){
       '<div class="dlgbtns"><button class="ghost left" data-a="browse">Autre dossier…</button><button class="ghost" data-a="cancel">Annuler</button></div>');
     dlg.querySelectorAll('li button').forEach(b=>b.onclick=async()=>{
       const f=files[+b.dataset.i];closeDlg();
-      try{loadPlanJson(await desktop.readFile(f.path),f.path);}catch(e){desktop.alert('Ce fichier n\u2019est pas un plan du studio.');}
+      try{loadPlanJson(await desktop.readFile(f.path),f.path);}catch(e){desktop.alert(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio.');}
     });
     const first=dlg.querySelector('li button');if(first)first.focus();
     dlg.querySelector('[data-a=cancel]').onclick=closeDlg;
     dlg.querySelector('[data-a=browse]').onclick=async()=>{
       closeDlg();const p=await desktop.browse('open');
-      if(p){try{loadPlanJson(await desktop.readFile(p),p);}catch(e){desktop.alert('Ce fichier n\u2019est pas un plan du studio.');}}
+      if(p){try{loadPlanJson(await desktop.readFile(p),p);}catch(e){desktop.alert(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio.');}}
     };
   }
   // plan ouvert ou enregistré sur GitHub : il devient le plan courant (sans fichier sur le PC)
@@ -6472,9 +6505,8 @@ if(desktop){
   window.currentPlanName=()=>curName;
   if(!curName&&ghCurName){curName=ghCurName;syncTitle();}   // dernier plan de la séance précédente
   function loadPlanJson(text,path){
-    const j=JSON.parse(text);const st=j&&j.state?j.state:j;
-    if(!st||!st.items)throw new Error('format');
-    applyPlan(st);
+    const j=readPlan(text);
+    applyPlan(j.st);
     curPath=path||null;curName=path?baseName(path):(j.name||'');dirty=false;markClean();syncTitle();
     showMsg('Plan « '+curName+' » ouvert.');
   }
@@ -6491,7 +6523,7 @@ if(desktop){
       else if(cmd==='new')newPlan();
       else if(cmd==='opened')loadPlanJson(arg.data,arg.path);
       else if(cmd==='openPlan'){const p=plansCache.find(x=>x.id===arg);if(p&&p.state){applyPlan(p.state);curPath=null;curName=p.name||'';dirty=true;syncTitle();showMsg('Plan « '+curName+' » ouvert. Fichier > Enregistrer sous pour le garder dans un fichier.');}}
-    }catch(e){desktop.alert(cmd==='opened'?'Ce fichier n\u2019est pas un plan du studio.':'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
+    }catch(e){desktop.alert(e&&e.plan?e.message:cmd==='opened'?'Ce fichier n\u2019est pas un plan du studio.':'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
   });
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
   const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};

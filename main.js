@@ -64,6 +64,19 @@ function updateTitle() {
   win.setTitle(name + 'Vision Plan 3D');
 }
 
+// Fermeture avec des modifications non enregistrées : on demande confirmation.
+// (Une copie de récupération du plan est de toute façon gardée et proposée au prochain lancement.)
+let forceClose = false;
+async function confirmDiscard() {
+  if (!doc.dirty) return true;
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Annuler', 'Fermer sans enregistrer'], defaultId: 0, cancelId: 0,
+    message: 'Le plan' + (doc.name ? ' « ' + doc.name + ' »' : '') + ' a des modifications non enregistrées.',
+    detail: 'Reviens au plan et utilise Fichier > Enregistrer (Ctrl+S). Si tu fermes maintenant, une copie de récupération te sera proposée au prochain lancement.',
+  });
+  return r.response === 1;
+}
+
 const sendMenu = (cmd, arg) => { if (win) win.webContents.send('menu', cmd, arg); };
 
 // Une seule boîte de fichiers de Windows à la fois ; la barre de menus n'est pas reconstruite pendant
@@ -263,7 +276,7 @@ function setupUpdater() {
       message: 'La version ' + info.version + ' de Vision Plan 3D est prête.',
       detail: 'Elle sera installée au redémarrage de l’application (sinon, à la prochaine fermeture). Tes plans sont conservés.',
     });
-    if (r.response === 0) autoUpdater.quitAndInstall();
+    if (r.response === 0 && await confirmDiscard()) { forceClose = true; autoUpdater.quitAndInstall(); }
   });
   autoUpdater.checkForUpdates().catch(() => {});
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
@@ -362,6 +375,11 @@ function createWindow() {
   win.on('unresponsive', () => log('la page ne répond plus'));
   win.on('responsive', () => log('la page répond de nouveau'));
   win.webContents.on('render-process-gone', (_, d) => log('page arrêtée :', d.reason));
+  win.on('close', e => {
+    if (forceClose || !doc.dirty) return;
+    e.preventDefault();
+    confirmDiscard().then(ok => { if (ok && win) { forceClose = true; win.close(); } });
+  });
   win.on('closed', () => { win = null; });
   load();
 }
