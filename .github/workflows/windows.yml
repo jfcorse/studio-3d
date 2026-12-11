@@ -39,6 +39,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Studio-3D-Windows
+          name: Vision-Plan-3D-Windows
           path: dist/*.exe
           if-no-files-found: error

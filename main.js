@@ -1,4 +1,4 @@
-// Studio 3D : application Windows (Electron) autour de studio-3d.html.
+// Vision Plan 3D : application Windows (Electron) autour de studio-3d.html.
 //
 // Le code affiché est toujours celui livré avec l'application (mis à jour par les Releases GitHub).
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage } = require('electron');
@@ -8,6 +8,8 @@ const { autoUpdater } = require('electron-updater');
 
 const BUNDLED_DIR = __dirname;
 const HTML = 'studio-3d.html';
+// Les données gardent le dossier d'origine « Studio 3D » (plans, réglages, jeton) : le renommage ne doit rien faire perdre.
+app.setPath('userData', path.join(app.getPath('appData'), 'Studio 3D'));
 const USER_DIR = path.join(app.getPath('documents'), 'Studio 3D');
 
 let win = null;
@@ -59,7 +61,7 @@ function addRecent(file) {
 function updateTitle() {
   if (!win) return;
   const name = doc.name ? doc.name + (doc.dirty ? ' •' : '') + ' — ' : '';
-  win.setTitle(name + 'Studio 3D');
+  win.setTitle(name + 'Vision Plan 3D');
 }
 
 const sendMenu = (cmd, arg) => { if (win) win.webContents.send('menu', cmd, arg); };
@@ -101,7 +103,7 @@ async function openPlanFile(file) {
   } catch (e) {
     log('erreur', e.message);
     recent = recent.filter(f => f !== file); refreshMenu();
-    dialog.showErrorBox('Studio 3D', 'Impossible d’ouvrir ce plan :\n' + e.message);
+    dialog.showErrorBox('Vision Plan 3D', 'Impossible d’ouvrir ce plan :\n' + e.message);
   }
 }
 
@@ -182,7 +184,7 @@ ipcMain.handle('plan:write', async (_, { path: file, data }) => {
     return { path: file };
   } catch (e) {
     log('erreur', e.message);
-    dialog.showErrorBox('Studio 3D', 'Impossible d’enregistrer le plan :\n' + e.message);
+    dialog.showErrorBox('Vision Plan 3D', 'Impossible d’enregistrer le plan :\n' + e.message);
     return null;
   }
 });
@@ -217,7 +219,7 @@ function load() {
 }
 
 /* ---------- Mises à jour automatiques (depuis les Releases GitHub) ----------
-   Seule la version installée (Studio-3D-Setup) peut se mettre à jour ; la version portable non. */
+   Seule la version installée (Vision-Plan-3D-Setup) peut se mettre à jour ; la version portable non. */
 const canUpdate = () => app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR;
 let manualCheck = false;
 
@@ -226,7 +228,7 @@ function setupUpdater() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-not-available', () => {
-    if (manualCheck) dialog.showMessageBox(win, { type: 'info', message: 'Studio 3D est à jour (version ' + app.getVersion() + ').' });
+    if (manualCheck) dialog.showMessageBox(win, { type: 'info', message: 'Vision Plan 3D est à jour (version ' + app.getVersion() + ').' });
     manualCheck = false;
   });
   autoUpdater.on('error', e => {
@@ -239,7 +241,7 @@ function setupUpdater() {
       type: 'info',
       buttons: ['Redémarrer maintenant', 'Plus tard'],
       defaultId: 0, cancelId: 1,
-      message: 'La version ' + info.version + ' de Studio 3D est prête.',
+      message: 'La version ' + info.version + ' de Vision Plan 3D est prête.',
       detail: 'Elle sera installée au redémarrage de l’application (sinon, à la prochaine fermeture). Tes plans sont conservés.',
     });
     if (r.response === 0) autoUpdater.quitAndInstall();
@@ -253,7 +255,7 @@ function checkUpdatesNow() {
     dialog.showMessageBox(win, {
       type: 'info',
       message: 'Mise à jour automatique indisponible',
-      detail: 'Seule la version installée (Studio-3D-Setup) se met à jour toute seule. Pour la version portable, télécharge la dernière version sur GitHub.',
+      detail: 'Seule la version installée (Vision-Plan-3D-Setup) se met à jour toute seule. Pour la version portable, télécharge la dernière version sur GitHub.',
       buttons: ['Ouvrir la page des versions', 'Fermer'], cancelId: 1,
     }).then(r => { if (r.response === 0) shell.openExternal(RELEASES_URL); });
     return;

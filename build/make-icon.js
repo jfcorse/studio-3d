@@ -1,10 +1,10 @@
-// Génère build/icon.png (512 × 512) sans dépendance : un cube isométrique clair sur fond vert d'eau.
+// Génère build/icon.png (512 × 512) sans dépendance : une pièce en isométrique avec un petit meuble ambre, sur fond vert d'eau.
 // Utilisation : npm run icon
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const S = 512;
+const S = 512, SS = 3; // SS : sur-échantillonnage pour des bords lisses
 const px = Buffer.alloc(S * S * 4);
 
 const inPoly = (x, y, pts) => {
@@ -16,23 +16,38 @@ const inPoly = (x, y, pts) => {
   return c;
 };
 
-const cx = S / 2, cy = S / 2 + 10, a = 150, h = a / 2;
-const top = [[cx, cy - a], [cx + a, cy - h], [cx, cy], [cx - a, cy - h]];
-const left = [[cx - a, cy - h], [cx, cy], [cx, cy + a], [cx - a, cy + h]];
-const right = [[cx, cy], [cx + a, cy - h], [cx + a, cy + h], [cx, cy + a]];
+// Pièce vue de dessus en isométrique (sol et deux murs du fond) avec un petit meuble ambre : « plan » + « vision 3D ».
+const cx = S / 2, cy = 246, a = 150, h = a / 2, wh = 130;
+const floor = [[cx, cy], [cx + a, cy + h], [cx, cy + a], [cx - a, cy + h]];
+const wallL = [[cx - a, cy + h], [cx, cy], [cx, cy - wh], [cx - a, cy + h - wh]];
+const wallR = [[cx, cy], [cx + a, cy + h], [cx + a, cy + h - wh], [cx, cy - wh]];
+// meuble : cube posé au centre du sol (côté s)
+const s = 46, bx = cx + 6, by = cy + h + 14, bh = 52;
+const cubeTop = [[bx, by - s / 2 - bh], [bx + s, by - bh], [bx, by + s / 2 - bh], [bx - s, by - bh]];
+const cubeL = [[bx - s, by - bh], [bx, by + s / 2 - bh], [bx, by + s / 2], [bx - s, by]];
+const cubeR = [[bx, by + s / 2 - bh], [bx + s, by - bh], [bx + s, by], [bx, by + s / 2]];
 const R = 96; // rayon des coins
 
+const layers = [
+  [wallL, [214, 196, 170]], [wallR, [176, 150, 118]], [floor, [244, 239, 230]],
+  [cubeL, [214, 130, 30]], [cubeR, [176, 100, 20]], [cubeTop, [244, 176, 66]],
+];
+const colorAt = (x, y) => {
+  const dx = Math.max(R - x, x - (S - R), 0), dy = Math.max(R - y, y - (S - R), 0);
+  if (dx * dx + dy * dy > R * R) return null;
+  let c = [47, 111, 115];
+  for (const [p, col] of layers) if (inPoly(x, y, p)) c = col;
+  return c;
+};
 for (let y = 0; y < S; y++) {
   for (let x = 0; x < S; x++) {
-    const i = (y * S + x) * 4;
-    // coins arrondis
-    const dx = Math.max(R - x, x - (S - 1 - R), 0), dy = Math.max(R - y, y - (S - 1 - R), 0);
-    if (dx * dx + dy * dy > R * R) continue;
-    let c = [47, 111, 115];
-    if (inPoly(x, y, top)) c = [244, 239, 230];
-    else if (inPoly(x, y, left)) c = [214, 196, 170];
-    else if (inPoly(x, y, right)) c = [176, 150, 118];
-    px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) {
+      const c = colorAt(x + (i + 0.5) / SS, y + (j + 0.5) / SS);
+      if (c) { r += c[0]; g += c[1]; b += c[2]; n++; }
+    }
+    const o = (y * S + x) * 4;
+    if (n) { px[o] = r / n; px[o + 1] = g / n; px[o + 2] = b / n; px[o + 3] = Math.round(255 * n / (SS * SS)); }
   }
 }
 
