@@ -79,7 +79,7 @@ function lvChips(box){
   box.innerHTML='';
   const mkb=(txt,cls,fn,title)=>{const b=document.createElement('button');b.type='button';b.className='lvchip '+(cls||'');b.textContent=txt;if(title)b.title=title;b.addEventListener('click',fn);box.appendChild(b);return b;};
   house.levels.forEach((L,i)=>{const b=mkb(L.n,'',()=>lvGo(i));b.setAttribute('aria-pressed',String(i===house.cur));});
-  if(house.levels.length<6)mkb('+ Étage','add',()=>lvAdd(false),'Ajouter un étage vide au-dessus');
+  if(house.levels.length<6)mkb('+ Étage','add',()=>lvAdd(true),'Ajouter un étage au-dessus : murs, pièces (dalle) et ouvertures copiés du niveau actif');
   if(house.levels.length>1){const b=mkb(house.vis?'Tout voir':'Niveau actif','vis',()=>lvVis(!house.vis),'Afficher ou masquer les niveaux au-dessus du niveau actif');b.setAttribute('aria-pressed',String(house.vis));}
 }
 window.lvRegister=box=>{lvBoxes.push(box);lvChips(box);};
@@ -170,6 +170,17 @@ function wallTex(kind){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.userData={size};
   return wallTexCache[kind]=t;
 }
+// empreinte réelle des marches d'un escalier (polygone en coordonnées locales) : le trou du plancher d'étage et la promenade s'y règlent
+function stairFoot(f){
+  const O=furnOpts(f),sh=O.sh,w=f.w,d=f.d,a=w/2,b=d/2;
+  const sw=Math.min(O.sw/100,sh===2?w*0.45:w*0.6,d*0.6);
+  let P;
+  if(sh===1)P=[[a-sw,b],[a,b],[a,-b],[-a,-b],[-a,-b+sw],[a-sw,-b+sw]];   // en L
+  else if(sh===2)P=[[-a,b],[-a+sw,b],[-a+sw,-b+sw],[a-sw,-b+sw],[a-sw,b],[a,b],[a,-b],[-a,-b]];   // en U
+  else if(sh===3){const R=Math.min(w,d)/2;P=[];for(let i=0;i<24;i++){const t=i/24*2*Math.PI;P.push([R*Math.cos(t),R*Math.sin(t)]);}}
+  else P=[[-a,-b],[a,-b],[a,b],[-a,b]];
+  return O.dr===1&&sh!==0?P.map(([x,z])=>[-x,z]).reverse():P;
+}
 // emprises des escaliers du niveau d'en dessous qui montent jusqu'à ce niveau : le plancher y est ouvert
 function stairHoles(li){
   if(li<1)return[];
@@ -177,7 +188,7 @@ function stairHoles(li){
   lo.furn.forEach(f=>{
     const K=FURN_KINDS[f.k];if(!K||K.g!=='Escaliers'||f.h<need)return;
     const c=Math.cos(f.r),s=Math.sin(f.r);
-    out.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const lx=a*f.w/2,lz=b*f.d/2;return[f.x+lx*c+lz*s,f.z-lx*s+lz*c];}));
+    out.push(stairFoot(f).map(([lx,lz])=>[f.x+lx*c+lz*s,f.z-lx*s+lz*c]));
   });
   return out;
 }
@@ -344,7 +355,7 @@ function houseGround(x,z,lv,cy){
   stairsAt(lv,x,z).forEach(q=>{const y=stairY(q.f,q.lx,q.lz,cy-el);if(y!==null)cands.push(el+y);});
   if(lv>0){
     const lo=elevOf(lv-1),need=house.levels[lv-1].ceil+SLAB-0.2;
-    stairsAt(lv-1,x,z).forEach(q=>{if(q.f.h<need)return;hole=true;const y=stairY(q.f,q.lx,q.lz,cy-lo);if(y!==null)cands.push(lo+y);});
+    stairsAt(lv-1,x,z).forEach(q=>{if(q.f.h<need)return;if(houseInPoly(q.lx,q.lz,stairFoot(q.f)))hole=true;const y=stairY(q.f,q.lx,q.lz,cy-lo);if(y!==null)cands.push(lo+y);});
   }
   if(!hole)cands.push(el);
   let best=null;
@@ -830,8 +841,9 @@ function renderSide(){
   if(!o){
     he('h3',{},side,'Plan');
     he('p',{class:'hint'},side,house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».');
-    num(side,'Hauteur sous plafond par défaut (cm)'+(house.levels.length>1?' — '+house.levels[house.cur].n:''),Math.round(house.ceil*100),200,500,5,v=>{house.ceil=v/100;});
-    he('p',{class:'hint'},side,'Les nouveaux murs prennent cette hauteur. Chaque mur ou chaque pièce peut ensuite avoir la sienne. Les murs sont tracés sur leur axe.');
+    num(side,'Hauteur sous plafond par défaut (cm)'+(house.levels.length>1?' — '+house.levels[house.cur].n:''),Math.round(house.ceil*100),200,500,5,v=>{const old=house.ceil,nw=v/100;house.walls.forEach(w=>{if(Math.abs(w.h-old)<0.005)w.h=nw;});   // les murs à la hauteur par défaut suivent ; les escaliers montant à l'étage aussi
+      house.furn.forEach(f=>{const K=FURN_KINDS[f.k];if(K&&K.g==='Escaliers'&&Math.abs(f.h-(old+SLAB))<0.005)f.h=Math.min(K.lim[5],Math.max(K.lim[4],Math.round((nw+SLAB)*100)/100));});house.ceil=nw;});
+    he('p',{class:'hint'},side,'Les murs à cette hauteur (et les nouveaux) la suivent. Chaque mur ou chaque pièce peut ensuite avoir la sienne. Les murs sont tracés sur leur axe.');
     return;
   }
   if(st.sel.k==='w'){

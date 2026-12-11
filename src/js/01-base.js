@@ -244,7 +244,7 @@ function stepWalk(dt){
   }
   if(house.on){   // altitude : sol du niveau ou marche d'un escalier ; changement de niveau en haut / en bas de l'escalier
     const g=houseGround(p.x,p.z,walk.lv,walk.gy);if(g!==null)walk.gy=g;
-    if(walk.lv+1<house.levels.length&&walk.gy>=elevOf(walk.lv+1)-0.05)walk.lv++;
+    if(walk.lv+1<house.levels.length&&walk.gy>=elevOf(walk.lv+1)-0.3&&houseCanWalk(p.x,p.z,walk.lv+1))walk.lv++;
     else if(walk.lv>0&&walk.gy<elevOf(walk.lv)-0.3)walk.lv--;
     p.y+=(walk.gy+walk.eye-p.y)*Math.min(1,dt*12);
   }else p.y=walk.eye;
