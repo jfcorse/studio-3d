@@ -92,6 +92,11 @@ kbd{font:600 11px/1 "Segoe UI",system-ui,sans-serif;padding:2px 5px;border:1px s
 .menu button:hover{background:var(--hover)}
 .menu button kbd{margin-left:auto}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menu .mhead{margin:0;padding:6px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);max-width:280px}
+.menu button.danger:not(:disabled){color:var(--danger)}
+.menu button:disabled{opacity:.42}
+.menu button .mk{margin-left:auto;padding-left:18px;font-size:11px;color:var(--faint)}
+.actlist{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 
 /* ---------- rail d'onglets ---------- */
 .rail{grid-row:2;grid-column:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;
@@ -151,7 +156,6 @@ body.side-closed .side{display:none}
 .scenebar button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .scenebar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .scenebar .tsep{height:auto;align-self:stretch;margin:6px 2px}
-#tableBtn .tflat,#tableBtn[aria-pressed="true"] .tfold{display:none}#tableBtn[aria-pressed="true"] .tflat{display:inline}
 #sofaBackBtn .sdown,#sofaBackBtn[aria-pressed="true"] .sup{display:none}#sofaBackBtn[aria-pressed="true"] .sdown{display:inline}
 #bedBtn.up .arr{transform:rotate(180deg);transform-origin:20px 10px}
 #doorBtn .leaf{display:none}#doorBtn[aria-pressed="true"] .leaf{display:inline}#doorBtn[aria-pressed="true"] .knob{display:none}
@@ -531,9 +535,6 @@ body.walking .navhud{display:none}
     <button id="doorBtn" aria-pressed="false" title="Ouvrir les portes" aria-label="Ouvrir les portes">
       <svg viewBox="0 0 24 24"><path d="M4 21h16M6 21V3h10v18"/><path class="leaf" d="M6 3l7 2.5V21"/><circle cx="13.3" cy="12.5" r=".9" class="knob"/></svg><span>Portes</span>
     </button>
-    <button id="tableBtn" aria-pressed="true" title="Replier la table" aria-label="Replier la table">
-      <svg viewBox="0 0 24 24"><path d="M3 4v16"/><path class="tflat" d="M3 9h16M16 9v11"/><path class="tfold" d="M5.5 8v11M3 8h2.5M5.5 13.5h3"/></svg><span>Table</span>
-    </button>
     <button id="sofaBackBtn" aria-pressed="false" title="Baisser le dossier" aria-label="Baisser le dossier">
       <svg viewBox="0 0 24 24"><path d="M3 14h18v4H3zM5 18v2M19 18v2"/><path class="sup" d="M4 14V7h16v7"/><path class="sdown" d="M4 14l-1-3.5h18l-1 3.5"/></svg><span>Canapé</span>
     </button>
@@ -562,6 +563,12 @@ body.walking .navhud{display:none}
       <button id="lockBtn" aria-pressed="false" title="Verrouiller la position (L)"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path class="shackle" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Verrouiller</span></button>
       <button id="delBtn" disabled title="Supprimer (Suppr)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Supprimer</button>
       <button id="deselBtn" title="Terminer (Échap)"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Terminer</button>
+    </div>
+
+    <!-- Actions propres à l'élément (ouvrir, allumer, mettre en marche…) -->
+    <div class="isec" id="secAct" hidden>
+      <p class="ih3">Actions</p>
+      <div class="actlist" id="actList"></div>
     </div>
 
     <!-- Dimensions de l'élément -->
@@ -751,7 +758,8 @@ body.walking .navhud{display:none}
     <p class="ih3">Manipuler la vue</p>
     <ul class="tips">
       <li><span>Tourner autour</span><span><kbd>Glisser</kbd></span></li>
-      <li><span>Déplacer la vue</span><span><kbd>Clic droit</kbd></span></li>
+      <li><span>Déplacer la vue</span><span><kbd>Maj</kbd> + glisser</span></li>
+      <li><span>Menu d’un objet</span><span><kbd>Clic droit</kbd></span></li>
       <li><span>Zoomer vers le curseur</span><span><kbd>Molette</kbd></span></li>
       <li><span>Centrer sur un point</span><span><kbd>Double-clic</kbd></span></li>
       <li><span>Vue de dessus</span><span><kbd>T</kbd></span></li>
@@ -786,7 +794,8 @@ body.walking .navhud{display:none}
   <h4>Vue 3D</h4>
   <table>
     <tr><td>Tourner autour</td><td><kbd>Glisser</kbd> ou <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
-    <tr><td>Déplacer la vue</td><td><kbd>Clic droit</kbd> ou <kbd>Maj</kbd> + glisser</td></tr>
+    <tr><td>Déplacer la vue</td><td><kbd>Maj</kbd> + glisser, ou <kbd>Clic droit</kbd> + glisser</td></tr>
+    <tr><td>Menu d’un objet (actions, réglages, supprimer…)</td><td><kbd>Clic droit</kbd> sur l’objet</td></tr>
     <tr><td>Zoomer vers le curseur</td><td><kbd>Molette</kbd> ou <kbd>+</kbd> <kbd>−</kbd></td></tr>
     <tr><td>Centrer sur un objet ou un point</td><td><kbd>Double-clic</kbd></td></tr>
     <tr><td>Vue de dessus</td><td><kbd>T</kbd></td></tr>
@@ -892,9 +901,9 @@ function pickOpenable(){
   for(let o=hits[0].object;o;o=o.parent)if(o.userData.openable)return o.userData.openable;
   return null;
 }
-function toggleOpenable(o){o.target=o.target>0.5?0:1;syncBedDoorBtns();save();}
-function pickItem(){
-  if(frozen)return null;   // éléments figés : un clic ne sélectionne plus rien, la vue tourne librement
+function toggleOpenable(o){if(o.custom){o.custom();return;}o.target=o.target>0.5?0:1;syncBedDoorBtns();save();}
+function pickItem(force){
+  if(frozen&&!force)return null;   // éléments figés : un clic ne sélectionne plus rien, la vue tourne librement
   const targets=items.filter(i=>i.obj.visible).map(i=>i.obj);targets.push(arm);
   if(gardenG.visible)decor.forEach(d=>{if(d.obj.visible)targets.push(d.obj);});
   targets.push(bathDoorG,showerItem.obj,kWin2G);
@@ -2023,6 +2032,8 @@ function buildTable(){
 buildTable();
 const tableItem=addItem('table','Table murale rabattable',table,tableSize.w,tableSize.d,{x:0,z:2.06,r:Math.PI/2},'');
 tableItem.wallSnap=true;
+// un clic sur la table (sans la glisser) la replie ou la déplie, comme une porte
+table.userData.openable={id:'tableFold',objs:()=>[table],custom:()=>{tableTarget=tableTarget>0.5?0:1;syncTableBtn();save();}};
 function tableInfo(){
   const cm=v=>Math.round(v*100);
   tableItem.w=tableSize.w;tableItem.d=tableSize.d;
@@ -2933,6 +2944,36 @@ let combiOn=COMBI_DEF_ON;
 // position sur le plan de travail : u le long du plan, v en profondeur (repère du bloc cuisine)
 const COMBI_DEF={u:kGeo.gapMid,v:kGeo.cx0+0.05+COMBI.d/2};
 let combiAt=Object.assign({},COMBI_DEF);
+// 3e support, « free » : une surface plane d'un autre meuble (table murale dépliée, table basse, lave-linge, tablette).
+// Position mémorisée dans le repère du meuble (lx, lz) avec l'angle relatif lr, pour qu'il le suive.
+let combiFree={sid:'',lx:0,lz:0,lr:0};
+const COMBI_SUPPORTS=[
+  {id:'table',iid:'table',name:'la table murale',obj:()=>table,ok:()=>tableT>0.9&&tableTarget>0.5},
+  {id:'coffee',iid:'coffee',name:'la table basse',obj:()=>ctTopG,ok:()=>true},
+  {id:'washer',iid:'washer',name:'le lave-linge',obj:()=>washerG,ok:()=>true},
+  {id:'shelf',iid:'shelf',name:'la tablette',obj:()=>shelfG,ok:()=>true},
+];
+const supItem=d=>items.find(i=>i.id===d.iid);
+const supValid=d=>{const it=supItem(d);return!!it&&shown(it.obj)&&!removed.has(it.id)&&!hiddenIds.has(it.id)&&d.ok();};
+// emprise de la surface dans le repère du meuble (sans rotation) et hauteur du dessus
+function supBox(d){
+  const it=supItem(d),o=it.obj,r=o.rotation.y;
+  o.rotation.y=0;o.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(d.obj());
+  o.rotation.y=r;o.updateMatrixWorld(true);
+  return{x0:b.min.x-o.position.x,x1:b.max.x-o.position.x,z0:b.min.z-o.position.z,z1:b.max.z-o.position.z,top:b.max.y};
+}
+// surface plane (la plus haute) sous le point (x, z) du monde
+function combiSupportAt(px,pz){
+  let best=null;
+  COMBI_SUPPORTS.forEach(d=>{
+    if(!supValid(d))return;
+    const o=supItem(d).obj,r=o.rotation.y,c=Math.cos(r),s=Math.sin(r),dx=px-o.position.x,dz=pz-o.position.z;
+    const lx=dx*c-dz*s,lz=dx*s+dz*c,b=supBox(d),m=0.02;
+    if(lx>=b.x0-m&&lx<=b.x1+m&&lz>=b.z0-m&&lz<=b.z1+m&&(!best||b.top>best.top))best={d,lx,lz,top:b.top,rot:r};
+  });
+  return best;
+}
 const combiG=new THREE.Group(),combiBody=new THREE.Group(),combiDoor=new THREE.Group();
 combiBody.position.y=kGeo.top;combiG.add(combiBody);
 {
@@ -2968,7 +3009,6 @@ const combiItem=(()=>{
 })();
 // rotation par quarts de tour sur son support (bouton 90° ou touche R) ; combiQ : nombre de quarts de tour
 let combiQ=0;
-combiItem.onRotate=()=>{combiQ=(combiQ+1)%4;placeCombi();};
 const shelfOk=()=>!removed.has('cshelf')&&!hiddenIds.has('cshelf');
 // planches de l'étagère d'angle : hauteur du dessus et hauteur libre jusqu'à la planche suivante
 function cshelfBoards(){
@@ -2995,13 +3035,23 @@ function fitShelfForCombi(){
   }
   if(cshelf.n!==n0){buildCShelf();cshelfInfo();if(window.syncCShelfInputs)syncCShelfInputs();}
 }
+// pose (position, hauteur) sur la surface plane choisie ; sans l'information du texte, pour pouvoir suivre une table qui bouge
+function placeFree(d){
+  const it=supItem(d),o=it.obj,r=o.rotation.y,c=Math.cos(r),s=Math.sin(r),b=supBox(d),m=0.12;
+  const cl=(v,a,z)=>z-a<2*m?(a+z)/2:Math.min(z-m,Math.max(a+m,v));
+  combiFree.lx=cl(combiFree.lx,b.x0,b.x1);combiFree.lz=cl(combiFree.lz,b.z0,b.z1);
+  combiG.position.set(o.position.x+combiFree.lx*c+combiFree.lz*s,0,o.position.z-combiFree.lx*s+combiFree.lz*c);
+  combiG.rotation.y=r+combiFree.lr;combiBody.position.y=b.top;
+  return b.top;
+}
 function combiCm(v){return String(Math.round(v*1000)/10).replace('.',',');}
 let combiBoardNow=null;
 // demi-encombrement du multicuiseur dans le repère de son support : [en x, en z] selon le quart de tour
 const combiHalf=()=>combiQ%2?[COMBI.w/2,COMBI.d/2]:[COMBI.d/2,COMBI.w/2];
 let combiShelfFit=null;   // calculé par placeCombi sur l'étagère : dépassement à l'avant, côté de la porte
-function combiInfo(onShelf){
-  const tail=' ; « Pivoter de 90° » (touche R) pour le tourner, glisse-le vers '+(onShelf?'le plan de travail':'l\u2019étagère d\u2019angle')+' pour l\u2019y poser, clic sur sa porte pour l\u2019abaisser';
+function combiInfo(onShelf,fd){
+  const tail=' ; « Pivoter de 90° » (touche R) pour le tourner, glisse-le sur n\u2019importe quelle surface plane (plan de travail, étagère d\u2019angle, tablette, table, lave-linge…) pour l\u2019y poser, clic sur sa porte pour l\u2019abaisser';
+  if(fd){combiItem.info='38 × 31 cm, 40 cm de haut, posé sur '+fd.name+' à '+Math.round(combiBody.position.y*100)+' cm du sol'+tail;return;}
   if(onShelf){
     const b=combiBoardNow,f=combiShelfFit,warn=[];
     if(b.free<COMBI.h)warn.push('il ne tient pas en hauteur : '+combiCm(b.free)+' cm entre deux planches pour 40 cm, enlève une planche');
@@ -3028,7 +3078,10 @@ function clampCombiAt(){
 // pose le multicuiseur sur son support (appelé aussi quand la cuisine ou l'étagère d'angle bouge ou change)
 function placeCombi(){
   const onShelf=combiOn==='cshelf'&&shelfOk(),q=combiQ*Math.PI/2;
-  if(onShelf){
+  let fd=null;
+  if(combiOn==='free'){fd=COMBI_SUPPORTS.find(d=>d.id===combiFree.sid);if(!fd||!supValid(fd)){fd=null;combiOn='counter';}}
+  if(fd){placeFree(fd);}
+  else if(onShelf){
     const o=cshelfG,r=o.rotation.y,sg=cshelf.turn?-1:1,b=combiBoardNow=combiBoard(),[hz,hx]=combiHalf();   // l'étagère est tournée d'un quart de tour par rapport au plan de travail
     // repère de l'étagère : dos en z = +d/2, ouverte vers −z ; planches entre le côté libre (−sg) et le panneau (+sg)
     const xa=cshelf.side?-cshelf.w/2+0.018:-cshelf.w/2,xb=cshelf.w/2-0.018,zb=cshelf.d/2-(cshelf.back?0.012:0);
@@ -3043,15 +3096,27 @@ function placeCombi(){
     const k=kitchenItem.obj,r=k.rotation.y,p=combiWorld(k.position.x,k.position.z,r,combiAt.u,combiAt.v);
     combiG.position.set(p.x,0,p.z);combiG.rotation.y=r+Math.PI/2+q;combiBody.position.y=kGeo.top;
   }
-  combiInfo(onShelf);
+  combiInfo(onShelf,fd);
   if(selected===combiItem){selBox.setFromObject(combiG);showSel(combiItem);}
 }
+function combiTick(){
+  if(combiOn!=='free')return;
+  const d=COMBI_SUPPORTS.find(x=>x.id===combiFree.sid);
+  if(!d||!supValid(d)){placeCombi();return;}   // la table se replie : il retourne sur le plan de travail
+  if(d.id==='table'||d.id==='coffee')placeFree(d);
+}
+combiItem.onRotate=()=>{
+  if(combiOn==='free'){combiFree.lr+=Math.PI/2;placeCombi();return;}
+  combiQ=(combiQ+1)%4;placeCombi();
+};
 combiItem.snapFn=it=>{
   const px=it.obj.position.x,pz=it.obj.position.z;
   if(shelfOk()){
     const[x0,x1,z0,z1]=itemBox(cshelfItem),m=0.15;
     if(px>x0-m&&px<x1+m&&pz>z0-m&&pz<z1+m){combiOn='cshelf';placeCombi();return;}
   }
+  const sup=combiSupportAt(px,pz);
+  if(sup){combiOn='free';combiFree={sid:sup.d.id,lx:sup.lx,lz:sup.lz,lr:combiG.rotation.y-sup.rot};placeCombi();return;}
   const k=kitchenItem.obj,r=k.rotation.y,c=Math.cos(r),s=Math.sin(r),dx=px-k.position.x,dz=pz-k.position.z;
   combiAt={u:dx*s+dz*c,v:dx*c-dz*s};
   if(shelfOk())combiOn='counter';   // étagère supprimée ou masquée : il y retournera quand elle reviendra
@@ -3060,7 +3125,7 @@ combiItem.snapFn=it=>{
 // le multicuiseur suit son support : cuisine ou étagère d'angle déplacée, pivotée, redimensionnée, supprimée ou masquée
 {
   const clamp0=clampItem;
-  clampItem=function(it){clamp0(it);if(it===kitchenItem||it===cshelfItem)placeCombi();};
+  clampItem=function(it){clamp0(it);if(it===kitchenItem||it===cshelfItem||(combiOn==='free'&&COMBI_SUPPORTS.some(d=>d.iid===it.id)))placeCombi();};
   const show0=applyShow;
   applyShow=function(){const r=show0.apply(this,arguments);placeCombi();return r;};
 }
@@ -3658,7 +3723,7 @@ window.addEventListener('keydown',e=>{if((e.key==='r'||e.key==='R')&&selected&&!
 function applyDefaults(){
   items.forEach(it=>{if(isLocked(it))return;it.obj.position.set(it.def.x,0,it.def.z);it.obj.rotation.y=it.def.r;});
   items.forEach(it=>{if(it.wallSnap&&!isLocked(it))snapWall(it);});
-  if(!isLocked(combiItem)){combiOn=COMBI_DEF_ON;combiAt=Object.assign({},COMBI_DEF);combiQ=0;}
+  if(!isLocked(combiItem)){combiOn=COMBI_DEF_ON;combiFree={sid:'',lx:0,lz:0,lr:0};combiAt=Object.assign({},COMBI_DEF);combiQ=0;}
   placeCombi();
 }
 const showState={bed:true,sofa:true,table:true,chairs:true,wardrobe:true,fan:true,plant:true,garden:true,mountains:true,kitchen:true,bath:true,shelf:true,fire:true,coffee:true,art1:true,art2:true,art3:true};
@@ -3696,7 +3761,6 @@ function applyShow(){
   const nRemoved=[...removed].filter(id=>decor.some(d=>d.id===id)||items.some(i=>i.id===id&&isRemovable(i))).length;
   restoreBtn.hidden=!nRemoved;tip(restoreBtn,'Remettre les éléments supprimés ('+nRemoved+')');document.getElementById('restoreN').textContent=nRemoved;
   document.getElementById('bedBtn').disabled=!showState.bed;
-  document.getElementById('tableBtn').disabled=!showState.table;
   document.getElementById('sofaBackBtn').disabled=!showState.sofa;
   document.getElementById('fanBtn').disabled=!showState.fan;
   document.getElementById('fanLampBtn').disabled=!showState.fan;
@@ -4179,7 +4243,7 @@ window.elecOpen=open;window.elecClose=close;window.elecIsOpen=()=>ov.classList.c
 function getState(){
   const o={v:1,bedSpotsOn,bedUp:bedTarget,doorsOpen:Object.fromEntries(openables.map(o=>[o.id,o.target])),view:{cam:camera.position.toArray(),tgt:controls.target.toArray()},ambiance,fanLampOn,spotsOn,spotCount,fanOn,fanSize,pillowSide,colors,floor:floorState,wardColor,entryCup,sofaBack:sofaBackTarget,tableOpen:tableTarget,sofa:sofaSize,table:tableSize,shelf:Object.assign({},shelfSize),cshelf:Object.assign({},cshelf),mirror:Object.assign({},mirror),kwin2:{w:kWin2.w,h:kWin2.h,y:kWin2.y},ward:wardSize,show:showState,removed:[...removed],frozen,kCeilOn,kUnderOn,bathOn,showerType,bathTiles:Object.assign({},bathTiles),bathFloorTiles:Object.assign({},bathFloorTiles),tileTone,dayLevel,bathDoorStyle,sitter:sitterOn,dimsOn,wcCorner,walkRecul:walk.recul,walkH:Math.round(walk.h*100),dim:Object.assign({},dim),hidden:[...hiddenIds],locked:[...lockedIds],items:{}};
   items.forEach(it=>o.items[it.id]={x:it.obj.position.x,z:it.obj.position.z,r:it.obj.rotation.y});
-  o.combiSet={on:combiOn,u:combiAt.u,v:combiAt.v,q:combiQ};o.elec=elec;o.fauxCeil=fauxCeil;o.ac={y:ac.y};o.fire=fire;o.fireOn=fireOn;o.arts=arts;o.coffee=ct;
+  o.combiSet={on:combiOn,u:combiAt.u,v:combiAt.v,q:combiQ,fs:combiOn==='free'?combiFree:undefined};o.elec=elec;o.fauxCeil=fauxCeil;o.ac={y:ac.y};o.fire=fire;o.fireOn=fireOn;o.arts=arts;o.coffee=ct;
   return JSON.parse(JSON.stringify(o));
 }
 // Sauvegarde automatique : chaque changement (déplacement, taille, couleur, état, vue) est gardé aussitôt.
@@ -4221,7 +4285,9 @@ function loadInto(s){
   if(s&&s.shelf&&s.shelf.w){shelfSize.w=Math.min(2,Math.max(0.3,+s.shelf.w));shelfSize.d=Math.min(0.8,Math.max(0.2,+s.shelf.d||0.6));shelfSize.y=typeof s.shelf.y==='number'?Math.min(2.2,Math.max(0.4,s.shelf.y)):0.86;shelfSize.f=typeof s.shelf.f==='number'?Math.min(0.7,Math.max(0,s.shelf.f)):0.30;shelfItem.w=shelfSize.w;shelfItem.d=shelfSize.d;buildShelf();shelfInfo();syncShelfInputs();}
   if(s&&s.cshelf&&s.cshelf.w){cshelf.w=Math.min(1,Math.max(0.3,+s.cshelf.w));cshelf.d=Math.min(0.5,Math.max(0.15,+s.cshelf.d||0.3));cshelf.h=Math.min(2.2,Math.max(0.6,+s.cshelf.h||1.8));cshelf.n=Math.min(8,Math.max(2,Math.round(+s.cshelf.n||5)));cshelf.back=s.cshelf.back!==false;cshelf.side=!!s.cshelf.side;cshelf.turn=!!s.cshelf.turn;cshelfItem.w=cshelf.w;cshelfItem.d=cshelf.d;buildCShelf();cshelfInfo();syncCShelfInputs();}
   if(s&&s.combiSet&&typeof s.combiSet==='object'){
-    combiOn=s.combiSet.on==='counter'?'counter':'cshelf';
+    const fs=s.combiSet.fs;
+    if(s.combiSet.on==='free'&&fs&&COMBI_SUPPORTS.some(d=>d.id===fs.sid)&&isFinite(fs.lx)&&isFinite(fs.lz)){combiOn='free';combiFree={sid:fs.sid,lx:+fs.lx,lz:+fs.lz,lr:+fs.lr||0};}
+    else combiOn=s.combiSet.on==='counter'?'counter':'cshelf';
     if(isFinite(s.combiSet.u)&&isFinite(s.combiSet.v))combiAt={u:+s.combiSet.u,v:+s.combiSet.v};
     combiQ=[0,1,2,3].includes(s.combiSet.q)?s.combiSet.q:0;
   }else if(s){combiOn=COMBI_DEF_ON;combiAt=Object.assign({},COMBI_DEF);combiQ=0;fitShelfForCombi();}   // plan d'avant le multicuiseur : il arrive sur l'étagère d'angle
@@ -4313,10 +4379,9 @@ document.getElementById('entryBtn').addEventListener('click',()=>{
   save();
 });
 /* ---------- Boutons ---------- */
-const bedBtn=document.getElementById('bedBtn'),doorBtn=document.getElementById('doorBtn'),tableBtn=document.getElementById('tableBtn');
+const bedBtn=document.getElementById('bedBtn'),doorBtn=document.getElementById('doorBtn');
 function syncTableBtn(){
-  tip(tableBtn,tableTarget?'Replier la table':'Déplier la table');
-  tableBtn.setAttribute('aria-pressed',String(!!tableTarget));
+  if(window.actsReady)renderActs(true);
 }
 syncTableBtn();
 syncSofaInputs();
@@ -4739,7 +4804,6 @@ if(desktop){
 }
 
 sofaBackBtn.addEventListener('click',()=>{sofaBackTarget=sofaBackTarget>0.5?0:1;syncSofaBackBtn();save();});
-tableBtn.addEventListener('click',()=>{tableTarget=tableTarget>0.5?0:1;syncTableBtn();save();});
 document.getElementById('viewBtn').addEventListener('click',resetView);
 /* ---------- Propositions d'agencement aléatoires ----------
    Règles : les meubles restent dans la pièce, ne se chevauchent pas, ne bloquent ni l'entrée,
@@ -5197,6 +5261,7 @@ function onSel(){
   lockBtn.title=lk?'Déverrouiller (L)':'Verrouiller la position (L)';lockBtn.querySelector('span').textContent=lk?'Verrouillé':'Verrouiller';
   list.querySelectorAll('.orow[data-id]').forEach(r=>r.classList.toggle('sel',!!selected&&r.dataset.id===selected.id));
   updateHint();
+  renderActs();
 }
 // (les rappels de l'observateur arrivent une fois la sélection terminée : un seul appel pour toutes les classes changées)
 new MutationObserver(onSel).observe(selCardEl,{attributes:true,subtree:true,attributeFilter:['class']});
@@ -5210,9 +5275,124 @@ function updateHint(){
   else if(selected)h='<b>'+esc(selected.name)+'</b> · '+(selected.fixed?'élément fixe':'glisser l’objet pour le déplacer · flèches : 1 cm (Maj : 10 cm)')+
     (rotBtn.disabled?'':' · R : pivoter')+(selected.fixed?'':' · L : verrouiller')+(delBtn.disabled?'':' · Suppr : supprimer')+' · Échap : terminer';
   else if(frozen)h='<b>Éléments figés</b> : la vue tourne librement. Onglet Objets › « Figer les éléments » pour les modifier.';
-  else h='Clic : sélectionner · glisser : tourner · clic droit ou Maj + glisser : déplacer la vue · molette : zoomer vers le curseur · double-clic : centrer · F1 : aide';
+  else h='Clic : sélectionner · glisser : tourner · clic droit : menu de l’objet · Maj + glisser : déplacer la vue · molette : zoomer vers le curseur · double-clic : centrer · F1 : aide';
   $('hint').innerHTML=h;
 }
+
+/* --- Actions propres à chaque élément : section « Actions » de l'inspecteur et menu du clic droit --- */
+const openableById=id=>openables.find(o=>o.id===id);
+function actionsOf(it){
+  const A=[],id=it.id;
+  const add=(label,run,o)=>A.push(Object.assign({label,run},o));
+  const door=(oid,what,o)=>{const d=openableById(oid);if(d)add((d.target>0.5?'Fermer ':'Ouvrir ')+what,()=>toggleOpenable(d),o);};
+  const btn=bid=>()=>$(bid).click();
+  const bathLight=()=>add(bathOn?'Éteindre les spots de la salle de bain':'Allumer les spots de la salle de bain',btn('bathBtn'));
+  if(id==='bed'){
+    add(bedTarget>0.5?'Descendre le lit':'Monter le lit',btn('bedBtn'));
+    add(bedSpotsOn?'Éteindre les spots sous le lit':'Allumer les spots sous le lit',btn('bedSpotBtn'));
+  }
+  else if(id==='sofa')add(sofaBackTarget>0.5?'Relever le dossier':'Baisser le dossier',btn('sofaBackBtn'));
+  else if(id==='table')add(tableTarget>0.5?'Replier la table':'Déplier la table',()=>{tableTarget=tableTarget>0.5?0:1;syncTableBtn();save();});
+  else if(id==='fan'){
+    add(fanOn?'Arrêter le ventilateur':'Mettre en marche le ventilateur',btn('fanBtn'));
+    add(fanLampOn?'Éteindre la lampe du ventilateur':'Allumer la lampe du ventilateur',btn('fanLampBtn'));
+    add(spotsOn?'Éteindre les spots du plafond':'Allumer les spots du plafond',btn('spotBtn'));
+  }
+  else if(id==='fire')add(fireOn?'Éteindre le feu':'Allumer le feu',btn('fireBtn'),{inPanel:true});
+  else if(id==='coffee')add(openableById('coffeeLift')&&openableById('coffeeLift').target>0.5?'Abaisser le plateau':'Relever le plateau',btn('ctLiftBtn'),{inPanel:true});
+  else if(id==='shelf')add('Rabattre / relever le rabat',btn('shelfFoldBtn'),{inPanel:true});
+  else if(id==='wardrobe')door('ward','les portes de l\u2019armoire');
+  else if(id==='arm')door('arm','les portes de la petite armoire');
+  else if(id==='kwin2')door('kwin','la petite fenêtre');
+  else if(id==='bathdoor'){door('bath','la porte coulissante');bathLight();}
+  else if(id==='shower'){door('shower','la porte de douche');bathLight();}
+  else if(id==='basin'){door('basinDoor','la porte du lave-main');bathLight();}
+  else if(id==='wc'||id==='mirror'||id==='showercol')bathLight();
+  else if(id==='kfurn'){
+    add(kCeilOn?'Éteindre le plafonnier de la cuisine':'Allumer le plafonnier de la cuisine',btn('kCeilBtn'));
+    add(kUnderOn?'Éteindre les lumières sous les meubles hauts':'Allumer les lumières sous les meubles hauts',btn('kUnderBtn'));
+  }
+  else if(id==='combi')door('combiDoor','la porte du multicuiseur');
+  return A;
+}
+let actSig='';
+function renderActs(force){
+  const sec=$('secAct'),box=$('actList');
+  const acts=selected&&selCardEl.classList.contains('active')?actionsOf(selected).filter(a=>!a.inPanel):[];
+  sec.hidden=!acts.length;
+  const sig=(selected?selected.id:'')+'|'+acts.map(a=>a.label).join('|');
+  if(sig===actSig&&!force)return;
+  actSig=sig;box.textContent='';
+  acts.forEach(a=>{const b=document.createElement('button');b.textContent=a.label;b.addEventListener('click',()=>{a.run();renderActs(true);});box.appendChild(b);});
+}
+// les états changent aussi depuis ailleurs (panneau des lumières, barre du haut) : l'étiquette suit
+setInterval(()=>{if(selected)renderActs();},400);
+window.actsReady=true;
+
+/* Menu du clic droit : s'ouvre sur n'importe quel objet (clic droit + glisser reste le déplacement de la vue) */
+const ctxMenu=document.createElement('div');
+ctxMenu.className='menu';ctxMenu.id='ctxMenu';ctxMenu.hidden=true;ctxMenu.setAttribute('role','menu');
+document.body.appendChild(ctxMenu);
+function closeCtx(){ctxMenu.hidden=true;}
+function openCtx(x,y,entries){
+  ctxMenu.textContent='';
+  entries.forEach(e=>{
+    if(e==='-'){ctxMenu.appendChild(document.createElement('hr'));return;}
+    if(e.head){const p=document.createElement('p');p.className='mhead';p.textContent=e.head;ctxMenu.appendChild(p);return;}
+    const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=e.label;
+    if(e.danger)b.className='danger';
+    if(e.off)b.disabled=true;
+    if(e.key){const k=document.createElement('span');k.className='mk';k.textContent=e.key;b.appendChild(k);}
+    b.addEventListener('click',()=>{closeCtx();e.run();renderActs(true);});
+    ctxMenu.appendChild(b);
+  });
+  ctxMenu.hidden=false;
+  const r=ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left=Math.max(4,Math.min(x,innerWidth-r.width-4))+'px';
+  ctxMenu.style.top=Math.max(4,Math.min(y,innerHeight-r.height-4))+'px';
+  const first=ctxMenu.querySelector('button:not(:disabled)');if(first)first.focus({preventScroll:true});
+}
+function ctxEntriesFor(it){
+  const E=[{head:it.name}],acts=actionsOf(it);
+  acts.forEach(a=>E.push({label:a.label,run:a.run}));
+  if(!frozen){
+    if(acts.length)E.push('-');
+    E.push({label:'Modifier les réglages',run:()=>{select(it);panelEl.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});}});
+    if(!it.fixed&&!it.noRotate&&!it.wallSnap&&!isLocked(it))E.push({label:'Pivoter de 90°',key:'R',run:()=>{select(it);rotate(90);}});
+    E.push({label:'Centrer la vue',run:()=>focusItem(it)});
+    E.push('-');
+    if(!it.fixed)E.push({label:isLocked(it)?'Déverrouiller la position':'Verrouiller la position',key:'L',run:()=>toggleLock(it)});
+    E.push({label:'Masquer',run:()=>toggleItem(it)});
+    if(isRemovable(it))E.push({label:'Supprimer',key:'Suppr',danger:true,off:isLocked(it),run:()=>{select(it);removeSelected();}});
+  }
+  return E;
+}
+function ctxEntriesRoom(){
+  const doors=openables.filter(o=>o.id!=='shelfFlap'&&o.id!=='coffeeLift'&&o.id!=='combiDoor'&&o.id!=='tableFold');
+  const allOpen=doors.every(o=>o.target>0.5);
+  return[
+    {head:'Studio'},
+    {label:spotsOn?'Éteindre les spots du plafond':'Allumer les spots du plafond',run:()=>$('spotBtn').click()},
+    {label:allOpen?'Fermer toutes les portes':'Ouvrir toutes les portes',run:()=>$('doorBtn').click()},
+    '-',
+    {label:'Vue d\u2019ensemble',run:()=>$('viewBtn').click()},
+  ];
+}
+let rDown=null;
+canvas.addEventListener('pointerdown',e=>{if(e.button===2)rDown={x:e.clientX,y:e.clientY};},true);
+canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  const moved=!rDown||Math.hypot(e.clientX-rDown.x,e.clientY-rDown.y)>4;rDown=null;
+  if(moved||walk.on||drag)return;   // clic droit + glisser : on vient de déplacer la vue
+  setRay(e);
+  const it=pickItem(true);
+  if(it&&!frozen&&it!==selected)select(it);
+  openCtx(e.clientX,e.clientY,it?ctxEntriesFor(it):ctxEntriesRoom());
+});
+document.addEventListener('pointerdown',e=>{if(!ctxMenu.hidden&&!ctxMenu.contains(e.target))closeCtx();},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ctxMenu.hidden){closeCtx();e.stopImmediatePropagation();}},true);
+window.addEventListener('blur',closeCtx);window.addEventListener('resize',closeCtx);
+canvas.addEventListener('wheel',closeCtx,{passive:true});
 
 /* --- Aide --- */
 const helpDlg=$('helpDlg');
@@ -5295,6 +5475,7 @@ const clock=new THREE.Clock(),v=new THREE.Vector2();
 function frame(){
   const dt=Math.min(clock.getDelta(),0.05);
   syncFaux();
+  combiTick();
   bedT=step(bedT,bedTarget,dt,4.0);
   tableT=step(tableT,tableTarget,dt,0.9);
   const sbPrev=sofaBackT;sofaBackT=step(sofaBackT,sofaBackTarget,dt,1.0);
