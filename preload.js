@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('studioApp', {
   recoveryWrite: rec => ipcRenderer.invoke('recovery:write', rec),
   recoveryGet: () => ipcRenderer.invoke('recovery:get'),
   recoveryClear: () => ipcRenderer.invoke('recovery:clear'),
+  // image PNG de la vue 3D (data URL) ; renvoie {path}
+  saveImage: (name, data) => ipcRenderer.invoke('image:save', { name, data }),
   alert: msg => ipcRenderer.send('app:alert', msg),
   log: msg => ipcRenderer.send('app:log', msg),
   // connexion GitHub des plans, chiffrée par Windows (null si indisponible)

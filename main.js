@@ -67,14 +67,22 @@ function updateTitle() {
 // Fermeture avec des modifications non enregistrées : on demande confirmation.
 // (Une copie de récupération du plan est de toute façon gardée et proposée au prochain lancement.)
 let forceClose = false;
+const savedWaiters = [];   // résolus quand la page signale que le plan est enregistré
+const waitSaved = ms => new Promise(res => { savedWaiters.push(res); setTimeout(() => res(false), ms); });
 async function confirmDiscard() {
   if (!doc.dirty) return true;
   const r = await dialog.showMessageBox(win, {
-    type: 'warning', buttons: ['Annuler', 'Fermer sans enregistrer'], defaultId: 0, cancelId: 0,
+    type: 'warning', buttons: ['Annuler', 'Enregistrer', 'Fermer sans enregistrer'], defaultId: 1, cancelId: 0,
     message: 'Le plan' + (doc.name ? ' « ' + doc.name + ' »' : '') + ' a des modifications non enregistrées.',
-    detail: 'Reviens au plan et utilise Fichier > Enregistrer (Ctrl+S). Si tu fermes maintenant, une copie de récupération te sera proposée au prochain lancement.',
+    detail: 'Si tu fermes sans enregistrer, une copie de récupération te sera proposée au prochain lancement.',
   });
-  return r.response === 1;
+  if (r.response === 2) return true;
+  if (r.response === 1) {   // enregistre comme Ctrl+S ; l'application se ferme seulement si l'enregistrement réussit
+    const saved = waitSaved(60000);
+    sendMenu('githubSave');
+    return saved;
+  }
+  return false;
 }
 
 const sendMenu = (cmd, arg) => { if (win) win.webContents.send('menu', cmd, arg); };
@@ -195,6 +203,25 @@ async function writeAtomic(file, data) {
   await fsp.rename(tmp, file);
 }
 
+// Image de la vue 3D : enregistrée en PNG dans « Documents\Studio 3D\Images » (dossier de secours si Documents ne répond pas)
+ipcMain.handle('image:save', async (_, { name, data }) => {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
+  if (!m || m[1].length > 60e6) throw new Error('Image invalide');
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  const file = (dir) => path.join(dir, safeName(name) + ' ' + stamp + '.png');
+  let target = file(path.join(USER_DIR, 'Images'));
+  try {
+    await withTimeout(fsp.mkdir(path.dirname(target), { recursive: true }), 5000, 'Création du dossier des images');
+  } catch (e) {
+    log('dossier des images indisponible :', e.message);
+    target = file(path.join(app.getPath('userData'), 'Images'));
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+  }
+  await withTimeout(writeAtomic(target, Buffer.from(m[1], 'base64')), 15000, 'Écriture de ' + target);
+  shell.showItemInFolder(target);
+  return { path: target };
+});
+
 // Copie de récupération : l'état non enregistré est gardé à part, pour être proposé après un arrêt brutal.
 const RECOVERY_FILE = path.join(app.getPath('userData'), 'recuperation.json');
 ipcMain.handle('recovery:write', async (_, rec) => {
@@ -220,7 +247,10 @@ ipcMain.handle('plan:write', async (_, { path: file, data }) => {
     return null;
   }
 });
-ipcMain.on('plan:document', (_, d) => { doc = { name: String(d.name || ''), path: d.path || null, dirty: !!d.dirty }; updateTitle(); });
+ipcMain.on('plan:document', (_, d) => {
+  doc = { name: String(d.name || ''), path: d.path || null, dirty: !!d.dirty }; updateTitle();
+  if (!doc.dirty) savedWaiters.splice(0).forEach(res => res(true));
+});
 ipcMain.on('plan:list', (_, list) => { appPlans = Array.isArray(list) ? list.slice(0, 50) : []; refreshMenu(); });
 // Connexion GitHub des plans (dépôt et jeton) : gardée chiffrée par Windows dans le dossier de l'application
 const SECRET_FILE = path.join(app.getPath('userData'), 'github.bin');
@@ -309,6 +339,7 @@ function buildMenu() {
         { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: () => { if (checkPage()) sendMenu('githubSave'); } },
         { label: 'Enregistrer sous…', accelerator: 'CmdOrCtrl+Shift+S', click: () => { if (checkPage()) sendMenu('githubSaveAs'); } },
         { type: 'separator' },
+        { label: 'Exporter une image de la vue 3D', accelerator: 'CmdOrCtrl+Shift+P', click: () => { if (checkPage()) sendMenu('shot'); } },
         { label: 'Ouvrir le dossier GitHub', click: () => { if (checkPage()) sendMenu('githubFolder'); } },
         { type: 'separator' },
         { label: 'Recharger', accelerator: 'CmdOrCtrl+R', click: load },
@@ -342,6 +373,7 @@ function buildMenu() {
     {
       label: 'Aide',
       submenu: [
+        { label: 'Nouveautés', click: () => { if (checkPage()) sendMenu('news'); } },
         { label: 'Rechercher les mises à jour…', click: checkUpdatesNow },
         { label: 'Toutes les versions sur GitHub', click: () => shell.openExternal(RELEASES_URL) },
         { label: 'Ouvrir le journal de l’application', click: () => shell.openPath(LOG_FILE) },

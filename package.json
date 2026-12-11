@@ -8,6 +8,11 @@
   "private": true,
   "main": "main.js",
   "scripts": {
+    "build:html": "node build/build-html.js",
+    "prestart": "node build/build-html.js",
+    "predist": "node build/build-html.js",
+    "predist:zip": "node build/build-html.js",
+    "prerelease": "node build/build-html.js",
     "start": "electron .",
     "icon": "node build/make-icon.js",
     "dist": "electron-builder --win --publish never",

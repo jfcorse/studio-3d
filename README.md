@@ -2,7 +2,7 @@
 
 Studio de 3,73 × 4,04 m en 3D : mobilier déplaçable, dimensions, couleurs, lumières et plans enregistrés.
 
-Le projet tient dans un seul fichier, `studio-3d.html`. On peut l'ouvrir directement dans un navigateur, ou l'utiliser comme application Windows.
+Le code de l'interface est dans `src/` ; `studio-3d.html` en est l'assemblage (fichier généré, à ne pas modifier). On peut l'ouvrir directement dans un navigateur, ou l'utiliser comme application Windows.
 
 ## Installer l'application Windows
 
@@ -64,7 +64,8 @@ npm run icon     # régénère build/icon.png
 
 | Fichier | Rôle |
 | --- | --- |
-| `studio-3d.html` | toute la scène 3D et l'interface |
+| `src/page.html`, `src/js/*.js` | source : HTML, styles, et toute la scène 3D / l'interface en 8 morceaux d'un seul script |
+| `studio-3d.html` | assemblage généré par `node build/build-html.js` (automatique avec `npm start`, `dist`, `release`) |
 | `vendor/` | three.js r128 en local, pour que l'application marche sans internet |
 | `main.js` | la fenêtre Windows, le menu, les mises à jour et la connexion GitHub des plans |
 | `package.json` | les dépendances et la configuration de construction (electron-builder) |

@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vision Plan 3D</title>
+<style>
+/* ======================================================================
+   Interface : barre du haut, barre latérale à onglets, vue 3D, inspecteur
+   de l'élément sélectionné, barre d'état.
+   ====================================================================== */
+:root{
+  --bg:#e3e8ea;                 /* fond de la vue 3D (lu par syncBg) */
+  --chrome:#f6f7f8; --surface:#ffffff; --surface-2:#f1f3f4; --hover:#eaeef0;
+  --ink:#1b2427; --muted:#5b696e; --faint:#8b989c;
+  --line:#e0e5e7; --line-strong:#c9d1d4;
+  --accent:#2f6f73; --accent-ink:#ffffff; --accent-soft:#e2eeee; --accent-line:#9cc4c5;
+  --danger:#b4533c; --panel:rgba(255,255,255,.94);
+  --shadow:0 1px 2px rgba(16,24,28,.06),0 6px 20px rgba(16,24,28,.10);
+  --top:48px; --status:26px; --rail:60px; --side:320px; --insp:312px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a2023; --chrome:#14191b; --surface:#1c2326; --surface-2:#242d30; --hover:#2a3438;
+    --ink:#e6ecee; --muted:#9aa9ae; --faint:#74858a; --line:#2b3538; --line-strong:#3b474b;
+    --accent:#86c7c6; --accent-ink:#0f1a1c; --accent-soft:#213638; --accent-line:#3f6b6c;
+    --panel:rgba(28,35,38,.94); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a2023; --chrome:#14191b; --surface:#1c2326; --surface-2:#242d30; --hover:#2a3438;
+  --ink:#e6ecee; --muted:#9aa9ae; --faint:#74858a; --line:#2b3538; --line-strong:#3b474b;
+  --accent:#86c7c6; --accent-ink:#0f1a1c; --accent-soft:#213638; --accent-line:#3f6b6c;
+  --panel:rgba(28,35,38,.94); color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--chrome);color:var(--ink);overflow:hidden;
+  font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  display:grid;grid-template-rows:var(--top) minmax(0,1fr) var(--status);
+  grid-template-columns:var(--rail) auto minmax(0,1fr) auto;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+svg.i .fill,svg.i.fill{fill:currentColor;stroke:none}
+[hidden]{display:none!important}
+
+/* ---------- boutons ---------- */
+button{
+  font:inherit;font-weight:500;cursor:pointer;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;
+  padding:5px 11px;min-height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background .12s,border-color .12s,color .12s,box-shadow .12s;
+}
+button:hover{background:var(--hover)}
+button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+button:disabled{opacity:.42;cursor:default;background:var(--surface)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.pri:hover{filter:brightness(1.07)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button.ghost:hover{background:var(--hover);color:var(--ink)}
+button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+button.danger:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.ib{width:32px;height:32px;min-height:0;padding:0;border-color:transparent;background:transparent;color:var(--muted)}
+.ib:hover{color:var(--ink)}
+.ib[aria-pressed="true"]{border-color:transparent}
+kbd{font:600 11px/1 "Segoe UI",system-ui,sans-serif;padding:2px 5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;background:var(--surface);color:var(--muted);white-space:nowrap}
+
+/* ---------- barre du haut ---------- */
+.topbar{grid-row:1;grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 10px 0 0;
+  background:var(--chrome);border-bottom:1px solid var(--line);min-width:0;z-index:30}
+.brand{width:var(--rail);display:flex;justify-content:center;flex:none}
+.brand .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.doc{display:flex;flex-direction:column;min-width:0;max-width:260px;margin-right:6px;line-height:1.2}
+.doc .app{font-size:11px;color:var(--muted)}
+.doc .name{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc .state{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+.doc .state.dirty{color:var(--danger)}
+.tsep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
+.tgroup{display:flex;align-items:center;gap:2px;flex:none}
+.spacer{flex:1;min-width:8px}
+.modes{display:flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
+.modes button{border:0;background:transparent;color:var(--muted);min-height:30px;padding:4px 12px;border-radius:6px}
+.modes button:hover{color:var(--ink);background:transparent}
+.modes button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.modes button svg.i{width:18px;height:18px}
+.menu{position:fixed;z-index:60;min-width:230px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:var(--shadow);padding:4px}
+.menu button{width:100%;justify-content:flex-start;border:0;background:transparent;border-radius:5px;padding:6px 10px}
+.menu button:hover{background:var(--hover)}
+.menu button kbd{margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menu .mhead{margin:0;padding:6px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);max-width:280px}
+.menu button.danger:not(:disabled){color:var(--danger)}
+.menu button:disabled{opacity:.42}
+.menu button .mk{margin-left:auto;padding-left:18px;font-size:11px;color:var(--faint)}
+.actlist{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+
+/* ---------- rail d'onglets ---------- */
+.rail{grid-row:2;grid-column:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;
+  background:var(--chrome);border-right:1px solid var(--line);z-index:25}
+.rail button{width:52px;min-height:0;height:52px;flex-direction:column;gap:3px;padding:0;border:0;background:transparent;color:var(--muted);border-radius:8px;font-size:10.5px;font-weight:500;position:relative}
+.rail button:hover{background:var(--hover);color:var(--ink)}
+.rail button[aria-selected="true"]{color:var(--accent);background:var(--accent-soft)}
+.rail button[aria-selected="true"]::before{content:"";position:absolute;left:-4px;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--accent)}
+.rail svg.i{width:22px;height:22px}
+.rail .grow{flex:1}
+
+/* ---------- panneau latéral ---------- */
+.side{grid-row:2;grid-column:2;width:var(--side);display:flex;flex-direction:column;min-height:0;
+  background:var(--surface);border-right:1px solid var(--line);z-index:20}
+body.side-closed .side{display:none}
+.pane{display:none;flex-direction:column;min-height:0;flex:1}
+.pane.on{display:flex}
+.ph{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:14px;font-weight:600;flex:1}
+.pbody{overflow-y:auto;flex:1;min-height:0}
+.group{padding:14px 16px 16px;border-bottom:1px solid var(--line)}
+.group:last-child{border-bottom:0}
+.group>h3,.ih3{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.search{position:relative;padding:10px 12px 6px}
+.search input{width:100%;font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px 6px 30px}
+.search svg{position:absolute;left:21px;top:17px;width:16px;height:16px;color:var(--faint)}
+
+/* liste des objets */
+.olist{padding:2px 6px 8px}
+.oroom{display:flex;align-items:center;gap:6px;margin:14px 0 4px;padding:10px 8px 6px 10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--hover);border-top:2px solid var(--accent);border-radius:0 0 6px 6px}
+.oroom:first-child{margin-top:0}
+.oroom span{flex:1}
+.orow{display:flex;align-items:center;border-radius:6px;min-height:30px}
+.orow:hover{background:var(--hover)}
+.orow.sel{background:var(--accent-soft)}
+.orow.sel .oname{color:var(--accent);font-weight:600}
+.orow .oname{flex:1;min-width:0;border:0;background:transparent;justify-content:flex-start;padding:5px 6px 5px 10px;min-height:30px;font-weight:400;text-align:left;border-radius:6px}
+.orow .oname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .oname:hover{background:transparent}
+.orow .oname[aria-disabled="true"]{cursor:default}
+.orow.off .oname{color:var(--faint)}
+.orow.gone .oname span{text-decoration:line-through}
+.orow .eye,.oroom .eye{width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;color:var(--faint);flex:none}
+.orow .eye:hover,.oroom .eye:hover{color:var(--ink);background:var(--hover)}
+.orow .eye.off,.oroom .eye.off{color:var(--danger)}
+.orow .back{min-height:24px;padding:2px 8px;font-size:12px;margin-right:4px}
+.oempty{padding:16px;color:var(--muted)}
+
+/* ---------- vue 3D ---------- */
+.viewport{grid-row:2;grid-column:3;position:relative;min-width:0;min-height:0;background:var(--bg)}
+#scene{position:absolute;inset:0}
+#scene canvas{display:block;width:100%;height:100%;touch-action:none}
+.navhud{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
+.navhud .seg{margin:0;border:0;background:transparent;padding:0;flex-wrap:nowrap}
+.navhud .seg button{flex:none;padding:4px 10px}
+.navhud .tsep{margin:0 3px}
+body.walking .navhud{display:none}
+.walkhelp{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+  padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.walkhelp .wrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.walkhelp .wrow label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.walkhelp input[type=number]{width:62px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:4px 6px}
+.walkhelp input[type=range]{width:140px;accent-color:var(--accent)}
+.walkhelp #walkFovTxt{min-width:36px;font-variant-numeric:tabular-nums}
+.walkhelp .keys{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.walkhelp #walkHOk.done{background:var(--accent);color:var(--accent-ink)}
+.walkhelp .exit{margin-left:auto}
+
+/* ---------- inspecteur ---------- */
+.insp{grid-row:2;grid-column:4;width:var(--insp);display:flex;flex-direction:column;min-height:0;overflow-y:auto;
+  background:var(--surface);border-left:1px solid var(--line);z-index:20}
+.ihead{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.ihead .kicker{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 6px}
+.sel{margin:0;color:var(--muted);min-height:1.2em}
+.sel strong{display:block;color:var(--ink);font-size:15px;font-weight:600;margin:0 0 3px}
+.seldist{display:block;margin-top:6px;color:var(--accent);font-weight:500;font-size:12px}
+.seldist:empty{display:none}
+.selcard{display:none}
+.selcard.active{display:block}
+.selactions{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.selactions button{flex-direction:column;gap:2px;height:52px;padding:4px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:500}
+.selactions button:hover{background:var(--hover);color:var(--ink)}
+.selactions button:disabled:hover{background:transparent}
+.selactions #delBtn:not(:disabled):hover{color:var(--danger)}
+.selactions #lockBtn[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+#lockBtn[aria-pressed="false"] .shackle{transform:translateX(4px) rotate(18deg);transform-origin:16px 10px}
+.orow .lock{width:28px;height:28px;min-height:0;padding:0;border:0;background:transparent;color:var(--faint);flex:none;visibility:hidden}
+.orow:hover .lock,.orow .lock.on{visibility:visible}
+.orow .lock.on{color:var(--accent)}
+.orow .lock:hover{color:var(--ink);background:var(--hover)}
+.orow .lock svg{width:16px;height:16px}
+.isec{padding:14px 16px 6px;border-bottom:1px solid var(--line)}
+.isec:last-child{border-bottom:0}
+.iempty{padding:4px 16px 16px}
+.iempty .big{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:26px 8px 20px;color:var(--muted)}
+.iempty .big svg{width:40px;height:40px;color:var(--faint);stroke-width:1.3}
+.iempty .big strong{color:var(--ink);font-size:14px}
+.tips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.tips li{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted)}
+.tips li span:last-child{display:flex;gap:3px;flex:none}
+.projcard{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 16px;background:var(--surface-2)}
+.projcard .t{font-weight:600;margin:0 0 2px}
+.dims{margin:0;color:var(--muted)}
+
+/* ---------- réglages : nuanciers, segments, champs ---------- */
+.swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.sw{width:24px;height:24px;min-height:0;border-radius:50%;padding:0;border:1px solid rgba(0,0,0,.18);background:var(--c);cursor:pointer}
+.sw:hover{background:var(--c);transform:scale(1.08)}
+.sw[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px;background:var(--c);border-color:rgba(0,0,0,.18)}
+.swatches input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:transparent;cursor:pointer}
+.swlabel{font-size:12px;color:var(--muted);margin:0 0 6px}
+.swlabel.wall-all{font-weight:600;color:var(--ink)}
+.wroom .wall-all+.swatches{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+#wardColors,.colorset{display:none}#wardColors.on,.colorset.on{display:block}
+.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;margin:0 0 12px}
+.seg button{flex:1 1 0;min-width:max-content;border:0;background:transparent;color:var(--muted);min-height:28px;padding:4px 8px;border-radius:6px;font-size:12.5px;white-space:nowrap}
+.seg button:hover{color:var(--ink);background:transparent}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg.multi button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.stack>button{justify-content:flex-start}
+.sizes{display:none;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.sizes.on{display:grid}
+.sizes.three{grid-template-columns:1fr 1fr 1fr}
+.sizes label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.sizes input{font:inherit;color:var(--ink);background:var(--surface);width:100%;border:1px solid var(--line-strong);border-radius:6px;padding:5px 8px}
+.sizes label span{font-size:11px;color:var(--faint)}
+.note{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.45}
+.note.info{background:var(--surface-2);border-radius:6px;padding:8px 10px}
+.lights{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.light{display:grid;grid-template-columns:minmax(0,1fr) 84px 36px;align-items:center;gap:8px}
+.light button{justify-content:flex-start;font-size:12.5px;padding:4px 9px;text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
+.light button::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid var(--faint);flex:none}
+.light button[aria-pressed="true"]::before{background:#e0a422;border-color:#e0a422;box-shadow:0 0 6px #e0a42288}
+.light input[type=range],.isec input[type=range]{width:100%;accent-color:var(--accent)}
+.light input[type=range]:disabled{opacity:.4}
+.pct{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.toggle{width:100%;justify-content:space-between;text-align:left;padding:7px 10px}
+.toggle::after{content:"";width:28px;height:16px;border-radius:8px;background:var(--line-strong);flex:none;
+  box-shadow:inset -12px 0 0 2px var(--line-strong),inset 0 0 0 2px var(--line-strong);background:var(--surface);transition:box-shadow .15s}
+.toggle[aria-pressed="true"]{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.toggle[aria-pressed="true"]::after{background:var(--surface);box-shadow:inset 12px 0 0 2px var(--accent),inset 0 0 0 2px var(--accent)}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px;font-weight:600;text-align:center}
+
+/* ---------- barre d'état ---------- */
+.statusbar{grid-row:3;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 12px;
+  background:var(--chrome);border-top:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;z-index:30}
+.statusbar .hint{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.statusbar .hint b{color:var(--ink);font-weight:600}
+.statusbar .sp{flex:1}
+.statusbar #autosave{display:flex;align-items:center;gap:6px}
+.statusbar #autosave::before{content:"";width:7px;height:7px;border-radius:50%;background:#3aa76d}
+.statusbar #autosave:empty::before{display:none}
+
+/* ---------- fenêtres intégrées ---------- */
+.appdlg{border:1px solid var(--line-strong);border-radius:12px;padding:20px 22px;width:min(460px,calc(100vw - 32px));
+  background:var(--surface);color:var(--ink);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.appdlg::backdrop{background:rgba(10,16,18,.45)}
+.appdlg h3{margin:0 0 10px;font-size:16px;font-weight:600}
+.appdlg p{margin:0 0 10px;color:var(--muted);line-height:1.45}
+.appdlg input[type=text],.appdlg input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:7px 10px;margin:0 0 10px}
+.appdlg .dlgbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.appdlg .dlgbtns .left{margin-right:auto}
+.appdlg .dlgbtns button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.appdlg .warn{color:var(--danger)}
+.appdlg ul{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.appdlg li button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;border-color:var(--line)}
+.appdlg li button:hover,.appdlg li button:focus-visible{border-color:var(--accent)}
+.appdlg ul.ghlist li{display:flex;gap:6px}
+.appdlg ul.ghlist li button.open{flex:1;min-width:0}
+.appdlg ul.ghlist li button.hist{width:auto;flex:none;font-size:12px;padding:4px 10px}
+.appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
+.appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
+.appdlg table{width:100%;border-collapse:collapse}
+.appdlg td{padding:6px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.appdlg td:last-child{text-align:right;white-space:nowrap}
+.appdlg td:last-child kbd+kbd{margin-left:3px}
+.appdlg h4{margin:14px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+/* anciens éléments « Mes plans » (navigateur) : gardés pour le code, hors de l'interface */
+.planrow,.plans{display:none}
+
+.error{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted);z-index:100;background:var(--bg)}
+
+/* ---------- petits écrans : panneaux par-dessus la vue ---------- */
+@media (max-width:960px){
+  :root{--side:min(300px,calc(100vw - var(--rail) - 16px))}
+  .side{position:fixed;left:var(--rail);top:calc(var(--top) + env(safe-area-inset-top,0px));bottom:calc(var(--status) + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow)}
+  .insp{position:fixed;right:0;left:var(--rail);bottom:calc(var(--status) + env(safe-area-inset-bottom,0px));top:auto;width:auto;max-height:46vh;
+    border-left:0;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+  body:not(.has-sel) .insp{display:none}
+  .viewport{grid-column:2/5}
+  .doc{max-width:150px}
+  .topbar .optional{display:none}
+  .modes button span{display:none}
+}
+@media (max-width:560px){
+  :root{--rail:52px}
+  .rail button{width:46px;height:46px;font-size:0;gap:0}
+  .doc .app{display:none}
+}
+</style>
+</head>
+<body class="side-closed">
+
+<!-- ============ Barre du haut ============ -->
+<header class="topbar" id="topbar">
+  <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div></div>
+  <div class="doc"><span class="app">Vision Plan 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
+  <span class="tsep"></span>
+  <div class="tgroup" role="group" aria-label="Fichier">
+    <button class="ib" id="fNew" title="Nouveau plan (Ctrl+N)" aria-label="Nouveau plan"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11.5v6M9 14.5h6"/></svg></button>
+    <button class="ib" id="fOpen" title="Ouvrir un plan (Ctrl+O)" aria-label="Ouvrir un plan"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 18.5V6A1.5 1.5 0 0 1 5 4.5h4l2 2.5h7.5A1.5 1.5 0 0 1 20 8.5V10"/><path d="M3.5 18.5 6 11h16l-2.6 7.5z"/></svg></button>
+    <button class="ib" id="fSave" title="Enregistrer (Ctrl+S)" aria-label="Enregistrer"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/></svg></button>
+    <button class="ib" id="fMore" title="Plus d'options de fichier" aria-label="Plus d'options de fichier" aria-haspopup="menu"><svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+  </div>
+  <span class="tsep"></span>
+  <div class="tgroup" role="group" aria-label="Historique">
+    <button class="ib" id="undoBtn" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="ib" id="redoBtn" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="modes" role="group" aria-label="Mode d'affichage">
+    <button id="modeOrbit" aria-pressed="true" title="Vue 3D : tourner autour du studio"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span>Vue 3D</span></button>
+    <button id="walkBtn" aria-pressed="false" title="Se promener à hauteur d'yeux"><svg class="i" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 11l3-3.5h3l2.5 3.5 2.5 1M11.5 14.5 12 7.5"/></svg><span>Promenade</span></button>
+    <span id="elecSlot"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="tgroup" role="group" aria-label="Vue">
+    <button class="ib" id="dimsBtn" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg></button>
+    <span class="tsep optional"></span>
+    <button class="ib" id="helpBtn" title="Aide et raccourcis clavier (F1)" aria-label="Aide et raccourcis clavier"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" class="fill"/></svg></button>
+  </div>
+</header>
+
+<!-- ============ Onglets de la barre latérale ============ -->
+<nav class="rail" id="rail" role="tablist" aria-orientation="vertical" aria-label="Panneaux">
+  <button role="tab" data-tab="objects" aria-selected="false" title="Objets : liste, visibilité, disposition"><svg class="i" viewBox="0 0 24 24"><path d="M4 13v-2.5A2.5 2.5 0 0 1 6.5 8h11a2.5 2.5 0 0 1 2.5 2.5V13"/><path d="M3 13.5a1.5 1.5 0 0 1 3 0V15h12v-1.5a1.5 1.5 0 0 1 3 0V18H3zM5 18v2M19 18v2"/></svg>Objets</button>
+  <button role="tab" data-tab="lights" aria-selected="false" title="Éclairage, ventilateur et lumière du jour"><svg class="i" viewBox="0 0 24 24"><path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Éclairage</button>
+  <button role="tab" data-tab="finish" aria-selected="false" title="Finitions : sols et murs"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" class="fill"/><circle cx="10.5" cy="7" r="1.2" class="fill"/><circle cx="15.5" cy="7.5" r="1.2" class="fill"/></svg>Finitions</button>
+  <button role="tab" data-tab="build" aria-selected="false" title="Structure : faux plafonds, coffrage, entrée"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5M5 9v11h14V9"/><path d="M9.5 20v-5.5h5V20"/></svg>Structure</button>
+  <div class="grow"></div>
+</nav>
+
+<!-- ============ Panneau latéral ============ -->
+<aside class="side" id="side" aria-label="Panneau latéral">
+
+  <!-- Objets -->
+  <section class="pane" data-pane="objects" role="tabpanel" aria-label="Objets">
+    <div class="ph"><h2>Objets</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="objSearch" placeholder="Rechercher un objet" aria-label="Rechercher un objet"></div>
+      <div class="olist" id="objList"></div>
+      <div class="group">
+        <h3>Disposition</h3>
+        <div class="stack">
+          <button id="randBtn" title="Proposer un agencement"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><g class="fill"><circle cx="8.3" cy="8.3" r="1.4"/><circle cx="15.7" cy="8.3" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8.3" cy="15.7" r="1.4"/><circle cx="15.7" cy="15.7" r="1.4"/></g></svg>Proposer un agencement</button>
+          <button id="resetBtn" title="Replacer les meubles"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg>Replacer les meubles à leur place d'origine</button>
+          <button id="restoreBtn" hidden title="Remettre les éléments supprimés"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Remettre les éléments supprimés<span class="badge" id="restoreN"></span></button>
+          <button id="freezeBtn" class="toggle" aria-pressed="false" title="Figer les éléments">Figer les éléments (plus de sélection)</button>
+        </div>
+        <p class="note info" id="layoutNote" style="margin:10px 0 0" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Éclairage -->
+  <section class="pane" data-pane="lights" role="tabpanel" aria-label="Éclairage">
+    <div class="ph"><h2>Éclairage</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Luminaires</h3>
+        <p class="note">Clique sur un luminaire pour l'allumer ou l'éteindre ; le curseur règle son intensité.</p>
+        <div class="lights">
+          <div class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
+            <input type="range" data-dim="spots" min="5" max="100" step="5" aria-label="Intensité des spots"><span class="pct" data-pct="spots"></span></div>
+          <div class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
+          <div class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
+            <input type="range" data-dim="bed" min="5" max="100" step="5" aria-label="Intensité des spots sous le lit"><span class="pct" data-pct="bed"></span></div>
+          <div class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
+            <input type="range" data-dim="fan" min="5" max="100" step="5" aria-label="Intensité de la lampe du ventilateur"><span class="pct" data-pct="fan"></span></div>
+          <div class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
+            <input type="range" data-dim="kCeil" min="5" max="100" step="5" aria-label="Intensité du plafonnier de la cuisine"><span class="pct" data-pct="kCeil"></span></div>
+          <div class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
+            <input type="range" data-dim="kUnder" min="5" max="100" step="5" aria-label="Intensité des lumières sous les meubles hauts de la cuisine"><span class="pct" data-pct="kUnder"></span></div>
+          <div class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
+            <input type="range" data-dim="bath" min="5" max="100" step="5" aria-label="Intensité des spots de la salle de bain"><span class="pct" data-pct="bath"></span></div>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Ventilateur</h3>
+        <button id="fanBtn" aria-pressed="false" class="toggle">Mettre en marche le ventilateur</button>
+      </div>
+      <div class="group">
+        <h3>Lumière du jour</h3>
+        <div class="seg">
+          <button data-amb="jour" aria-pressed="true">Jour</button>
+          <button data-amb="soir" aria-pressed="false">Soir</button>
+          <button data-amb="nuit" aria-pressed="false">Nuit</button>
+        </div>
+        <div class="light" id="dayRow" style="grid-template-columns:auto minmax(0,1fr) 38px"><span class="swlabel" style="margin:0">Intensité</span>
+          <input type="range" id="dayLevel" min="5" max="160" step="5" aria-label="Intensité de la lumière du jour"><span class="pct" id="dayPct"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Finitions -->
+  <section class="pane" data-pane="finish" role="tabpanel" aria-label="Finitions">
+    <div class="ph"><h2>Finitions</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Sol</h3>
+        <p class="swlabel">Salle</p>
+        <div class="seg">
+          <button id="floorGranito" aria-pressed="true">Granito</button>
+          <button id="floorParquet" aria-pressed="false">Parquet</button>
+        </div>
+        <div class="swatches" id="floorSwatches"></div>
+        <p class="swlabel">Cuisine</p>
+        <div class="swatches" id="kitchenFloorSw"></div>
+        <p class="swlabel">Salle de bain</p>
+        <div class="swatches" id="bathFloorSw"></div>
+      </div>
+      <div class="group">
+        <h3>Murs</h3>
+        <div class="seg" id="wallRoomSeg">
+          <button data-wroom="studio" aria-pressed="true">Salle</button>
+          <button data-wroom="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-wroom="bath" aria-pressed="false">Salle de bain</button>
+        </div>
+        <div class="wroom" data-wroom="studio">
+          <p class="swlabel wall-all">Tous les murs de la salle</p><div class="swatches" id="wallAllStudioSw"></div>
+          <p class="swlabel">Mur du fond</p><div class="swatches" id="wallBackSw"></div>
+          <p class="swlabel">Mur de gauche (portes-fenêtres)</p><div class="swatches" id="wallLeftSw"></div>
+          <p class="swlabel">Mur de droite</p><div class="swatches" id="wallRightSw"></div>
+          <p class="swlabel">Mur d'entrée</p><div class="swatches" id="wallFrontSw"></div>
+          <p class="swlabel">Ébrasements des portes-fenêtres</p><div class="swatches" id="revealSw"></div>
+        </div>
+        <div class="wroom" data-wroom="kitchen" hidden>
+          <p class="swlabel wall-all">Tous les murs de la cuisine</p><div class="swatches" id="wallAllKitchenSw"></div>
+          <p class="swlabel">Mur de la fenêtre et du lave-linge</p><div class="swatches" id="wallKFarSw"></div>
+          <p class="swlabel">Mur des meubles hauts (petite fenêtre)</p><div class="swatches" id="wallKRightSw"></div>
+          <p class="swlabel">Mur de la porte de la salle de bain</p><div class="swatches" id="wallKDoorSw"></div>
+          <p class="swlabel">Mur de la porte-fenêtre (côté salle)</p><div class="swatches" id="wallKStudioSw"></div>
+        </div>
+        <div class="wroom" data-wroom="bath" hidden>
+          <p class="swlabel wall-all">Tous les murs de la salle de bain</p><div class="swatches" id="wallAllBathSw"></div>
+          <p class="swlabel">Mur de la douche (côté salle)</p><div class="swatches" id="wallBShowerSw"></div>
+          <p class="swlabel">Mur du fond (WC)</p><div class="swatches" id="wallBBackSw"></div>
+          <p class="swlabel">Mur du lave-main</p><div class="swatches" id="wallBBasinSw"></div>
+          <p class="swlabel">Mur de la porte</p><div class="swatches" id="wallBDoorSw"></div>
+          <p class="swlabel wall-all" style="margin-top:4px">Carrelage mural comme le sol (120 × 120 cm, jusqu'à 2,02 m)</p>
+          <div class="seg multi">
+            <button data-ftile="x1" aria-pressed="false">Douche</button>
+            <button data-ftile="z1" aria-pressed="false">Fond</button>
+            <button data-ftile="x0" aria-pressed="false">Lave-main</button>
+            <button data-ftile="z0" aria-pressed="false">Porte</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Structure -->
+  <section class="pane" data-pane="build" role="tabpanel" aria-label="Structure">
+    <div class="ph"><h2>Structure</h2><button class="ib" data-close title="Fermer le panneau" aria-label="Fermer le panneau"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button></div>
+    <div class="pbody">
+      <div class="group">
+        <h3>Faux plafonds</h3>
+        <p class="note">Choisis les pièces qui reçoivent un faux plafond, puis règle l'espace entre le plafond d'origine et le faux plafond. Les spots, le plafonnier et le ventilateur descendent avec lui.</p>
+        <div class="seg multi">
+          <button data-fc="studio" aria-pressed="false">Salle</button>
+          <button data-fc="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-fc="bath" aria-pressed="false">Salle de bain</button>
+        </div>
+        <div class="sizes on three">
+          <label>Salle (cm)<input data-fch="studio" type="number" min="4" max="54" step="1" inputmode="numeric"><span data-fcr="studio"></span></label>
+          <label>Cuisine (cm)<input data-fch="kitchen" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="kitchen"></span></label>
+          <label>Bain (cm)<input data-fch="bath" type="number" min="4" max="94" step="1" inputmode="numeric"><span data-fcr="bath"></span></label>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Coffrage du lit élévateur</h3>
+        <button id="bedBoxBtn" class="toggle" aria-pressed="false">Coffrage autour du lit</button>
+        <p class="note" style="margin:8px 0 12px">Le coffrage entoure le lit du plafond (ou du faux plafond) jusqu'au dessous du lit monté : seul le dessous du lit reste visible.</p>
+        <p class="swlabel">Devant</p><div class="swatches" id="bedBoxFrontSw"></div>
+        <p class="swlabel">Côté gauche (vu depuis la pièce, face au lit)</p><div class="swatches" id="bedBoxLeftSw"></div>
+        <p class="swlabel">Côté droit</p><div class="swatches" id="bedBoxRightSw"></div>
+      </div>
+      <div class="group">
+        <h3>Entrée</h3>
+        <button id="entryBtn" class="toggle" aria-pressed="false" title="Étagères à la place de l'entrée">Étagères à la place de la porte d'entrée</button>
+      </div>
+    </div>
+  </section>
+</aside>
+
+<!-- ============ Vue 3D ============ -->
+<main class="viewport" id="viewport">
+  <div id="scene" aria-label="Vue 3D du studio"></div>
+  <div class="navhud" id="navHud" role="toolbar" aria-label="Navigation">
+    <div class="seg" id="frameSeg" aria-label="Cadrer une pièce">
+      <button data-frame="all" title="Tout l'appartement (Début)">Tout</button>
+      <button data-frame="studio" title="Cadrer la salle">Salle</button>
+      <button data-frame="kitchen" title="Cadrer la cuisine">Cuisine</button>
+      <button data-frame="bath" title="Cadrer la salle de bain">Salle de bain</button>
+    </div>
+    <span class="tsep"></span>
+    <button class="ib" id="navTop" aria-pressed="false" title="Vue de dessus (T)" aria-label="Vue de dessus"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h7V4M11 12v8"/></svg></button>
+    <button class="ib" id="navXray" aria-pressed="false" title="Vue en coupe : ne montre que le fond de la pièce en face (X)" aria-label="Vue en coupe"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" stroke-dasharray="2.4 2.2"/><path d="M4 16.5 12 12l8 4.5M12 12V3"/></svg></button>
+    <button class="ib" id="navRotL" title="Tourner la vue vers la gauche (←)" aria-label="Tourner la vue vers la gauche"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+    <button class="ib" id="navRotR" title="Tourner la vue vers la droite (→)" aria-label="Tourner la vue vers la droite"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg></button>
+    <span class="tsep"></span>
+    <button class="ib" id="navOut" title="Dézoomer (−)" aria-label="Dézoomer"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/></svg></button>
+    <button class="ib" id="navIn" title="Zoomer (+)" aria-label="Zoomer"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  </div>
+  <div class="walkhelp" id="walkHelp" hidden>
+    <div class="wrow">
+      <label title="Taille de la personne (de 5 en 5 cm)">Taille <input id="walkH" type="number" min="100" max="220" step="5" value="175" inputmode="numeric" aria-label="Taille de la personne en centimètres"> cm</label>
+      <button id="walkHOk" class="ib" title="Valider la taille" aria-label="Valider la taille"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <label>Recul <input type="range" id="walkFov" min="0" max="100" step="5" value="0" aria-label="Recul, en pourcentage"> <span id="walkFovTxt">0 %</span></label>
+      <button class="exit" id="walkExit">Quitter <kbd>Échap</kbd></button>
+    </div>
+    <div class="keys"><span>Personne de <b id="walkHTxt">1,75 m</b></span><span><kbd>↑</kbd> <kbd>↓</kbd> avancer / reculer</span><span><kbd>←</kbd> <kbd>→</kbd> tourner</span><span><kbd>Maj</kbd> + flèches : pas de côté</span><span>glisser : regarder</span></div>
+  </div>
+</main>
+
+<!-- ============ Inspecteur : réglages de l'élément sélectionné ============ -->
+<aside class="insp" id="panel" aria-label="Propriétés">
+  <div class="ihead">
+    <p class="kicker" id="inspKicker">Propriétés</p>
+    <p class="sel" id="sel" aria-live="polite">Clique sur un meuble pour le sélectionner.</p>
+  </div>
+  <section class="selcard" id="selCard">
+    <div class="selactions">
+      <button id="rotBtn" disabled title="Pivoter de 90° (R)"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>90°</button>
+      <button id="rot15Btn" disabled title="Pivoter de 15° (Maj+R)"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/><path d="M12 12V8"/></svg>15°</button>
+      <button id="lockBtn" aria-pressed="false" title="Verrouiller la position (L)"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path class="shackle" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Verrouiller</span></button>
+      <button id="delBtn" disabled title="Supprimer (Suppr)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Supprimer</button>
+      <button id="deselBtn" title="Terminer (Échap)"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Terminer</button>
+    </div>
+
+    <!-- Actions propres à l'élément (ouvrir, allumer, mettre en marche…) -->
+    <div class="isec" id="secAct" hidden>
+      <p class="ih3">Actions</p>
+      <div class="actlist" id="actList"></div>
+    </div>
+
+    <!-- Dimensions de l'élément -->
+    <div class="isec" id="secDims">
+      <p class="ih3">Dimensions</p>
+      <div class="sizes" id="sofaSizes">
+        <label>Largeur (cm)<input id="sofaW" type="number" min="100" max="300" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="sofaD" type="number" min="60" max="120" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="sofaH" type="number" min="60" max="110" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="tableSizes">
+        <label>Largeur le long du mur (cm)<input id="tableW" type="number" min="40" max="160" step="5" inputmode="numeric"></label>
+        <label>Profondeur dépliée (cm)<input id="tableD" type="number" min="30" max="90" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="tableH" type="number" min="60" max="110" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="note" id="tableNote" hidden></p>
+      <div class="sizes" id="wardSizes">
+        <label>Largeur (cm)<input id="wardW" type="number" min="50" max="130" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="wardD" type="number" min="35" max="75" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="wardH" type="number" min="120" max="260" step="5" inputmode="numeric"></label>
+      </div>
+      <div id="fanSizes" class="sizes">
+        <label>Diamètre (cm)<input id="fanD" type="number" min="76" max="132" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="shelfSizes">
+        <label>Longueur (cm)<input id="shelfW" type="number" min="30" max="200" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="shelfD" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
+        <label>Hauteur du dessus (cm)<input id="shelfY" type="number" min="40" max="220" step="1" inputmode="numeric"></label>
+        <label>Rabat (cm)<input id="shelfF" type="number" min="0" max="70" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="cshelfSizes">
+        <label>Longueur (cm)<input id="cshelfW" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="cshelfD" type="number" min="15" max="50" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="cshelfH" type="number" min="60" max="220" step="5" inputmode="numeric"></label>
+        <label>Étagères<input id="cshelfN" type="number" min="2" max="8" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="mirrorSizes">
+        <label>Largeur (cm)<input id="mirrorW" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="mirrorH" type="number" min="20" max="150" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="mirrorY" type="number" min="40" max="220" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="fireSizes">
+        <label>Largeur (cm)<input id="fireW" type="number" min="50" max="180" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="fireH" type="number" min="30" max="100" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="fireY" type="number" min="0" max="150" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="ctSizes">
+        <label>Largeur (cm)<input id="ctW" type="number" min="60" max="160" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="ctD" type="number" min="40" max="90" step="5" inputmode="numeric"></label>
+        <label>Hauteur basse (cm)<input id="ctH" type="number" min="35" max="55" step="1" inputmode="numeric"></label>
+        <label>Hauteur relevée (cm)<input id="ctHH" type="number" min="60" max="76" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="artSizes">
+        <label>Largeur (cm)<input id="artW" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="artH" type="number" min="20" max="200" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="artY" type="number" min="30" max="250" step="5" inputmode="numeric"></label>
+      </div>
+      <div class="sizes three" id="furnSizes">
+        <label>Largeur (cm)<input id="furnW" type="number" step="5" inputmode="numeric"></label>
+        <label>Profondeur (cm)<input id="furnD" type="number" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="furnH" type="number" step="5" inputmode="numeric"></label>
+        <label id="furnYL">Hauteur de pose (cm)<input id="furnY" type="number" step="5" min="0" max="280" inputmode="numeric"></label>
+        <label style="grid-column:1/-1">Nom<input id="furnN" type="text" maxlength="40" autocomplete="off"></label>
+      </div>
+      <div class="sizes" id="acSizes">
+        <label>Bas à (cm du sol)<input id="acY" type="number" min="150" max="270" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="sizes" id="kwin2Sizes">
+        <label>Largeur (cm)<input id="kwin2W" type="number" min="20" max="80" step="5" inputmode="numeric"></label>
+        <label>Hauteur (cm)<input id="kwin2H" type="number" min="20" max="65" step="5" inputmode="numeric"></label>
+        <label>Bas à (cm du sol)<input id="kwin2Y" type="number" min="95" max="250" step="5" inputmode="numeric"></label>
+      </div>
+    </div>
+
+    <!-- Finitions et options de l'élément -->
+    <div class="isec" id="secFin">
+      <p class="ih3">Finitions et options</p>
+      <div id="furnColors" class="colorset">
+        <p class="swlabel" id="furnL1">Couleur</p><input type="color" id="furnC1" class="furncol" aria-label="Couleur principale">
+        <p class="swlabel" id="furnL2" style="margin-top:10px">Couleur</p><input type="color" id="furnC2" class="furncol" aria-label="Couleur secondaire">
+        <div id="furnLight" hidden style="margin-top:12px">
+          <p class="swlabel">Éclairage</p>
+          <div class="light" style="grid-template-columns:minmax(0,1fr) 84px 36px"><button id="furnOn" aria-pressed="false">Allumé</button>
+            <input type="range" id="furnI" min="5" max="100" step="5" aria-label="Intensité du luminaire"><span class="pct" id="furnIp"></span></div>
+          <p class="swlabel" style="margin-top:10px">Teinte de la lumière</p>
+          <div class="seg" id="furnLT"><button data-lt="0" aria-pressed="false">Chaude</button><button data-lt="1" aria-pressed="false">Neutre</button><button data-lt="2" aria-pressed="false">Froide</button></div>
+        </div>
+      </div>
+      <div id="bedColors" class="colorset">
+        <div class="actions"><button id="pillowBtn">Oreillers à gauche</button></div>
+        <p class="swlabel">Structure du lit</p><div class="swatches" id="bedFrameSw"></div>
+        <p class="swlabel">Panneaux et étagères</p><div class="swatches" id="bedPanelSw"></div>
+        <p class="swlabel">Linge de lit</p><div class="swatches" id="bedLinenSw"></div>
+      </div>
+      <div id="sofaColors" class="colorset">
+        <p class="swlabel">Tissu du canapé</p><div class="swatches" id="sofaFabricSw"></div>
+      </div>
+      <div id="tableColors" class="colorset">
+        <p class="swlabel">Plateau de la table</p><div class="swatches" id="tableWoodSw"></div>
+      </div>
+      <div id="chairColors" class="colorset">
+        <p class="swlabel">Assise et dossier des chaises</p><div class="swatches" id="chairWoodSw"></div>
+        <p class="swlabel">Pieds des chaises</p><div class="swatches" id="chairFrameSw"></div>
+      </div>
+      <div id="wardColors" class="colorset">
+        <p class="swlabel">Teinte de l'armoire</p>
+        <div class="swatches" id="wardSwatches"></div>
+      </div>
+      <div id="armColors" class="colorset">
+        <p class="swlabel">Bois de la petite armoire</p><div class="swatches" id="armWoodSw"></div>
+      </div>
+      <div id="fireColors" class="colorset">
+        <div class="actions"><button id="fireBtn" aria-pressed="true">Éteindre le feu</button></div>
+        <p class="swlabel">Cadre de la cheminée</p><div class="swatches" id="fireFrameSw"></div>
+        <p class="note">Glisse la cheminée le long des murs de la salle.</p>
+      </div>
+      <div id="ctColors" class="colorset">
+        <div class="actions"><button id="ctLiftBtn">Relever le plateau</button></div>
+        <p class="swlabel">Plateau</p><div class="swatches" id="ctTopSw"></div>
+        <p class="swlabel">Pieds et mécanisme cigogne</p><div class="swatches" id="ctLegsSw"></div>
+      </div>
+      <div id="art1Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art1Sw"></div></div>
+      <div id="art2Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art2Sw"></div></div>
+      <div id="art3Colors" class="colorset"><p class="swlabel">Couleur dominante du tableau</p><div class="swatches" id="art3Sw"></div></div>
+      <div id="shelfColors" class="colorset">
+        <div class="actions"><button id="shelfFoldBtn">Rabattre / relever le rabat</button></div>
+        <p class="swlabel">Couleur de la tablette</p><div class="swatches" id="shelfSw"></div>
+      </div>
+      <div id="cshelfColors" class="colorset">
+        <p class="swlabel">Couleur de l'étagère</p><div class="swatches" id="cshelfSw"></div>
+        <p class="swlabel">Planche fixée sur l'étagère</p>
+        <div class="seg">
+          <button data-cboard="back" aria-pressed="true">Planche du fond</button>
+          <button data-cboard="side" aria-pressed="false">Côté libre</button>
+        </div>
+        <p class="swlabel">Couleur de la planche</p><div class="swatches" id="cshelfBoardSw"></div>
+      </div>
+      <div id="washerColors" class="colorset">
+        <p class="swlabel">Couleur du lave-linge</p><div class="swatches" id="washerSw"></div>
+        <p class="swlabel">Contour du hublot</p><div class="swatches" id="washerRingSw"></div>
+        <p class="swlabel">Vitre du hublot</p><div class="swatches" id="washerPortSw"></div>
+      </div>
+      <div id="kwin2Colors" class="colorset">
+        <p class="swlabel">Cadre de la fenêtre</p><div class="swatches" id="kwin2Sw"></div>
+      </div>
+      <div id="acColors" class="colorset">
+        <p class="note">Glisse le climatiseur pour le déplacer le long des murs de la cuisine.</p>
+      </div>
+      <div id="bathDoorColors" class="colorset">
+        <p class="swlabel">Finition de la porte coulissante</p>
+        <div class="seg">
+          <button data-bdstyle="paint" aria-pressed="true">Peinte</button>
+          <button data-bdstyle="wood" aria-pressed="false">Bois</button>
+          <button data-bdstyle="glass" aria-pressed="false">Bois + verre martelé</button>
+        </div>
+        <p class="swlabel">Couleur (ou essence de bois)</p><div class="swatches" id="bathDoorSw"></div>
+      </div>
+      <div id="showerColors" class="colorset">
+        <p class="swlabel">Porte de douche</p>
+        <div class="seg">
+          <button data-shower="two" aria-pressed="true">2 coulissants · 60 cm</button>
+          <button data-shower="one" aria-pressed="false">1 coulissant · 46 cm</button>
+          <button data-shower="swing" aria-pressed="false">Battante · 60 cm</button>
+          <button data-shower="swing2" aria-pressed="false">2 battants</button>
+        </div>
+        <p class="swlabel">Faïence marbre (jusqu'à 2,02 m)</p>
+        <div class="seg multi">
+          <button data-stile="x1" aria-pressed="false">Côté salle · 102 cm</button>
+          <button data-stile="z1" aria-pressed="false">Fond · 70 cm</button>
+          <button data-stile="z0" aria-pressed="false">Entrée · 70 cm</button>
+        </div>
+        <div class="light" style="grid-template-columns:auto minmax(0,1fr) 38px;margin:0 0 12px"><span class="swlabel" style="margin:0">Teinte</span>
+          <input type="range" id="tileTone" min="-50" max="50" step="5" aria-label="Faïence plus foncée ou plus claire"><span class="pct" id="tileTonePct"></span></div>
+        <p class="swlabel">Montants de la porte de douche</p><div class="swatches" id="showerFrameSw"></div>
+      </div>
+      <div id="tapColors" class="colorset">
+        <p class="swlabel">Robinetterie (douche et lave-main)</p><div class="swatches" id="bathTapsSw"></div>
+      </div>
+      <div id="wcSet" class="colorset">
+        <p class="swlabel">Pose du WC</p>
+        <div class="seg">
+          <button data-wcmode="wall" aria-pressed="true">Contre un mur</button>
+          <button data-wcmode="corner" aria-pressed="false">En angle</button>
+        </div>
+        <p class="note">En angle, le WC se place à 45° dans l'angle le plus proche ; glisse-le pour changer d'angle.</p>
+        <button id="sitterBtn" class="toggle" aria-pressed="false" title="Personne assise sur les WC" style="margin:0 0 12px">Personne assise (vérifier l'encombrement)</button>
+      </div>
+      <div id="basinColors" class="colorset">
+        <p class="swlabel">Meuble du lave-main</p><div class="swatches" id="basinSw"></div>
+      </div>
+      <div id="mirrorColors" class="colorset">
+        <p class="swlabel">Cadre du miroir</p><div class="swatches" id="mirrorFrameSw"></div>
+        <p class="note">Glisse le miroir pour le déplacer le long des murs de la salle de bain.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="iempty" id="inspEmpty">
+    <div class="big">
+      <svg class="i" viewBox="0 0 24 24"><path d="m5 3 6.5 16 2.3-6.7L20.5 10z"/></svg>
+      <strong>Aucun élément sélectionné</strong>
+      <span>Clique sur un meuble dans la vue 3D, ou choisis-le dans l'onglet <b>Objets</b>.</span>
+    </div>
+    <div class="projcard"><p class="t">Salle</p><p class="dims" id="dims">3,73 × 4,04 m, plafond 2,94 m, sol granito</p></div>
+    <p class="ih3">Manipuler la vue</p>
+    <ul class="tips">
+      <li><span>Tourner autour</span><span><kbd>Glisser</kbd></span></li>
+      <li><span>Déplacer la vue</span><span><kbd>Maj</kbd> + glisser</span></li>
+      <li><span>Menu d’un objet</span><span><kbd>Clic droit</kbd></span></li>
+      <li><span>Zoomer vers le curseur</span><span><kbd>Molette</kbd></span></li>
+      <li><span>Centrer sur un point</span><span><kbd>Double-clic</kbd></span></li>
+      <li><span>Vue de dessus</span><span><kbd>T</kbd></span></li>
+      <li><span>Vue en coupe (fond de la pièce)</span><span><kbd>X</kbd></span></li>
+      <li><span>Tout l'appartement</span><span><kbd>Début</kbd></span></li>
+      <li><span>Tous les raccourcis</span><span><kbd>F1</kbd></span></li>
+    </ul>
+    <p class="ih3" style="margin-top:16px">Déplacer un meuble</p>
+    <p class="note">Clique dessus pour le sélectionner, puis fais-le glisser. Un meuble non sélectionné ne bouge jamais : glisser dessus fait tourner la vue.</p>
+  </div>
+</aside>
+
+<!-- ============ Barre d'état ============ -->
+<footer class="statusbar" id="statusbar">
+  <span class="hint" id="hint"></span>
+  <span class="sp"></span>
+  <span id="autosave" aria-live="polite"></span>
+</footer>
+
+<!-- anciens réglages « Mes plans » du navigateur : le code les utilise encore, ils restent cachés -->
+<div hidden>
+  <button id="planGithubSave"></button><button id="planGithubSaveAs"></button><button id="planGithub"></button><button id="planGithubFolder"></button>
+  <div class="planrow"><input type="text" id="planName" maxlength="60" aria-label="Nom du plan"><button id="planSave"></button></div>
+  <ul class="plans" id="planList"></ul>
+  <button id="planExport"></button><button id="planImport"></button><input type="file" id="planFile" accept=".json,application/json">
+  <p id="planNote"></p>
+  <button id="viewBtn"></button>
+</div>
+
+<dialog class="appdlg" id="helpDlg">
+  <h3>Aide et raccourcis clavier</h3>
+  <h4>Vue 3D</h4>
+  <table>
+    <tr><td>Tourner autour</td><td><kbd>Glisser</kbd> ou <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Déplacer la vue</td><td><kbd>Maj</kbd> + glisser, ou <kbd>Clic droit</kbd> + glisser</td></tr>
+    <tr><td>Menu d’un objet (actions, réglages, supprimer…)</td><td><kbd>Clic droit</kbd> sur l’objet</td></tr>
+    <tr><td>Zoomer vers le curseur</td><td><kbd>Molette</kbd> ou <kbd>+</kbd> <kbd>−</kbd></td></tr>
+    <tr><td>Centrer sur un objet ou un point</td><td><kbd>Double-clic</kbd></td></tr>
+    <tr><td>Vue de dessus</td><td><kbd>T</kbd></td></tr>
+    <tr><td>Vue en coupe (seul le fond de la pièce en face reste visible)</td><td><kbd>X</kbd></td></tr>
+    <tr><td>Tout l'appartement</td><td><kbd>Début</kbd></td></tr>
+    <tr><td>Cadrer une pièce</td><td>boutons en haut de la vue</td></tr>
+    <tr><td>Ouvrir ou fermer une porte</td><td><kbd>Clic</kbd> sur la porte</td></tr>
+  </table>
+  <h4>Objets</h4>
+  <table>
+    <tr><td>Sélectionner (et centrer depuis la liste)</td><td><kbd>Clic</kbd></td></tr>
+    <tr><td>Déplacer l'objet sélectionné</td><td><kbd>Glisser</kbd></td></tr>
+    <tr><td>Le décaler de 1 cm / 10 cm</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> (+ <kbd>Maj</kbd>)</td></tr>
+    <tr><td>Verrouiller / déverrouiller sa position</td><td><kbd>L</kbd></td></tr>
+    <tr><td>Pivoter de 90° / de 15°</td><td><kbd>R</kbd> <kbd>Maj</kbd>+<kbd>R</kbd></td></tr>
+    <tr><td>Supprimer (décor, chaises, plante…)</td><td><kbd>Suppr</kbd></td></tr>
+    <tr><td>Désélectionner</td><td><kbd>Échap</kbd></td></tr>
+  </table>
+  <h4>Plan</h4>
+  <table>
+    <tr><td>Annuler / Rétablir</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr>
+    <tr><td>Nouveau / Ouvrir</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd> <kbd>Ctrl</kbd>+<kbd>O</kbd></td></tr>
+    <tr><td>Enregistrer / Enregistrer sous</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td></tr>
+    <tr><td>Panneaux Objets, Éclairage, Finitions, Structure</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td></tr>
+  </table>
+  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés sont enregistrés dans ton dépôt GitHub.</p>
+  <div class="dlgbtns"><button class="pri" id="helpClose">Fermer</button></div>
+</dialog>
+
+<div class="error" id="err">La vue 3D n'a pas pu se charger. Vérifie que WebGL est activé.</div>
+
+<!-- three.js : copie locale (dossier vendor/, utilisée par l'application Windows hors ligne), sinon CDN -->
+<script src="vendor/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script src="vendor/OrbitControls.js"></script>
+<script>(window.THREE&&THREE.OrbitControls)||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>')</script>
+<script src="vendor/Reflector.js"></script>
+<script>(window.THREE&&THREE.Reflector)||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"><\/script>')</script>
+<script>
+/*@@PARTS@@*/
+</script>
+</body>
+</html>

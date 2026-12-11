@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 82a4a92fa4d3c1d5328562dd6958f236471d83de -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -4571,7 +4572,7 @@ function houseLoad(h){
       const Lm=K.lim;
       house.furn.push({id:String(q.id),k:q.k,n:String(q.n||'').slice(0,40),x:+q.x,z:+q.z,r:isFinite(q.r)?+q.r:0,w:cl(q.w,Lm[0],Lm[1],K.w),d:cl(q.d,Lm[2],Lm[3],K.d),h:cl(q.h,Lm[4],Lm[5],K.h),c:FURN_RE.test(q.c)?q.c:K.c,c2:FURN_RE.test(q.c2)?q.c2:K.c2,y:cl(q.y,0,2.8,K.y||0),on:q.on!==false,i:cl(q.i,5,100,100),lt:[0,1,2].includes(q.lt)?q.lt:0});
     });
-    (h.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
+    (h.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
   }
   houseApply(false);furnSync();
   if(window.heRender)window.heRender();
@@ -4634,6 +4635,34 @@ function floorTex(kind){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/size,1/size);t.anisotropy=4;
   return floorTexCache[kind]=t;
 }
+// textures de murs (en niveaux de gris : la couleur choisie les teinte) ; userData.size = taille d'un motif en mètres
+const wallTexCache={};
+function wallTex(kind){
+  if(kind!=='brick'&&kind!=='wood'&&kind!=='tile')return null;
+  if(wallTexCache[kind])return wallTexCache[kind];
+  const S=512,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),R=rng(kind==='brick'?11:kind==='wood'?5:9);
+  let size;
+  if(kind==='brick'){   // briques de 25 × 6 cm, joints décalés
+    size=1;g.fillStyle='#b4b4b4';g.fillRect(0,0,S,S);
+    const rows=16,rh=S/rows,bl=S/4;
+    for(let r=0;r<rows;r++)for(let k=-1;k<5;k++){const x=k*bl+(r%2)*bl/2,v=205+Math.floor(R()*50);g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(x+2,r*rh+2,bl-4,rh-4);}
+  }else if(kind==='wood'){   // lambris vertical : lames de 12 cm
+    size=0.96;g.fillStyle='#e6e6e6';g.fillRect(0,0,S,S);
+    const n=8,w=S/n;
+    for(let i=0;i<n;i++){
+      const v=205+Math.floor(R()*40);g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(i*w,0,w,S);
+      g.strokeStyle='rgba(0,0,0,0.06)';g.lineWidth=1;
+      for(let k=0;k<6;k++){const x=i*w+6+R()*(w-12);g.beginPath();g.moveTo(x,0);g.lineTo(x+R()*4-2,S);g.stroke();}
+      g.fillStyle='rgba(60,60,60,0.75)';g.fillRect(i*w,0,3,S);
+    }
+  }else{   // faïence : carreaux de 30 cm
+    size=1.2;g.fillStyle='#a8a8a8';g.fillRect(0,0,S,S);
+    const n=4,w=S/n;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=238+Math.floor(R()*14);g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(i*w+2,j*w+2,w-4,w-4);}
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.userData={size};
+  return wallTexCache[kind]=t;
+}
 function houseBuild(){
   while(houseG.children.length){const c=houseG.children.pop();c.traverse(m=>{if(m.geometry)m.geometry.dispose();});}
   houseRT.length=0;
@@ -4652,21 +4681,37 @@ function houseBuild(){
       if(u1-u0<1e-4||v1-v0<1e-4)return;
       const me=new THREE.Mesh(new THREE.BoxGeometry(u1-u0,v1-v0,z1-z0),m);
       me.position.set((u0+u1)/2,(v0+v1)/2,(z0+z1)/2);me.castShadow=me.receiveShadow=true;g.add(me);
+      if(Array.isArray(m))[4,5].forEach(f=>{   // faces vues dans les pièces : motif en taille réelle, continu d'un tronçon à l'autre
+        const mt=m[f];if(!mt||!mt.map)return;
+        const sz=mt.map.userData.size,pos=me.geometry.attributes.position,uv=me.geometry.attributes.uv;
+        for(let i=f*4;i<f*4+4;i++)uv.setXY(i,(me.position.x+pos.getX(i))/sz,(me.position.y+pos.getY(i))/sz);
+      });
     };
     const t=w.t,h=w.h,e=t/2,fr=0.05,ft=t*0.8;
     // peinture : chaque face du mur prend la couleur de la pièce qu'elle regarde (changement de teinte au fil du mur)
-    const DEFC='#f2eee6',wmats=new Map(),wmat=c=>{let m=wmats.get(c);if(!m){m=HM.wall.clone();m.color.set(c);wmats.set(c,m);}return m;};
+    // une face de mur est décrite par « couleur|matière|couleur de plinthe » (matière et plinthe peuvent être vides)
+    const DEFC='#f2eee6',DEFD=DEFC+'||',wmats=new Map();
+    const wmat=d=>{let m=wmats.get(d);if(!m){const[c,k]=d.split('|');m=HM.wall.clone();m.color.set(c);if(k){m.map=wallTex(k);if(k==='tile')m.roughness=0.35;}wmats.set(d,m);}return m;};
+    const pmat=c=>{const key='P'+c;let m=wmats.get(key);if(!m){m=HM.wall.clone();m.color.set(c);wmats.set(key,m);}return m;};
     const faceCol=(sg,u)=>{
       const uu=Math.min(L,Math.max(0,u)),nx=-dz/L*sg,nz=dx/L*sg,px=w.x1+dx/L*uu+nx*(t/2+0.12),pz=w.z1+dz/L*uu+nz*(t/2+0.12);
-      const r=house.rooms.find(q=>houseInPoly(px,pz,q.pts));return r?((r.ww&&r.ww[w.id])||r.wc||DEFC):DEFC;
+      const r=house.rooms.find(q=>houseInPoly(px,pz,q.pts));return r?(((r.ww&&r.ww[w.id])||r.wc||DEFC)+'|'+(r.wm&&r.wm!=='paint'?r.wm:'')+'|'+(r.pb||'')):DEFD;
     };
     const spans=[];
     for(let u=-e;u<L+e-1e-6;u+=0.05){
       const u1=Math.min(L+e,u+0.05),mid=(u+u1)/2,a=faceCol(1,mid),b=faceCol(-1,mid),last=spans[spans.length-1];
       if(last&&last.a===a&&last.b===b)last.u1=u1;else spans.push({u0:u,u1,a,b});
     }
-    const arrs=new Map(),arrOf=s=>{const k=s.a+s.b;let r=arrs.get(k);if(!r){const ne=wmat(DEFC);r=[ne,ne,ne,ne,wmat(s.a),wmat(s.b)];arrs.set(k,r);}return r;};
-    const bw=(u0,u1,v0,v1)=>spans.forEach(s=>{const a=Math.max(u0,s.u0),b=Math.min(u1,s.u1);if(b-a>1e-4)bx(arrOf(s),a,b,v0,v1,-e,e);});
+    const arrs=new Map(),arrOf=s=>{const k=s.a+s.b;let r=arrs.get(k);if(!r){const ne=wmat(DEFD);r=[ne,ne,ne,ne,wmat(s.a),wmat(s.b)];arrs.set(k,r);}return r;};
+    const bw=(u0,u1,v0,v1)=>spans.forEach(s=>{
+      const a=Math.max(u0,s.u0),b=Math.min(u1,s.u1);if(b-a<=1e-4)return;
+      bx(arrOf(s),a,b,v0,v1,-e,e);
+      if(v0<1e-6){   // plinthes : bas du mur, de chaque côté qui en a une (interrompues par les portes)
+        const pa=s.a.split('|')[2],pb=s.b.split('|')[2],ph=Math.min(0.1,v1);
+        if(pa)bx(pmat(pa),a,b,0,ph,e,e+0.012);
+        if(pb)bx(pmat(pb),a,b,0,ph,-e-0.012,-e);
+      }
+    });
     const ops=houseOpsOf(w).map(o=>({o,a:Math.max(0.02,o.d-o.ow/2),b:Math.min(L-0.02,o.d+o.ow/2)})).filter(q=>q.b-q.a>0.1).sort((p,q)=>p.a-q.a);
     let u=-e;
     ops.forEach(q=>{
@@ -4820,6 +4865,7 @@ body.custom .pane[data-pane=lights] .customnote,body.custom .pane[data-pane=fini
 #cFinish{padding:10px 14px}
 .cfroom{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
 .cfroom h4{margin:0 0 8px;font-size:13px}.cfroom h4 small{font-weight:400;color:var(--muted)}
+.appdlg.news{max-height:calc(100vh - 60px);overflow:auto}.news h4{margin:12px 0 4px;font-size:13px}.news h4 small{font-weight:400;color:var(--muted)}.appdlg.news ul{list-style:disc;display:block;max-height:none;overflow:visible;margin:0 0 6px;padding-left:20px;color:var(--muted);line-height:1.5}.appdlg.news li{display:list-item;margin:0 0 4px}.appdlg.news li::marker{color:var(--accent)}
 .cfw{margin:2px 0 4px}.cfw summary{cursor:pointer;font-size:12px;color:var(--muted);margin:0 0 6px}.cfw .swlabel{margin:6px 0 0}
 .cfsw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;align-items:center}
 .cfsw button{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line-strong)}
@@ -6238,8 +6284,9 @@ async function ghHistory(cfg,file){
   ghShow('<h3>Versions de « '+ghEsc(name)+' »</h3>'+(list.length
     ?'<p>Choisis une version à rouvrir. Elle n’écrase rien tant que tu n’enregistres pas.</p><ul class="ghlist">'+list.map((c,i)=>'<li><button class="open" data-i="'+i+'"><span>'+fmt(c.commit.author.date)+(i===0?' (actuelle)':'')+'</span></button></li>').join('')+'</ul>'
     :'<p>Aucune version trouvée.</p>')+
-    '<p class="warn" id="ghWarn" hidden></p><div class="dlgbtns"><button class="ghost left" data-a="back">Retour</button><button class="ghost" data-a="cancel">Fermer</button></div>');
+    '<p class="warn" id="ghWarn" hidden></p><div class="dlgbtns"><button class="ghost left" data-a="back">Retour</button><button class="ghost" data-a="ren">Renommer ce plan</button><button class="ghost" data-a="cancel">Fermer</button></div>');
   ghDlg.querySelector('[data-a=back]').onclick=()=>githubDialog('open');
+  ghDlg.querySelector('[data-a=ren]').onclick=()=>ghRenameDlg(cfg,file);
   const warn=ghDlg.querySelector('#ghWarn');
   ghDlg.querySelectorAll('button.open').forEach(b=>b.onclick=async()=>{
     b.disabled=true;
@@ -6268,7 +6315,41 @@ async function githubSaveQuick(){   // Ctrl+S : enregistre le plan en cours sur 
   const el=document.getElementById('autosave');
   try{if(el)el.textContent='Enregistrement du plan « '+name+' »…';await ghSave(cfg,name);setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
     if(el)el.textContent='Plan « '+name+' » enregistré.';}
-  catch(e){if(el)el.textContent='Enregistrement impossible : '+(e&&e.message||e);githubDialog('save');}
+  catch(e){
+    const net=e instanceof TypeError;   // pas de réseau (ou GitHub injoignable) : inutile d'ouvrir la fenêtre de connexion
+    const kept=window.saveLocalCopy?await window.saveLocalCopy(name):null;
+    if(el)el.textContent='Enregistrement sur GitHub impossible : '+(net?'connexion indisponible':(e&&e.message||e))+'.'+(kept?' Une copie est gardée sur ce PC ('+kept+') : refais Ctrl+S quand la connexion est revenue.':'');
+    if(!net)githubDialog('save');
+  }
+}
+// GitHub ne sait pas renommer : on crée le plan sous le nouveau nom, puis on supprime l'ancien (l'historique reste attaché à l'ancien nom)
+async function ghRename(cfg,file,newName){
+  const fn=ghFileName(newName),oldName=file.name.replace(/\.json$/i,'');
+  if(fn===file.name)throw new Error('c\u2019est déjà le nom actuel');
+  if(await ghCall(cfg,'plans/'+encodeURIComponent(fn)))throw new Error('un plan « '+newName+' » existe déjà');
+  const old=await ghCall(cfg,'plans/'+encodeURIComponent(file.name));
+  if(!old)throw new Error('plan introuvable');
+  let j;try{j=JSON.parse(b64dec(old.content));}catch(e){throw new Error('plan illisible (fichier abîmé)');}
+  j.name=newName;
+  await ghCall(cfg,'plans/'+encodeURIComponent(fn),{method:'PUT',body:JSON.stringify({message:'Plan « '+newName+' » (renommé depuis « '+oldName+' »)',content:b64enc(JSON.stringify(j,null,2))})});
+  try{await ghDelete(cfg,{name:file.name,sha:old.sha});}
+  catch(e){throw new Error('le plan a été copié sous le nouveau nom, mais l\u2019ancien n\u2019a pas pu être supprimé ('+(e&&e.message||e)+')');}
+  if(ghPlanName()===oldName){setCurPlan(newName);if(window.renameCurrentPlan)window.renameCurrentPlan(newName);}
+}
+function ghRenameDlg(cfg,file){
+  const name=file.name.replace(/\.json$/i,'');
+  ghShow('<h3>Renommer « '+ghEsc(name)+' »</h3><input type="text" id="ghNew" maxlength="80" aria-label="Nouveau nom" value="'+ghEsc(name)+'">'+
+    '<p class="warn" id="ghWarn" hidden></p><p class="note" style="margin:0">Les versions précédentes restent attachées à l\u2019ancien nom.</p>'+
+    '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button id="ghGo" aria-pressed="true">Renommer</button></div>');
+  const inp=ghDlg.querySelector('#ghNew'),warn=ghDlg.querySelector('#ghWarn'),go=ghDlg.querySelector('#ghGo');
+  inp.focus();inp.select();
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
+  go.onclick=async()=>{
+    const nn=inp.value.trim();if(!nn){inp.focus();return;}
+    go.disabled=true;go.textContent='Renommage…';
+    try{await ghRename(cfg,file,nn);githubDialog('open');}
+    catch(e){warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);go.disabled=false;go.textContent='Renommer';}
+  };
 }
 async function ghDelete(cfg,file){
   await ghCall(cfg,'plans/'+encodeURIComponent(file.name),{method:'DELETE',body:JSON.stringify({message:'Suppression du plan « '+file.name.replace(/\.json$/i,'')+' »',sha:file.sha})});
@@ -6303,7 +6384,11 @@ async function githubDialog(mode,known){   // known : liste déjà connue (aprè
       if(files.some(f=>f.name===ghFileName(name))&&confirmFor!==name){confirmFor=name;warn.hidden=false;warn.textContent='Un plan « '+name+' » existe déjà : clique encore sur « Remplacer » pour l’écraser.';sv.textContent='Remplacer';return;}
       sv.disabled=true;sv.textContent='Enregistrement…';
       try{await ghSave(cfg,name);setCurPlan(name);ghDlg.close();if(window.onPlanOpened)window.onPlanOpened(name);note('Plan « '+name+' » enregistré.');}
-      catch(e){warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);sv.disabled=false;sv.textContent='Enregistrer';}
+      catch(e){
+        const kept=window.saveLocalCopy?await window.saveLocalCopy(name):null;
+        warn.hidden=false;warn.textContent='Problème : '+(e instanceof TypeError?'connexion indisponible':(e&&e.message||e))+(kept?'. Une copie est gardée sur ce PC ('+kept+') ; réessaie quand la connexion est revenue.':'');
+        sv.disabled=false;sv.textContent='Enregistrer';
+      }
     };
   }else{
     ghShow('<h3>'+title+'</h3>'+(files.length
@@ -6522,6 +6607,8 @@ if(desktop){
       else if(cmd==='githubSave')await githubSaveQuick();
       else if(cmd==='githubFolder')await githubFolder();
       else if(cmd==='new')newPlan();
+      else if(cmd==='news')showNews(true);
+      else if(cmd==='shot')await exportShot();
       else if(cmd==='opened')loadPlanJson(arg.data,arg.path);
       else if(cmd==='openPlan'){const p=plansCache.find(x=>x.id===arg);if(p&&p.state){applyPlan(p.state);curPath=null;curName=p.name||'';dirty=true;syncTitle();showMsg('Plan « '+curName+' » ouvert. Fichier > Enregistrer sous pour le garder dans un fichier.');}}
     }catch(e){desktop.alert(e&&e.plan?e.message:cmd==='opened'?'Ce fichier n\u2019est pas un plan du studio.':'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
@@ -6529,6 +6616,9 @@ if(desktop){
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
   const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
   markClean();
+  // copie de secours sur ce PC quand GitHub ne répond pas (le plan reste « non enregistré » : Ctrl+S réessaiera GitHub)
+  window.saveLocalCopy=async name=>{try{const t=await desktop.target(name);const r=await desktop.writeFile(t.path,planData(name));return r&&r.path||null;}catch(e){return null;}};
+  window.renameCurrentPlan=n=>{curName=n;syncTitle();};   // plan ouvert renommé sur GitHub : le titre suit, l'état « modifié » est conservé
   window.markPlanDirty=()=>{dirty=true;syncTitle();scheduleRecovery();};
   // Copie de récupération : tant que le plan n'est pas enregistré, son état est gardé à part toutes les quelques secondes.
   // Après une coupure de courant, l'application propose de le reprendre.
@@ -6556,6 +6646,56 @@ if(desktop){
   window.studioNew=newDialog;   // bouton « Nouveau plan » de la barre du haut
   desktop.ready();
 }
+
+/* ---------- Image de la vue 3D (Fichier > Exporter une image, Ctrl+Maj+P) ---------- */
+async function exportShot(){
+  const el=document.getElementById('autosave'),say=t=>{if(el)el.textContent=t;};
+  try{
+    if(typeof renderer==='undefined'||!renderer)throw new Error('la vue 3D n\u2019est pas disponible');
+    renderer.render(scene,camera);   // dessiné juste avant la lecture : sinon le canvas peut être vide
+    const data=renderer.domElement.toDataURL('image/png'),name=(window.currentPlanName&&currentPlanName())||'Studio 3D';
+    if(window.studioApp&&studioApp.saveImage){const r=await studioApp.saveImage(name,data);say('Image enregistrée : '+r.path);}
+    else{const a=document.createElement('a');a.href=data;a.download=name.replace(/[\\/:*?"<>|]+/g,' ')+'.png';a.click();say('Image téléchargée.');}
+  }catch(e){say('Export de l\u2019image impossible : '+(e&&e.message||e));}
+}
+if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.key==='P'||e.key==='p')){e.preventDefault();exportShot();}});
+
+/* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
+   À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
+const NEWS=[
+  {id:4,date:'11 décembre 2026',t:'Finitions des murs',l:[
+    'Matière des murs de chaque pièce : peinture, brique, lambris ou faïence (teintées par la couleur choisie).',
+    'Plinthes au bas des murs, avec leur couleur, interrompues par les portes.',
+    'Fichier > Exporter une image de la vue 3D (Ctrl+Maj+P) : image PNG enregistrée dans Documents\\Studio 3D\\Images.',
+    'Fichier > Ouvrir > Versions > Renommer : change le nom d\u2019un plan GitHub.']},
+  {id:3,date:'11 décembre 2026',t:'Sauvegarde plus sûre, couleur de chaque mur',l:[
+    'Finitions : la couleur de chaque mur d’une pièce se règle séparément (« Mur par mur »).',
+    'Après une coupure de courant ou un arrêt brutal, l’application propose de reprendre le plan non enregistré.',
+    'Fichier > Ouvrir : le bouton « Versions » rouvre une version précédente d’un plan.',
+    'Si GitHub ne répond pas, une copie du plan est gardée sur ce PC ; Ctrl+S réessaie ensuite.',
+    'À la fermeture avec des modifications non enregistrées, on peut enregistrer, annuler ou fermer.',
+    'Un nouveau plan doit être nommé dès sa création ; le modèle Studio Monaccia reste proposé en lien discret.',
+    'Un fichier de plan abîmé ou trop récent est signalé clairement à l’ouverture.']},
+  {id:2,date:'11 décembre 2026',t:'Plans de maison',l:[
+    'Plan électrique : appareils ajoutés automatiquement selon le type de pièce, avec statistiques.',
+    'Sols différents selon la pièce ; luminaires liés aux meubles ; hauteur sous plafond ; nouveaux meubles.']},
+];
+const NEWS_KEY='studio3d-news-seen';
+let newsDlg=null;
+function showNews(all){
+  let seen=null;try{const v=localStorage.getItem(NEWS_KEY);if(v!==null)seen=+v;}catch(e){}
+  const list=all?NEWS:(seen===null?NEWS.slice(0,1):NEWS.filter(n=>n.id>seen));
+  if(!list.length)return;
+  if(!newsDlg){newsDlg=document.createElement('dialog');newsDlg.className='appdlg news';document.body.appendChild(newsDlg);}
+  const e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  newsDlg.innerHTML='<h3>Nouveautés</h3>'+list.map(n=>'<h4>'+e(n.t)+' <small>'+e(n.date)+'</small></h4><ul>'+n.l.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>').join('')+
+    '<div class="dlgbtns"><button aria-pressed="true" data-a="ok">Compris</button></div>';
+  newsDlg.querySelector('[data-a=ok]').onclick=()=>newsDlg.close();
+  newsDlg.showModal();
+  try{localStorage.setItem(NEWS_KEY,String(NEWS[0].id));}catch(x){}
+}
+// au lancement : seulement si rien d'autre n'est affiché (sinon ce sera pour la prochaine fois)
+setTimeout(()=>{if(!document.querySelector('dialog[open]'))showNews(false);},1500);
 
 document.getElementById('viewBtn').addEventListener('click',resetView);
 /* ---------- Propositions d'agencement aléatoires ----------
@@ -7304,6 +7444,8 @@ window.addEventListener('keydown',e=>{
   cLights.addEventListener('change',e=>{if(e.target.closest('[data-li]'))save();});
 
   // onglet Finitions : sol et murs de chaque pièce
+  const PBC=['#ffffff','#f2eee6','#8a6f55','#3f3f3f'];
+  const WMAT_COL={brick:'#b5654a',wood:'#c9a777',tile:'#f1f1ee'};   // teinte proposée en changeant de matière
   const WALLC=['#f2eee6','#ffffff','#e9dfcf','#d9e2dc','#d7e1ea','#ead9d4','#c9c2b4','#b7c4b0','#8fa3b5','#444b50'];
   const FLOORC={plain:['#dcd5c6','#e8e4dc','#b9a88f','#8a6f55','#6b6b6b','#3f3f3f'],wood:['#d6b58a','#b88b5a','#8a5a36','#e8d3b0','#5a3b25','#9c9a94'],tile:['#e6e5e0','#cfcfcf','#9a9a9a','#d8c9b0','#2f2f2f','#8a4a33']};
   const areaOf=pts=>{let a=0;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];});return Math.abs(a)/2;};
@@ -7342,7 +7484,9 @@ window.addEventListener('keydown',e=>{
       return'<div class="cfroom" data-r="'+esc(r.id)+'"><h4>'+esc(r.n)+' <small>'+String(Math.round(areaOf(r.pts)*100)/100).replace('.',',')+' m²</small></h4>'+
         '<p class="swlabel">Sol</p><div class="seg">'+[['plain','Uni'],['wood','Parquet'],['tile','Carrelage']].map(([k,t])=>'<button type="button" data-ff="'+k+'" aria-pressed="'+(fin===k)+'">'+t+'</button>').join('')+'</div>'+
         '<div class="cfsw">'+sw(FLOORC[fin],'floor',r.c)+'<input type="color" data-fc="floor" value="'+r.c+'" aria-label="Couleur du sol"></div>'+
-        '<p class="swlabel">Tous les murs</p><div class="cfsw">'+sw(WALLC,'wall',wc)+'<input type="color" data-fc="wall" value="'+wc+'" aria-label="Couleur de tous les murs"></div>'+wallRows(r,wc)+'</div>';
+        '<p class="swlabel">Matière des murs</p><div class="seg">'+[['paint','Peinture'],['brick','Brique'],['wood','Lambris'],['tile','Faïence']].map(([k,t])=>'<button type="button" data-wm="'+k+'" aria-pressed="'+((r.wm||'paint')===k)+'">'+t+'</button>').join('')+'</div>'+
+        '<p class="swlabel">Tous les murs</p><div class="cfsw">'+sw(WALLC,'wall',wc)+'<input type="color" data-fc="wall" value="'+wc+'" aria-label="Couleur de tous les murs"></div>'+wallRows(r,wc)+
+        '<p class="swlabel">Plinthes</p><div class="seg"><button type="button" data-pbt="1" aria-pressed="'+!!r.pb+'">'+(r.pb?'Avec plinthes':'Sans plinthes')+'</button></div>'+(r.pb?'<div class="cfsw">'+sw(PBC,'pb',r.pb)+'<input type="color" data-fc="pb" value="'+r.pb+'" aria-label="Couleur des plinthes"></div>':'')+'</div>';
     }).join('');
   }
   function wallRows(r,wc){
@@ -7356,6 +7500,7 @@ window.addEventListener('keydown',e=>{
   function setRoomCol(r,kind,v){
     if(kind==='floor')r.c=v;
     else if(kind==='wall'){r.wc=v;r.ww={};}
+    else if(kind==='pb'){r.pb=v;r.pbc=v;}
     else if(kind.startsWith('w:')){(r.ww=r.ww||{})[kind.slice(2)]=v;}
   }
   cFinish.addEventListener('toggle',e=>{const d=e.target.closest&&e.target.closest('[data-wd]');if(d){if(d.open)wdOpen.add(d.dataset.wd);else wdOpen.delete(d.dataset.wd);}},true);
@@ -7363,6 +7508,13 @@ window.addEventListener('keydown',e=>{
   const roomOfEl=el=>{const d=el.closest('[data-r]');return d&&house.rooms.find(r=>r.id===d.dataset.r);};
   cFinish.addEventListener('click',e=>{
     const r=roomOfEl(e.target);if(!r)return;
+    const wm=e.target.closest('[data-wm]'),pt=e.target.closest('[data-pbt]');
+    if(wm){
+      const k=wm.dataset.wm,cur=r.wc||WALLC[0],isPaintCol=WALLC.includes(cur)||Object.values(WMAT_COL).includes(cur);
+      r.wm=k;if(isPaintCol)r.wc=k==='paint'?WALLC[0]:WMAT_COL[k];r.ww={};
+      houseBuild();save();renderCFinish();return;
+    }
+    if(pt){r.pb=r.pb?'':(r.pbc||'#ffffff');houseBuild();save();renderCFinish();return;}
     const ff=e.target.closest('[data-ff]'),s=e.target.closest('[data-sw]');
     if(ff){r.f=ff.dataset.ff;const d=FLOORC[r.f];if(!d.includes(r.c)&&['#dcd5c6'].includes(r.c))r.c=d[0];houseBuild();save();renderCFinish();}
     else if(s){setRoomCol(r,s.dataset.sw,s.dataset.c);houseBuild();save();renderCFinish();}
