@@ -16,7 +16,7 @@
     "predist:zip": "node build/build-html.js",
     "prerelease": "node build/build-html.js",
     "start": "electron .",
-    "icon": "node build/make-icon.js",
+    "icon": "electron build/make-icon.js",
     "dist": "electron-builder --win --publish never",
     "dist:zip": "electron-builder --win zip --publish never",
     "release": "electron-builder --win --publish always"
