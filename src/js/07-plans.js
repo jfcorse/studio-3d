@@ -32,89 +32,6 @@ function applyPlan(state){
   items.forEach(it=>clampItem(it));
   select(null);save();
 }
-const planNote=document.getElementById('planNote'),planList=document.getElementById('planList'),planName=document.getElementById('planName');
-function note(t){planNote.hidden=!t;planNote.textContent=t||'';}
-const LOCAL_PLANS='studio3d-plans';
-let plansCol=null,plansCache=[];
-function localPlans(){try{return JSON.parse(localStorage.getItem(LOCAL_PLANS)||'[]');}catch(e){return[];}}
-function setLocalPlans(l){try{localStorage.setItem(LOCAL_PLANS,JSON.stringify(l));}catch(e){}}
-function slug(n){return(n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'plan').slice(0,60);}
-let renderPlans=function(list){
-  plansCache=list;planList.innerHTML='';
-  if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Aucun plan enregistré pour l\u2019instant.';planList.appendChild(li);return;}
-  list.forEach(p=>{
-    const li=document.createElement('li');
-    const nm=document.createElement('span');nm.className='pname';nm.textContent=p.name||'Sans nom';
-    const dt=document.createElement('span');dt.className='pdate';
-    dt.textContent=p.savedAt?new Date(p.savedAt).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
-    nm.appendChild(dt);
-    const open=document.createElement('button');open.textContent='Ouvrir';
-    open.addEventListener('click',()=>{if(p.state){applyPlan(p.state);planName.value=p.name||'';note('Plan « '+(p.name||'Sans nom')+' » ouvert.');}});
-    const del=document.createElement('button');del.textContent='Supprimer';del.className='ghost';
-    del.addEventListener('click',async()=>{
-      if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='Confirmer';del.className='danger';setTimeout(()=>{del.dataset.armed='';del.textContent='Supprimer';del.className='ghost';},6000);return;}
-      try{
-        if(plansCol)await plansCol.doc(p.id).delete();
-        else{setLocalPlans(localPlans().filter(x=>x.id!==p.id));renderPlans(localPlans());}
-        note('Plan « '+(p.name||'Sans nom')+' » supprimé.');
-      }catch(e){note('Le plan n\u2019a pas pu être supprimé. Réessaie dans un instant.');}
-    });
-    li.append(nm,open,del);planList.appendChild(li);
-  });
-}
-renderPlans(localPlans());
-document.getElementById('planSave').addEventListener('click',async()=>{
-  const name=planName.value.trim();
-  if(!name){note('Donne un nom au plan avant de l\u2019enregistrer.');planName.focus();return;}
-  const doc={name,savedAt:Date.now(),state:getState()},id=slug(name);
-  const existed=plansCache.some(p=>p.id===id);
-  try{
-    if(plansCol)await plansCol.doc(id).set(doc);
-    else{const l=localPlans().filter(x=>x.id!==id);l.unshift({id,...doc});setLocalPlans(l);renderPlans(l);}
-    note(existed?'Plan « '+name+' » mis à jour.':'Plan « '+name+' » enregistré.');
-  }catch(e){
-    note(e&&e.code==='quota_exceeded'?'Trop de plans enregistrés : supprimes-en un avant d\u2019enregistrer.':'Le plan n\u2019a pas pu être enregistré. Réessaie dans un instant.');
-  }
-});
-planName.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('planSave').click();});
-// plans partagés entre appareils grâce au stockage de la page, sinon dans ce navigateur
-(async()=>{
-  try{
-    if(!(window.claude&&window.claude.use))return;
-    const db=await window.claude.use('db');
-    if(!db)return;
-    plansCol=db.collection('plans');
-    plansCol.orderBy('savedAt','desc').onSnapshot(
-      snap=>renderPlans(snap.docs.map(d=>Object.assign({id:d.id},d.data()))),
-      ()=>{plansCol=null;renderPlans(localPlans());}
-    );
-  }catch(e){plansCol=null;}
-})();
-// export / import en fichier JSON
-const exportBtn=document.getElementById('planExport');
-let downloadsNs=null;
-(async()=>{try{if(window.claude&&window.claude.use)downloadsNs=await window.claude.use('downloads');}catch(e){}})();
-exportBtn.addEventListener('click',async()=>{
-  const name=(planName.value.trim()||'plan-studio');
-  const data=JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
-  const filename=slug(name)+'.json';
-  try{
-    if(downloadsNs){await downloadsNs.save({filename,data});note('Fichier '+filename+' exporté.');}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-  }catch(e){if(e&&e.code!=='declined'&&e.code!=='cancelled')note('L\u2019export n\u2019a pas abouti.');}
-});
-const planFile=document.getElementById('planFile');
-document.getElementById('planImport').addEventListener('click',()=>planFile.click());
-planFile.addEventListener('change',async()=>{
-  const f=planFile.files&&planFile.files[0];planFile.value='';
-  if(!f)return;
-  try{
-    const j=readPlan(await f.text());
-    applyPlan(j.st);if(j.name)planName.value=j.name;
-    note('Plan importé depuis '+f.name+'. Pense à l\u2019enregistrer pour le garder dans la liste.');
-  }catch(e){note(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio. Choisis un fichier exporté depuis cette page.');}
-});
-
 /* ---------- Plans sur GitHub : enregistrer et ouvrir des plans dans un dépôt GitHub privé ----------
    L'accès se fait avec un jeton personnel (fine-grained, limité à ce dépôt, droit « Contents : Read and write »).
    Dans l'application Windows, le jeton est gardé chiffré par Windows ; dans un navigateur, dans ce navigateur seulement.
@@ -346,30 +263,18 @@ document.getElementById('planGithubFolder').addEventListener('click',githubFolde
 if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='s'||e.key==='o')){e.preventDefault();(e.key==='s'?githubSaveQuick:()=>githubDialog('open'))();}});
 
 /* ---------- Application Windows : les plans passent par le menu Fichier ----------
-   Dans l'application, « Mes plans » quitte le panneau : Fichier > Nouveau, Ouvrir, Ouvrir récent,
-   Enregistrer (Ctrl+S) et Enregistrer sous enregistrent le plan dans un fichier .json.
-   Les plans gardés dans l'application restent accessibles dans Fichier > Plans enregistrés dans l'application. */
+   Fichier > Nouveau plan, Ouvrir, Enregistrer (Ctrl+S) et Enregistrer sous utilisent le dépôt GitHub (voir plus haut).
+   Ici : titre de la fenêtre, état « modifié », copie de récupération, copie de secours sur ce PC. */
 const desktop=window.studioApp||null;
 if(desktop){
-  const plansAcc=document.querySelector('details.acc[data-acc="plans"]');
-  if(plansAcc){plansAcc.open=false;plansAcc.hidden=true;}   // dans l'application : menu Fichier (Ctrl+O, Ctrl+S)
   let curPath=null,curName='',dirty=false;
   let recTimer=null,recWritten=false;   // copie de récupération (voir plus bas)
   // « modifié » = l'agencement diffère du dernier état ouvert ou enregistré (la vue seule ne compte pas)
   const viewless=()=>{const s=getState();delete s.view;return JSON.stringify(s);};
   let clean=null;const markClean=()=>{clean=viewless();};
-  const baseName=p=>(p||'').split(/[\\/]/).pop().replace(/\.json$/i,'');
   const syncTitle=()=>{if(!dirty)dropRecovery();desktop.setDocument({name:curName,path:curPath,dirty});if(window.setDocTitle)window.setDocTitle(curName,dirty);};
   const planData=name=>JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
   const showMsg=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
-  // l'application a choisi le fichier (Enregistrer / Enregistrer sous) : la page y écrit le plan
-  async function saveTo(path){
-    const name=baseName(path);
-    const r=await desktop.writeFile(path,planData(name));
-    if(!r||!r.path)return;
-    curPath=r.path;curName=name;dirty=false;markClean();syncTitle();
-    showMsg('Plan « '+curName+' » enregistré dans '+curPath);
-  }
   /* fenêtres intégrées : pas de boîte de fichiers de Windows (elles figent l'application sur certains PC) */
   const dlg=document.createElement('dialog');dlg.className='appdlg';document.body.appendChild(dlg);
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -410,79 +315,13 @@ if(desktop){
     dlg.querySelector('[data-a=blank]').onclick=()=>go('blank');
     dlg.querySelector('[data-a=studio]').onclick=e=>{e.preventDefault();go('studio');};
   }
-  // chaque étape est aussi notée dans le journal de l'application (Aide > Ouvrir le journal)
-  const L=m=>{try{desktop.log&&desktop.log(m);}catch(e){}};
-  function saveAsDialog(){
-    L('Enregistrer sous : ouverture de la fenêtre');
-    const def=curName||planName.value.trim()||'Plan du studio';
-    showDlg('<h3>Enregistrer le plan sous</h3><p id="dlgDir">Recherche du dossier des plans…</p>'+
-      '<input type="text" id="dlgName" maxlength="80" aria-label="Nom du plan" value="'+esc(def)+'">'+
-      '<p class="warn" id="dlgWarn" hidden></p>'+
-      '<div class="dlgbtns"><button class="ghost left" data-a="browse">Autre dossier…</button><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div>');
-    const inp=dlg.querySelector('#dlgName'),warn=dlg.querySelector('#dlgWarn'),ok=dlg.querySelector('[data-a=ok]'),dirEl=dlg.querySelector('#dlgDir');
-    const fail=e=>{warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);ok.disabled=false;L('Enregistrer sous : erreur '+(e&&e.message||e));};
-    desktop.target(def).then(t=>{
-      dirEl.innerHTML='Le plan est enregistré dans <strong>'+esc(t.dir)+'</strong>.'+(t.fallback?'<br>Le dossier Documents ne répond pas : dossier de secours de l\u2019application.':'');
-    },fail);
-    let confirmFor=null;
-    inp.focus();inp.select();
-    inp.addEventListener('input',()=>{confirmFor=null;warn.hidden=true;ok.textContent='Enregistrer';});
-    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click();}});
-    dlg.querySelector('[data-a=cancel]').onclick=closeDlg;
-    ok.onclick=async()=>{
-      const name=inp.value.trim();if(!name){inp.focus();return;}
-      ok.disabled=true;
-      try{
-        const t=await desktop.target(name);
-        if(t.exists&&t.path!==curPath&&confirmFor!==t.path){
-          confirmFor=t.path;warn.hidden=false;warn.textContent='Un plan « '+baseName(t.path)+' » existe déjà : clique encore sur « Remplacer » pour l\u2019écraser.';ok.textContent='Remplacer';ok.disabled=false;return;
-        }
-        closeDlg();await saveTo(t.path);
-      }catch(e){fail(e);}
-    };
-    dlg.querySelector('[data-a=browse]').onclick=async()=>{
-      closeDlg();const p=await desktop.browse('save',inp.value.trim()||def);if(p)await saveTo(p);
-    };
-  }
-  async function openDialog(){
-    L('Ouvrir : ouverture de la fenêtre');
-    showDlg('<h3>Ouvrir un plan</h3><p>Recherche des plans…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button></div>');
-    dlg.querySelector('[data-a=cancel]').onclick=closeDlg;
-    let files;
-    try{files=await desktop.listFiles();}catch(e){files=[];L('Ouvrir : erreur '+(e&&e.message||e));}
-    if(!dlg.open)return;
-    const fmt=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-    showDlg('<h3>Ouvrir un plan</h3>'+(files.length
-      ?'<ul>'+files.map((f,i)=>'<li><button data-i="'+i+'" title="'+esc(f.path)+'"><span>'+esc(f.name)+'</span><span class="d">'+fmt(f.mtime)+'</span></button></li>').join('')+'</ul>'
-      :'<p>Aucun plan enregistré pour l\u2019instant. Utilise Fichier > Enregistrer sous pour en créer un.</p>')+
-      '<div class="dlgbtns"><button class="ghost left" data-a="browse">Autre dossier…</button><button class="ghost" data-a="cancel">Annuler</button></div>');
-    dlg.querySelectorAll('li button').forEach(b=>b.onclick=async()=>{
-      const f=files[+b.dataset.i];closeDlg();
-      try{loadPlanJson(await desktop.readFile(f.path),f.path);}catch(e){desktop.alert(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio.');}
-    });
-    const first=dlg.querySelector('li button');if(first)first.focus();
-    dlg.querySelector('[data-a=cancel]').onclick=closeDlg;
-    dlg.querySelector('[data-a=browse]').onclick=async()=>{
-      closeDlg();const p=await desktop.browse('open');
-      if(p){try{loadPlanJson(await desktop.readFile(p),p);}catch(e){desktop.alert(e&&e.plan?e.message:'Ce fichier n\u2019est pas un plan du studio.');}}
-    };
-  }
   // plan ouvert ou enregistré sur GitHub : il devient le plan courant (sans fichier sur le PC)
   window.onPlanOpened=name=>{curPath=null;curName=name;dirty=false;markClean();syncTitle();};
   window.currentPlanName=()=>curName;
   if(!curName&&ghCurName){curName=ghCurName;syncTitle();}   // dernier plan de la séance précédente
-  function loadPlanJson(text,path){
-    const j=readPlan(text);
-    applyPlan(j.st);
-    curPath=path||null;curName=path?baseName(path):(j.name||'');dirty=false;markClean();syncTitle();
-    showMsg('Plan « '+curName+' » ouvert.');
-  }
   desktop.onMenu(async(cmd,arg)=>{
     try{
-      if(cmd==='saveTo')await saveTo(arg);
-      else if(cmd==='saveAsDialog')await saveAsDialog();
-      else if(cmd==='openDialog')await openDialog();
-      else if(cmd==='newDialog')newDialog();
+      if(cmd==='newDialog')newDialog();
       else if(cmd==='githubDialog'||cmd==='githubOpen')await githubDialog('open');
       else if(cmd==='githubSaveAs')await githubDialog('save');
       else if(cmd==='githubSave')await githubSaveQuick();
@@ -490,9 +329,7 @@ if(desktop){
       else if(cmd==='new')newPlan();
       else if(cmd==='news')showNews(true);
       else if(cmd==='shot')await exportShot();
-      else if(cmd==='opened')loadPlanJson(arg.data,arg.path);
-      else if(cmd==='openPlan'){const p=plansCache.find(x=>x.id===arg);if(p&&p.state){applyPlan(p.state);curPath=null;curName=p.name||'';dirty=true;syncTitle();showMsg('Plan « '+curName+' » ouvert. Fichier > Enregistrer sous pour le garder dans un fichier.');}}
-    }catch(e){desktop.alert(e&&e.plan?e.message:cmd==='opened'?'Ce fichier n\u2019est pas un plan du studio.':'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
+    }catch(e){desktop.alert(e&&e.plan?e.message:'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
   });
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
   const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
@@ -520,9 +357,6 @@ if(desktop){
       showMsg('Copie reprise'+(curName?' (« '+curName+' »)':'')+' : enregistre pour la garder.');
     };
   })();
-  // la liste des plans gardés dans l'application alimente le sous-menu du menu Fichier
-  const _render=renderPlans;renderPlans=function(list){_render(list);desktop.setPlans(list.map(p=>({id:p.id,name:p.name||'Sans nom'})));};
-  renderPlans(plansCache);
   syncTitle();
   window.studioNew=newDialog;   // bouton « Nouveau plan » de la barre du haut
   desktop.ready();

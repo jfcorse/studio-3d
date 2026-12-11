@@ -9,6 +9,8 @@
   "main": "main.js",
   "scripts": {
     "build:html": "node build/build-html.js",
+    "test": "node tests/units.js && electron tests/smoke.js",
+    "test:unit": "node tests/units.js",
     "prestart": "node build/build-html.js",
     "predist": "node build/build-html.js",
     "predist:zip": "node build/build-html.js",

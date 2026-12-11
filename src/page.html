@@ -279,7 +279,6 @@ body.walking .navhud{display:none}
 .appdlg td:last-child kbd+kbd{margin-left:3px}
 .appdlg h4{margin:14px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 /* anciens éléments « Mes plans » (navigateur) : gardés pour le code, hors de l'interface */
-.planrow,.plans{display:none}
 
 .error{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted);z-index:100;background:var(--bg)}
 
@@ -773,13 +772,9 @@ body.walking .navhud{display:none}
   <span id="autosave" aria-live="polite"></span>
 </footer>
 
-<!-- anciens réglages « Mes plans » du navigateur : le code les utilise encore, ils restent cachés -->
+<!-- boutons cachés : le code s'en sert comme points d'accroche (menu GitHub) -->
 <div hidden>
   <button id="planGithubSave"></button><button id="planGithubSaveAs"></button><button id="planGithub"></button><button id="planGithubFolder"></button>
-  <div class="planrow"><input type="text" id="planName" maxlength="60" aria-label="Nom du plan"><button id="planSave"></button></div>
-  <ul class="plans" id="planList"></ul>
-  <button id="planExport"></button><button id="planImport"></button><input type="file" id="planFile" accept=".json,application/json">
-  <p id="planNote"></p>
   <button id="viewBtn"></button>
 </div>
 

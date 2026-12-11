@@ -24,6 +24,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Tests (un échec empêche la construction et la publication)
+        run: npm test
+
       - name: Numéro de version
         run: npm version 1.0.${{ github.run_number }} --no-git-tag-version --allow-same-version
 

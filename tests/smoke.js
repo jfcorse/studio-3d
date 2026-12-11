@@ -1,0 +1,84 @@
+// Test de démarrage : charge studio-3d.html dans Electron (fenêtre invisible), avec un faux window.studioApp,
+// et vérifie que la page démarre sans erreur et que les fonctions principales du menu répondent.
+//   npx electron tests/smoke.js        (ou : npm test)
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
+
+app.disableHardwareAcceleration();   // WebGL logiciel : même comportement sur un PC et sur le serveur de publication
+
+const problems = [];
+const checks = [];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const check = (name, ok, detail) => { checks.push({ name, ok: !!ok }); if (!ok) problems.push(name + (detail ? ' : ' + detail : '')); };
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({
+    show: false, width: 1280, height: 800,
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'fake-preload.js'), partition: 'test-' + Date.now() },
+  });
+  const wc = win.webContents;
+  // Electron 33 : arguments séparés ; versions récentes : un objet événement
+  wc.on('console-message', (...a) => {
+    const e = a[0], d = e && e.message !== undefined ? e : { level: a[1], message: a[2], lineNumber: a[3] };
+    const lvl = typeof d.level === 'string' ? { error: 3, warning: 2 }[d.level] || 0 : d.level;
+    if (lvl >= 3) problems.push('erreur dans la page : ' + String(d.message).slice(0, 300) + (d.lineNumber ? ' (ligne ' + d.lineNumber + ')' : ''));
+  });
+  wc.on('render-process-gone', (_, d) => problems.push('page arrêtée : ' + d.reason));
+  wc.on('did-fail-load', (_, code, desc) => problems.push('chargement impossible : ' + desc));
+
+  const run = code => wc.executeJavaScript(code, true);
+  const timer = setTimeout(() => { console.error('Délai dépassé (60 s)'); app.exit(2); }, 60000);
+
+  try {
+    await win.loadFile(path.join(__dirname, '..', 'studio-3d.html'));
+    await sleep(3000);   // la fenêtre « Nouveautés » s'ouvre après 1,5 s
+
+    check('la page affiche la vue 3D (canvas)', await run("!!document.querySelector('canvas')"));
+    check('pas de message d’erreur WebGL / bibliothèques', await run("getComputedStyle(document.getElementById('err')).display!=='grid'"));
+    check('le pont application est branché (ready)', (await run('studioApp.__calls()')).some(c => c[0] === 'ready'));
+
+    // Nouveautés : s'ouvre au premier lancement, avec une puce par nouveauté
+    const news = await run("(()=>{const d=document.querySelector('dialog.news[open]');if(!d)return null;const ul=d.querySelector('ul');return{li:d.querySelectorAll('li').length,style:getComputedStyle(ul).listStyleType,display:getComputedStyle(ul).display}})()");
+    check('la fenêtre Nouveautés s’ouvre au premier lancement', !!news);
+    check('chaque nouveauté a une puce', news && news.li >= 1 && news.style === 'disc' && news.display === 'block', JSON.stringify(news));
+    await run("document.querySelector('dialog.news [data-a=ok]').click()");
+    check('la fenêtre Nouveautés se ferme', await run("!document.querySelector('dialog.news[open]')"));
+
+    // Fichier > Nouveau plan : le nom est obligatoire
+    await run("studioApp.__trigger('newDialog')");
+    await sleep(200);
+    check('« Nouveau plan » ouvre sa fenêtre avec un champ de nom', await run("!!document.querySelector('dialog[open] #dlgName')"));
+    await run("document.querySelector('dialog[open] [data-a=blank]').click()");
+    await sleep(300);
+    check('un nom vide est refusé', await run("(()=>{const w=document.querySelector('dialog[open] #dlgWarn');return !!w&&!w.hidden&&/nom/i.test(w.textContent)})()"));
+    await run("document.querySelector('dialog[open] [data-a=cancel]').click()");
+
+    // Aide > Nouveautés
+    await run("studioApp.__trigger('news')");
+    await sleep(200);
+    check('Aide > Nouveautés rouvre la fenêtre', await run("!!document.querySelector('dialog.news[open]')"));
+    await run("document.querySelector('dialog.news [data-a=ok]').click()");
+
+    // Fichier > Exporter une image de la vue 3D
+    await run("studioApp.__trigger('shot')");
+    await sleep(1500);
+    const shot = (await run('studioApp.__calls()')).find(c => c[0] === 'saveImage');
+    check('l’export d’image envoie un PNG', shot && shot[2] === 'data:image/png;base64,' && shot[3] > 2000, JSON.stringify(shot && shot.slice(0, 3)));
+
+    // le titre de la fenêtre est tenu à jour (setDocument)
+    check('le titre de la fenêtre est tenu à jour', (await run('studioApp.__calls()')).some(c => c[0] === 'setDocument'));
+  } catch (e) {
+    problems.push('exception du test : ' + (e && e.stack || e));
+  }
+
+  clearTimeout(timer);
+  checks.forEach(c => console.log((c.ok ? '  OK   ' : '  ÉCHEC ') + c.name));
+  if (problems.length) {
+    console.error('\n' + problems.length + ' problème(s) :');
+    problems.forEach(p => console.error(' - ' + p));
+    app.exit(1);
+  } else {
+    console.log('\nTest de démarrage : ' + checks.length + ' vérifications réussies.');
+    app.exit(0);
+  }
+});

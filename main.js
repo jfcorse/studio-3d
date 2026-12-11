@@ -46,18 +46,7 @@ async function ensurePlansDir() {
   return plansDir;
 }
 const exists = f => withTimeout(fsp.access(f).then(() => true, () => false), 5000, 'Accès à ' + f).catch(() => false);
-const RECENT_FILE = path.join(app.getPath('userData'), 'plans-recents.json');
 let doc = { name: '', path: null, dirty: false };   // plan ouvert, pour le titre de la fenêtre
-let appPlans = [];                                   // plans gardés dans l'application (ancienne liste « Mes plans »)
-let recent = [];
-try { recent = JSON.parse(fs.readFileSync(RECENT_FILE, 'utf8')).filter(f => typeof f === 'string'); } catch (e) { recent = []; }
-
-function addRecent(file) {
-  recent = [file, ...recent.filter(f => f !== file)].slice(0, 8);
-  fsp.writeFile(RECENT_FILE, JSON.stringify(recent)).catch(() => { /* liste non gardée */ });
-  refreshMenu();
-}
-
 function updateTitle() {
   if (!win) return;
   const name = doc.name ? doc.name + (doc.dirty ? ' •' : '') + ' — ' : '';
@@ -87,18 +76,6 @@ async function confirmDiscard() {
 
 const sendMenu = (cmd, arg) => { if (win) win.webContents.send('menu', cmd, arg); };
 
-// Une seule boîte de fichiers de Windows à la fois ; la barre de menus n'est pas reconstruite pendant
-// qu'elle est ouverte (sous Windows, ces deux situations peuvent figer l'application).
-let dialogOpen = false;
-// la barre de menus n'est reconstruite qu'une fois les boîtes de dialogue fermées
-let menuPending = false, menuTimer = null;
-function refreshMenu() {
-  if (dialogOpen) { menuPending = true; return; }
-  menuPending = false;
-  clearTimeout(menuTimer);
-  menuTimer = setTimeout(buildMenu, 50);
-}
-
 // La page doit savoir gérer le menu Fichier ; une ancienne copie modifiée du code (menu Code) ne le sait pas.
 let pageReady = false;
 ipcMain.on('plan:ready', () => { pageReady = true; });
@@ -114,30 +91,6 @@ function checkPage() {
 const safeName = n => (String(n || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Plan du studio').slice(0, 80);
 const planDir = () => (doc.path ? path.dirname(doc.path) : plansDir);
 
-async function openPlanFile(file) {
-  if (!checkPage()) return;
-  log('ouvrir récent', file);
-  try {
-    const data = await withTimeout(fsp.readFile(file, 'utf8'), 10000, 'Lecture de ' + file);
-    sendMenu('opened', { path: file, data });
-    addRecent(file);
-  } catch (e) {
-    log('erreur', e.message);
-    recent = recent.filter(f => f !== file); refreshMenu();
-    dialog.showErrorBox('Vision Plan 3D', 'Impossible d’ouvrir ce plan :\n' + e.message);
-  }
-}
-
-// « Ouvrir », « Enregistrer sous » et « Nouveau plan » s'affichent dans la page (fenêtres intégrées) :
-// les boîtes de dialogue de fichiers de Windows peuvent figer l'application sur certains PC.
-function openPlan() { log('menu : Ouvrir'); if (checkPage()) sendMenu('openDialog'); }
-function saveAs() { log('menu : Enregistrer sous'); if (checkPage()) sendMenu('saveAsDialog'); }
-function save() {
-  log('menu : Enregistrer', doc.path || '(pas encore de fichier)');
-  if (!checkPage()) return;
-  if (doc.path) sendMenu('saveTo', doc.path);
-  else sendMenu('saveAsDialog');
-}
 function newPlan() { log('menu : Nouveau plan'); if (checkPage()) sendMenu('newDialog'); }
 
 // fichier de plan correspondant à un nom, dans le dossier des plans
@@ -149,51 +102,7 @@ ipcMain.handle('plan:target', async (_, name) => {
   log('cible prête', r);
   return r;
 });
-// plans du dossier, les plus récents d'abord
-ipcMain.handle('plan:files', async () => {
-  log('liste des plans');
-  await ensurePlansDir().catch(() => {});
-  const dirs = [...new Set([PLANS_DIR, FALLBACK_DIR, planDir()])];
-  const out = [];
-  const add = async p => {
-    if (out.some(o => o.path === p)) return;
-    try { const st = await withTimeout(fsp.stat(p), 3000, 'Accès à ' + p); out.push({ name: path.basename(p).replace(/\.json$/i, ''), path: p, mtime: st.mtimeMs }); } catch (e) { /* absent */ }
-  };
-  for (const d of dirs) {
-    try {
-      const names = await withTimeout(fsp.readdir(d), 5000, 'Lecture du dossier ' + d);
-      for (const f of names) if (/\.json$/i.test(f)) await add(path.join(d, f));
-    } catch (e) { log('dossier illisible :', e.message); }
-  }
-  for (const p of recent) await add(p);
-  log('liste prête :', out.length, 'plan(s)');
-  return out.sort((x, y) => y.mtime - x.mtime);
-});
-ipcMain.handle('plan:read', async (_, file) => {
-  log('lecture', file);
-  const data = await withTimeout(fsp.readFile(file, 'utf8'), 10000, 'Lecture de ' + file);
-  addRecent(file);
-  return data;
-});
 ipcMain.on('app:log', (_, msg) => log('page :', String(msg).slice(0, 300)));
-// dernier recours : boîte de fichiers de Windows, sans fenêtre parente (elle ne peut pas bloquer la fenêtre principale)
-ipcMain.handle('plan:browse', async (_, { mode, name }) => {
-  if (dialogOpen) return null;
-  dialogOpen = true;
-  try {
-    const filters = [{ name: 'Plans du studio', extensions: ['json'] }];
-    if (mode === 'save') {
-      const r = await dialog.showSaveDialog({ title: 'Enregistrer le plan sous', defaultPath: path.join(planDir(), safeName(name) + '.json'), filters });
-      return r.canceled ? null : r.filePath;
-    }
-    const r = await dialog.showOpenDialog({ title: 'Ouvrir un plan', defaultPath: planDir(), filters, properties: ['openFile'] });
-    return r.canceled ? null : r.filePaths[0];
-  } finally {
-    dialogOpen = false;
-    if (menuPending) refreshMenu();
-  }
-});
-
 // Écriture sûre : le contenu va d'abord dans un fichier temporaire (vidé sur le disque), puis il remplace le plan d'un coup.
 // Une coupure de courant en cours d'écriture laisse donc l'ancien plan intact.
 async function writeAtomic(file, data) {
@@ -238,8 +147,7 @@ ipcMain.handle('plan:write', async (_, { path: file, data }) => {
   try {
     await withTimeout(fsp.mkdir(path.dirname(file), { recursive: true }), 5000, 'Création du dossier ' + path.dirname(file));
     await withTimeout(writeAtomic(file, data), 10000, 'Écriture de ' + file);
-    addRecent(file);
-    log('écrit');
+
     return { path: file };
   } catch (e) {
     log('erreur', e.message);
@@ -251,7 +159,6 @@ ipcMain.on('plan:document', (_, d) => {
   doc = { name: String(d.name || ''), path: d.path || null, dirty: !!d.dirty }; updateTitle();
   if (!doc.dirty) savedWaiters.splice(0).forEach(res => res(true));
 });
-ipcMain.on('plan:list', (_, list) => { appPlans = Array.isArray(list) ? list.slice(0, 50) : []; refreshMenu(); });
 // Connexion GitHub des plans (dépôt et jeton) : gardée chiffrée par Windows dans le dossier de l'application
 const SECRET_FILE = path.join(app.getPath('userData'), 'github.bin');
 ipcMain.handle('secret:get', async () => {

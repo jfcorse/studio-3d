@@ -2,21 +2,16 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('studioApp', {
-  // commandes du menu Fichier : 'newDialog', 'openDialog', 'saveAsDialog', 'saveTo' (chemin), 'opened' ({path, data}), 'openPlan' (id)
+  // commandes du menu (Fichier, Aide) : 'newDialog', 'githubOpen', 'githubSave', 'githubSaveAs', 'githubFolder', 'shot', 'news'
   onMenu: cb => ipcRenderer.on('menu', (_, cmd, arg) => cb(cmd, arg)),
   // la page sait gérer le menu Fichier
   ready: () => ipcRenderer.send('plan:ready'),
-  // écrit le plan dans le fichier choisi par l'application ; renvoie {path} ou null en cas d'erreur
+  // copie de secours du plan sur ce PC (quand GitHub ne répond pas) : écrit le fichier ; renvoie {path} ou null en cas d'erreur
   writeFile: (path, data) => ipcRenderer.invoke('plan:write', { path, data }),
-  // fenêtres intégrées Ouvrir / Enregistrer sous
+  // chemin du fichier de secours d'un plan (dossier des plans de l'application)
   target: name => ipcRenderer.invoke('plan:target', name),
-  listFiles: () => ipcRenderer.invoke('plan:files'),
-  readFile: path => ipcRenderer.invoke('plan:read', path),
-  browse: (mode, name) => ipcRenderer.invoke('plan:browse', { mode, name }),
   // nom du plan ouvert et modifications non enregistrées, pour le titre de la fenêtre
   setDocument: doc => ipcRenderer.send('plan:document', doc),
-  // plans gardés dans l'application, listés dans Fichier > Plans enregistrés dans l'application
-  setPlans: list => ipcRenderer.send('plan:list', list),
   // copie de récupération du plan non enregistré, proposée après un arrêt brutal
   recoveryWrite: rec => ipcRenderer.invoke('recovery:write', rec),
   recoveryGet: () => ipcRenderer.invoke('recovery:get'),
