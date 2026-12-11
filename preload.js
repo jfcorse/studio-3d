@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('studioApp', {
   setDocument: doc => ipcRenderer.send('plan:document', doc),
   // plans gardés dans l'application, listés dans Fichier > Plans enregistrés dans l'application
   setPlans: list => ipcRenderer.send('plan:list', list),
+  // copie de récupération du plan non enregistré, proposée après un arrêt brutal
+  recoveryWrite: rec => ipcRenderer.invoke('recovery:write', rec),
+  recoveryGet: () => ipcRenderer.invoke('recovery:get'),
+  recoveryClear: () => ipcRenderer.invoke('recovery:clear'),
   alert: msg => ipcRenderer.send('app:alert', msg),
   log: msg => ipcRenderer.send('app:log', msg),
   // connexion GitHub des plans, chiffrée par Windows (null si indisponible)

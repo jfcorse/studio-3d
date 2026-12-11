@@ -6186,7 +6186,7 @@ const ghStore={
 const b64enc=str=>{const u=new TextEncoder().encode(str);let b='';for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b);};
 const b64dec=b64=>new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 async function ghCall(cfg,path,opt={}){
-  const r=await fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+path,Object.assign({cache:'no-store'},opt,{headers:{   // no-store : jamais une liste périmée (après suppression ou enregistrement)
+  const r=await fetch('https://api.github.com/repos/'+cfg.repo+(path[0]==='/'?path:'/contents/'+path),Object.assign({cache:'no-store'},opt,{headers:{   // no-store : jamais une liste périmée (après suppression ou enregistrement)
     Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'}}));
   if(r.status===404)return null;
   if(!r.ok){let m='';try{m=(await r.json()).message;}catch(e){}
@@ -6211,6 +6211,34 @@ async function ghOpen(cfg,file){
   if(window.onPlanOpened)window.onPlanOpened(name);
   const el=document.getElementById('autosave');if(el)el.textContent='Plan « '+name+' » ouvert.';
   return name;
+}
+// historique : chaque enregistrement est un commit du dépôt ; on liste les dernières versions d'un plan et on peut en rouvrir une
+async function ghHistory(cfg,file){
+  const name=file.name.replace(/.json$/i,'');
+  ghShow('<h3>Versions de « '+ghEsc(name)+' »</h3><p>Lecture de l’historique…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
+  let list;
+  try{list=(await ghCall(cfg,'/commits?per_page=20&path='+encodeURIComponent('plans/'+file.name)))||[];}
+  catch(e){ghShow('<h3>Versions de « '+ghEsc(name)+' »</h3><p class="warn">Problème : '+ghEsc(e.message||e)+'</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');return;}
+  const fmt=d=>new Date(d).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  ghShow('<h3>Versions de « '+ghEsc(name)+' »</h3>'+(list.length
+    ?'<p>Choisis une version à rouvrir. Elle n’écrase rien tant que tu n’enregistres pas.</p><ul class="ghlist">'+list.map((c,i)=>'<li><button class="open" data-i="'+i+'"><span>'+fmt(c.commit.author.date)+(i===0?' (actuelle)':'')+'</span></button></li>').join('')+'</ul>'
+    :'<p>Aucune version trouvée.</p>')+
+    '<p class="warn" id="ghWarn" hidden></p><div class="dlgbtns"><button class="ghost left" data-a="back">Retour</button><button class="ghost" data-a="cancel">Fermer</button></div>');
+  ghDlg.querySelector('[data-a=back]').onclick=()=>githubDialog('open');
+  const warn=ghDlg.querySelector('#ghWarn');
+  ghDlg.querySelectorAll('button.open').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    try{
+      const c=list[+b.dataset.i];
+      const f=await ghCall(cfg,'plans/'+encodeURIComponent(file.name)+'?ref='+c.sha);
+      const j=JSON.parse(b64dec(f.content)),st=j&&j.state?j.state:j;
+      if(!st||!st.items)throw new Error('cette version n’est pas un plan du studio');
+      applyPlan(st);setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
+      if(window.markPlanDirty)window.markPlanDirty();
+      ghDlg.close();
+      const el=document.getElementById('autosave');if(el)el.textContent='Version du '+fmt(c.commit.author.date)+' de « '+name+' » rouverte : enregistre pour la garder.';
+    }catch(e){b.disabled=false;warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);}
+  });
 }
 const ghDlg=document.createElement('dialog');ghDlg.className='appdlg';document.body.appendChild(ghDlg);
 const ghEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -6265,7 +6293,7 @@ async function githubDialog(mode,known){   // known : liste déjà connue (aprè
     };
   }else{
     ghShow('<h3>'+title+'</h3>'+(files.length
-      ?'<ul class="ghlist">'+files.map((f,i)=>'<li><button class="open" data-i="'+i+'"><span>'+ghEsc(f.name.replace(/\.json$/i,''))+'</span><span class="d">'+Math.max(1,Math.round(f.size/1024))+' Ko</span></button><button class="del" data-i="'+i+'" title="Supprimer ce plan" aria-label="Supprimer ce plan">Supprimer</button></li>').join('')+'</ul>'
+      ?'<ul class="ghlist">'+files.map((f,i)=>'<li><button class="open" data-i="'+i+'"><span>'+ghEsc(f.name.replace(/\.json$/i,''))+'</span><span class="d">'+Math.max(1,Math.round(f.size/1024))+' Ko</span></button><button class="hist" data-i="'+i+'" title="Voir les versions précédentes de ce plan">Versions</button><button class="del" data-i="'+i+'" title="Supprimer ce plan" aria-label="Supprimer ce plan">Supprimer</button></li>').join('')+'</ul>'
       :'<p>Aucun plan enregistré pour l’instant. Utilise « Enregistrer sous » pour en créer un.</p>')+
       '<p class="warn" id="ghWarn" hidden></p>'+foot);
     const warn=ghDlg.querySelector('#ghWarn'),fail=e=>{warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);};
@@ -6273,6 +6301,7 @@ async function githubDialog(mode,known){   // known : liste déjà connue (aprè
       b.disabled=true;
       try{await ghOpen(cfg,files[+b.dataset.i]);ghDlg.close();}catch(e){b.disabled=false;fail(e);}
     });
+    ghDlg.querySelectorAll('button.hist').forEach(b=>b.onclick=()=>ghHistory(cfg,files[+b.dataset.i]));
     ghDlg.querySelectorAll('button.del').forEach(b=>b.onclick=async()=>{
       const f=files[+b.dataset.i],name=f.name.replace(/\.json$/i,'');
       if(b.dataset.c!=='1'){   // premier clic : demande de confirmation
@@ -6345,11 +6374,12 @@ if(desktop){
   const plansAcc=document.querySelector('details.acc[data-acc="plans"]');
   if(plansAcc){plansAcc.open=false;plansAcc.hidden=true;}   // dans l'application : menu Fichier (Ctrl+O, Ctrl+S)
   let curPath=null,curName='',dirty=false;
+  let recTimer=null,recWritten=false;   // copie de récupération (voir plus bas)
   // « modifié » = l'agencement diffère du dernier état ouvert ou enregistré (la vue seule ne compte pas)
   const viewless=()=>{const s=getState();delete s.view;return JSON.stringify(s);};
   let clean=null;const markClean=()=>{clean=viewless();};
   const baseName=p=>(p||'').split(/[\\/]/).pop().replace(/\.json$/i,'');
-  const syncTitle=()=>{desktop.setDocument({name:curName,path:curPath,dirty});if(window.setDocTitle)window.setDocTitle(curName,dirty);};
+  const syncTitle=()=>{if(!dirty)dropRecovery();desktop.setDocument({name:curName,path:curPath,dirty});if(window.setDocTitle)window.setDocTitle(curName,dirty);};
   const planData=name=>JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
   const showMsg=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
   // l'application a choisi le fichier (Enregistrer / Enregistrer sous) : la page y écrit le plan
@@ -6465,6 +6495,26 @@ if(desktop){
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
   const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
   markClean();
+  window.markPlanDirty=()=>{dirty=true;syncTitle();scheduleRecovery();};
+  // Copie de récupération : tant que le plan n'est pas enregistré, son état est gardé à part toutes les quelques secondes.
+  // Après une coupure de courant, l'application propose de le reprendre.
+  function writeRecovery(){recTimer=null;try{desktop.recoveryWrite({name:curName,path:curPath,savedAt:Date.now(),state:getState()});recWritten=true;}catch(e){}}
+  function scheduleRecovery(){if(!recTimer)recTimer=setTimeout(writeRecovery,4000);}
+  function dropRecovery(){clearTimeout(recTimer);recTimer=null;if(recWritten){recWritten=false;try{desktop.recoveryClear();}catch(e){}}}
+  const _save2=save;save=function(){_save2();if(dirty)scheduleRecovery();else dropRecovery();};
+  (async()=>{
+    let rec=null;try{rec=await desktop.recoveryGet();}catch(e){}
+    if(!rec||!rec.state||!rec.state.items)return;
+    const when=new Date(rec.savedAt).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+    showDlg('<h3>Plan non enregistré retrouvé</h3><p>Une copie'+(rec.name?' du plan « '+esc(rec.name)+' »':'')+' a été gardée le '+esc(when)+', mais n’a pas été enregistrée (arrêt brutal ou fermeture sans enregistrer).</p>'+
+      '<div class="dlgbtns"><button class="ghost" data-a="drop">Ignorer</button><button data-a="ok" aria-pressed="true">Reprendre cette copie</button></div>');
+    dlg.querySelector('[data-a=drop]').onclick=()=>{closeDlg();desktop.recoveryClear();};
+    dlg.querySelector('[data-a=ok]').onclick=()=>{
+      closeDlg();applyPlan(rec.state);curPath=rec.path||null;curName=rec.name||'';
+      dirty=true;recWritten=true;syncTitle();scheduleRecovery();
+      showMsg('Copie reprise'+(curName?' (« '+curName+' »)':'')+' : enregistre pour la garder.');
+    };
+  })();
   // la liste des plans gardés dans l'application alimente le sous-menu du menu Fichier
   const _render=renderPlans;renderPlans=function(list){_render(list);desktop.setPlans(list.map(p=>({id:p.id,name:p.name||'Sans nom'})));};
   renderPlans(plansCache);

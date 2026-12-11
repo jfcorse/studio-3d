@@ -173,12 +173,31 @@ ipcMain.handle('plan:browse', async (_, { mode, name }) => {
   }
 });
 
+// Écriture sûre : le contenu va d'abord dans un fichier temporaire (vidé sur le disque), puis il remplace le plan d'un coup.
+// Une coupure de courant en cours d'écriture laisse donc l'ancien plan intact.
+async function writeAtomic(file, data) {
+  const tmp = file + '.tmp';
+  const fh = await fsp.open(tmp, 'w');
+  try { await fh.writeFile(data); await fh.sync(); } finally { await fh.close(); }
+  await fsp.rename(tmp, file);
+}
+
+// Copie de récupération : l'état non enregistré est gardé à part, pour être proposé après un arrêt brutal.
+const RECOVERY_FILE = path.join(app.getPath('userData'), 'recuperation.json');
+ipcMain.handle('recovery:write', async (_, rec) => {
+  try { await writeAtomic(RECOVERY_FILE, JSON.stringify(rec)); return true; } catch (e) { log('récupération : erreur', e.message); return false; }
+});
+ipcMain.handle('recovery:get', async () => {
+  try { return JSON.parse(await fsp.readFile(RECOVERY_FILE, 'utf8')); } catch (e) { return null; }
+});
+ipcMain.handle('recovery:clear', async () => { await fsp.unlink(RECOVERY_FILE).catch(() => {}); return true; });
+
 // la page envoie le contenu du plan : on l'écrit dans le fichier choisi
 ipcMain.handle('plan:write', async (_, { path: file, data }) => {
   log('écriture', file);
   try {
     await withTimeout(fsp.mkdir(path.dirname(file), { recursive: true }), 5000, 'Création du dossier ' + path.dirname(file));
-    await withTimeout(fsp.writeFile(file, data), 10000, 'Écriture de ' + file);
+    await withTimeout(writeAtomic(file, data), 10000, 'Écriture de ' + file);
     addRecent(file);
     log('écrit');
     return { path: file };
