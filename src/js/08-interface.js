@@ -20,7 +20,9 @@ const NEWS=[
     'Escaliers droit, quart tournant, demi-tournant et hélicoïdal, avec hauteur, contremarches et rampe réglables.',
     'Spots encastrés : nombre de spots réglable.',
     'Les meubles se retournent dos au mur quand on les colle, ne s’imbriquent plus et les chaises rentrent sous les tables.',
-    'Murs : les couleurs et finitions d’une pièce sont conservées quand un nouveau tracé la découpe.']},
+    'Murs : les couleurs et finitions d’une pièce sont conservées quand un nouveau tracé la découpe.',
+    'Étages : chaque niveau a ses murs, pièces, portes et meubles ; barre de niveaux dans la vue 3D et dans le Plan 2D, gestion dans l’onglet Structure (hauteur sous plafond par niveau, copie des murs).',
+    'Le plancher de l’étage s’ouvre au-dessus d’un escalier, et la Promenade permet de monter et descendre les escaliers.']},
   {id:4,date:'11 décembre 2026',t:'Finitions des murs',l:[
     'Matière des murs de chaque pièce : peinture, brique, lambris ou faïence (teintées par la couleur choisie).',
     'Plinthes au bas des murs, avec leur couleur, interrompues par les portes.',
@@ -419,7 +421,7 @@ const KITCHEN=new Set(['kfurn','combi','washer','shelf','cshelf','ac','kwin2']),
 const roomOf=it=>it.gen?'furn':it.deco?'ext':KITCHEN.has(it.id)?'kitchen':BATH.has(it.id)?'bath':'main';
 const SHOWABLE=new Set(['bed','sofa','table','wardrobe','fan','plant','fire','coffee','shelf','art1','art2','art3']);
 const showKey=it=>it.id.startsWith('chair')?'chairs':SHOWABLE.has(it.id)?it.id:null;
-function allItems(){if(house.on)return furnItems.slice();return[...items,armItem,bathDoorItem,showerItem,kWin2Item,...decor].filter(Boolean);}
+function allItems(){if(house.on)return furnItems.filter(i=>i.lv===house.cur);return[...items,armItem,bathDoorItem,showerItem,kWin2Item,...decor].filter(Boolean);}
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const EYE='<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const EYE_OFF='<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.7M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.2M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/></svg>';
@@ -756,6 +758,32 @@ window.addEventListener('keydown',e=>{
   fI.addEventListener('input',()=>{const it=selected;if(!it||!it.gen)return;it.f.i=+fI.value;fIp.textContent=fI.value+' %';furnLightApply(it);});
   fI.addEventListener('change',()=>save());
   fLT.addEventListener('click',e=>{const b=e.target.closest('[data-lt]'),it=selected;if(!b||!it||!it.gen)return;it.f.lt=+b.dataset.lt;showSel(it);save();});
+  // niveaux : barre dans la vue 3D et gestion dans l'onglet Structure
+  const lvBar=document.createElement('div');lvBar.className='lvbar';lvBar.setAttribute('role','group');lvBar.setAttribute('aria-label','Niveaux');
+  document.getElementById('viewport').appendChild(lvBar);lvRegister(lvBar);
+  const cStruct=document.createElement('div');cStruct.id='cStruct';
+  document.querySelector('.pane[data-pane=build] .pbody').prepend(cStruct);
+  function renderCStruct(){
+    if(!house.on)return;
+    let h='<h3>Niveaux</h3><p class="note">Chaque niveau a ses murs, ses pièces, ses portes et ses meubles. Les escaliers posés au niveau du dessous ouvrent le plancher du niveau suivant.</p>';
+    h+=house.levels.map((L,i)=>'<div class="cfroom"><h4><input type="text" class="lvname" data-i="'+i+'" value="'+esc(L.n)+'" maxlength="40" aria-label="Nom du niveau"> <small>altitude '+Math.round(elevOf(i)*100)+' cm</small></h4>'+
+      '<label class="lvh">Hauteur sous plafond (cm)<input type="number" data-lc="'+i+'" min="200" max="500" step="5" value="'+Math.round(L.ceil*100)+'" inputmode="numeric"></label>'+
+      '<div class="lact"><button type="button" data-lg="'+i+'"'+(i===house.cur?' disabled':'')+'>'+(i===house.cur?'Niveau affiché':'Afficher ce niveau')+'</button>'+(house.levels.length>1?'<button type="button" data-ld="'+i+'">Supprimer</button>':'')+'</div></div>').join('');
+    h+='<div class="lact"><button type="button" data-la="new"'+(house.levels.length>=6?' disabled':'')+'>Ajouter un étage vide</button><button type="button" data-la="copy"'+(house.levels.length>=6?' disabled':'')+'>Ajouter un étage (copie des murs du niveau affiché)</button></div>';
+    h+='<p class="note">Épaisseur du plancher entre deux niveaux : '+Math.round(SLAB*100)+' cm. Les hauteurs des murs se règlent dans le Plan 2D.</p>';
+    cStruct.innerHTML=h;
+  }
+  cStruct.addEventListener('click',e=>{
+    const g=e.target.closest('[data-lg]'),d=e.target.closest('[data-ld]'),a=e.target.closest('[data-la]');
+    if(g)lvGo(+g.dataset.lg);else if(d)lvDel(+d.dataset.ld);else if(a)lvAdd(a.dataset.la==='copy');
+  });
+  cStruct.addEventListener('change',e=>{
+    const n=e.target.closest('.lvname'),c=e.target.closest('[data-lc]');
+    if(n){const i=+n.dataset.i;house.levels[i].n=n.value.trim().slice(0,40)||('Étage '+i);save();window.lvRefresh();renderCStruct();}
+    else if(c){const i=+c.dataset.lc;let v=parseFloat(c.value);if(isNaN(v))v=house.levels[i].ceil*100;house.levels[i].ceil=Math.min(5,Math.max(2,v/100));houseApply(false);furnSync();if(window.heRender)window.heRender();save();renderCStruct();}
+  });
+  const _lvr=window.lvRefresh;window.lvRefresh=function(){_lvr();renderCStruct();};
+  renderCStruct();
   // options propres au modèle (ex. cuisine modulaire) : champs construits à la sélection
   const fOpts=document.createElement('div');fOpts.id='furnOpts';fOpts.className='sizes on';fOpts.style.marginTop='12px';fLight.before(fOpts);
   function renderFurnOpts(it){
@@ -795,7 +823,7 @@ window.addEventListener('keydown',e=>{
   };
   window.furnList=function(q){
     const by=new Map();
-    furnItems.filter(it=>!q||norm(it.name).includes(q)).forEach(it=>{const r=furnRoomOf(it),k=r?r.n:'Hors des pièces';if(!by.has(k))by.set(k,[]);by.get(k).push(it);});
+    furnItems.filter(it=>it.lv===house.cur&&(!q||norm(it.name).includes(q))).forEach(it=>{const r=furnRoomOf(it),k=r?r.n:'Hors des pièces';if(!by.has(k))by.set(k,[]);by.get(k).push(it);});
     let html='';
     by.forEach((its,label)=>{html+='<div class="oroom"><span>'+esc(label)+'</span></div>'+its.map(objRow).join('');});
     return html||'<p class="oempty">'+(q?'Aucun objet ne correspond à « '+esc(search.value.trim())+' ».':'Aucun meuble pour l’instant : choisis un modèle ci-dessus.')+'</p>';
@@ -806,7 +834,7 @@ window.addEventListener('keydown',e=>{
   const cFinish=document.createElement('div');cFinish.id='cFinish';pbF.prepend(cFinish);
   const roomName=it=>{const r=furnRoomOf(it);return r?r.n:'Hors des pièces';};
   function renderCLights(){
-    const fx=furnItems.filter(it=>FURN_KINDS[it.f.k].li);
+    const fx=furnItems.filter(it=>it.lv===house.cur&&FURN_KINDS[it.f.k].li);
     let h='<h3>Luminaires du plan</h3>';
     if(!fx.length)h+='<p class="note">Aucun luminaire pour l’instant. Ajoute-en depuis l’onglet Objets (catégorie Luminaires), ou place un plafonnier dans chaque pièce.</p>';
     else h+='<p class="note">Clique sur un luminaire pour l’allumer ou l’éteindre ; le curseur règle son intensité. Pour le jour et la nuit, utilise « Lumière du jour » plus bas.</p>';
@@ -824,13 +852,13 @@ window.addEventListener('keydown',e=>{
     const a=e.target.closest('[data-la]');if(!a)return;
     if(a.dataset.la==='plaf'){
       house.rooms.forEach(r=>{
-        if(furnItems.some(it=>it.f.k==='ceil'&&furnRoomOf(it)===r))return;
+        if(furnItems.some(it=>it.lv===house.cur&&it.f.k==='ceil'&&furnRoomOf(it)===r))return;
         let cx=0,cz=0;r.pts.forEach(p=>{cx+=p[0];cz+=p[1];});cx/=r.pts.length;cz/=r.pts.length;
         if(!houseInPoly(cx,cz,r.pts)){const xs=r.pts.map(p=>p[0]),zs=r.pts.map(p=>p[1]);cx=(Math.min(...xs)+Math.max(...xs))/2;cz=(Math.min(...zs)+Math.max(...zs))/2;}
         furnAdd('ceil',{x:cx,z:cz});
       });
       select(null);
-    }else{const on=a.dataset.la==='on';furnItems.forEach(it=>{if(FURN_KINDS[it.f.k].li){it.f.on=on;furnLightApply(it);}});save();renderCLights();}
+    }else{const on=a.dataset.la==='on';furnItems.forEach(it=>{if(it.lv===house.cur&&FURN_KINDS[it.f.k].li){it.f.on=on;furnLightApply(it);}});save();renderCLights();}
   });
   cLights.addEventListener('input',e=>{
     const r=e.target.closest('[data-li]');if(!r)return;

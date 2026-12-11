@@ -68,6 +68,19 @@ app.whenReady().then(async () => {
     check('chaque meuble du catalogue s’ajoute sans erreur (' + added + ' modèles)', problems.length === before, problems.slice(before).join(' | '));
     await run("document.querySelectorAll('dialog[open]').forEach(d=>d.close())");
 
+    // niveaux : on ajoute un étage, on y revient, on supprime
+    check('la barre des niveaux propose un seul niveau au départ', await run("document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis)').length") === 1);
+    await run("document.querySelector('.lvbar .add').click()");
+    await sleep(600);
+    check('« + Étage » crée un deuxième niveau et l’affiche', await run("(()=>{const c=[...document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis)')];return c.length===2&&c[1].getAttribute('aria-pressed')==='true'})()"));
+    await run("document.querySelector('.lvbar .lvchip').click()");
+    await sleep(400);
+    check('on revient au rez-de-chaussée', await run("document.querySelector('.lvbar .lvchip').getAttribute('aria-pressed')==='true'"));
+    const errs = problems.length;
+    await run("[...document.querySelectorAll('#furnCat [data-fk]')].slice(0,5).forEach(x=>x.click())");
+    await sleep(500);
+    check('ajouter des meubles après un changement de niveau ne produit pas d’erreur', problems.length === errs, problems.slice(errs).join(' | '));
+
     // Aide > Nouveautés
     await run("studioApp.__trigger('news')");
     await sleep(200);

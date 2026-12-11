@@ -4,25 +4,86 @@
    - ops   : ouvertures {id,w (mur),d (distance du centre depuis le début du mur),ow,oh,sill,k:'door'|'window'|'french'}
    - rooms : pièces {id,n,c (couleur du sol),pts:[[x,z],…]}
    Le studio d'origine reste intact : on le masque (legacyRoot) quand un plan personnalisé est actif. */
-const house={on:false,walls:[],ops:[],rooms:[],furn:[],seq:1,ceil:2.5};
+const SLAB=0.2;   // épaisseur du plancher entre deux niveaux (m)
+const mkLevel=(n,ceil)=>({n,ceil:ceil||2.5,walls:[],ops:[],rooms:[],furn:[]});
+// Un plan a un ou plusieurs niveaux (étages). house.walls, .ops, .rooms, .furn et .ceil désignent toujours ceux du niveau actif (house.cur) :
+// tout le code d'édition reste donc inchangé. house.vis : afficher aussi les niveaux au-dessus du niveau actif.
+const house={on:false,seq:1,levels:[mkLevel('Rez-de-chaussée')],cur:0,vis:false,
+  get walls(){return this.levels[this.cur].walls;},set walls(v){this.levels[this.cur].walls=v;},
+  get ops(){return this.levels[this.cur].ops;},set ops(v){this.levels[this.cur].ops=v;},
+  get rooms(){return this.levels[this.cur].rooms;},set rooms(v){this.levels[this.cur].rooms=v;},
+  get furn(){return this.levels[this.cur].furn;},set furn(v){this.levels[this.cur].furn=v;},
+  get ceil(){return this.levels[this.cur].ceil;},set ceil(v){this.levels[this.cur].ceil=v;},
+  toJSON(){return{on:this.on,seq:this.seq,cur:this.cur,levels:this.levels};}};
+const elevOf=i=>{let e=0;for(let j=0;j<i&&j<house.levels.length;j++)e+=house.levels[j].ceil+SLAB;return e;};   // altitude du sol du niveau i
+const houseTop=()=>elevOf(house.levels.length-1)+house.levels[house.levels.length-1].ceil;
+function withLevel(i,fn){const c=house.cur;house.cur=i;try{return fn();}finally{house.cur=c;}}
 const houseId=()=>'h'+(house.seq++);
 function houseLoad(h){
-  house.on=false;house.walls=[];house.ops=[];house.rooms=[];house.furn=[];house.seq=1;house.ceil=2.5;
+  house.on=false;house.seq=1;house.levels=[];house.cur=0;house.vis=false;
   if(h&&typeof h==='object'){
     const cl=(v,a,b,d)=>isFinite(v)?Math.min(b,Math.max(a,+v)):d;
-    house.on=!!h.on;house.ceil=cl(h.ceil,2,5,2.5);house.seq=Math.max(1,Math.floor(+h.seq)||1);
-    (h.walls||[]).forEach(w=>{if(w&&[w.x1,w.z1,w.x2,w.z2].every(isFinite))house.walls.push({id:String(w.id),x1:+w.x1,z1:+w.z1,x2:+w.x2,z2:+w.z2,t:cl(w.t,0.03,0.6,0.1),h:cl(w.h,0.5,6,2.5),rm:Array.isArray(w.rm)?w.rm.map(String):[]});});
-    (h.ops||[]).forEach(o=>{if(o&&house.walls.some(w=>w.id===String(o.w)))house.ops.push({id:String(o.id),w:String(o.w),d:cl(o.d,0,50,1),ow:cl(o.ow,0.3,5,0.9),oh:cl(o.oh,0.3,3,2.04),sill:cl(o.sill,0,2.5,0),k:['door','window','french'].includes(o.k)?o.k:'door',n:String(o.n||'').slice(0,40),fl:o.fl?1:0,hg:o.hg?1:0});});
-    (h.furn||[]).forEach(q=>{
+    house.on=!!h.on;house.seq=Math.max(1,Math.floor(+h.seq)||1);
+    const srcs=Array.isArray(h.levels)&&h.levels.length?h.levels.slice(0,6):[h];   // ancien format : un seul niveau à la racine
+    srcs.forEach((s,li)=>{
+    if(!s||typeof s!=='object')s={};
+    house.levels.push(mkLevel(String(s.n||(li?'Étage '+li:'Rez-de-chaussée')).slice(0,40),cl(s.ceil,2,5,2.5)));house.cur=li;
+    (s.walls||[]).forEach(w=>{if(w&&[w.x1,w.z1,w.x2,w.z2].every(isFinite))house.walls.push({id:String(w.id),x1:+w.x1,z1:+w.z1,x2:+w.x2,z2:+w.z2,t:cl(w.t,0.03,0.6,0.1),h:cl(w.h,0.5,6,2.5),rm:Array.isArray(w.rm)?w.rm.map(String):[]});});
+    (s.ops||[]).forEach(o=>{if(o&&house.walls.some(w=>w.id===String(o.w)))house.ops.push({id:String(o.id),w:String(o.w),d:cl(o.d,0,50,1),ow:cl(o.ow,0.3,5,0.9),oh:cl(o.oh,0.3,3,2.04),sill:cl(o.sill,0,2.5,0),k:['door','window','french'].includes(o.k)?o.k:'door',n:String(o.n||'').slice(0,40),fl:o.fl?1:0,hg:o.hg?1:0});});
+    (s.furn||[]).forEach(q=>{
       const K=q&&FURN_KINDS[q.k];if(!K||![q.x,q.z].every(isFinite))return;
       const Lm=K.lim;
       house.furn.push({id:String(q.id),k:q.k,n:String(q.n||'').slice(0,40),x:+q.x,z:+q.z,r:isFinite(q.r)?+q.r:0,w:cl(q.w,Lm[0],Lm[1],K.w),d:cl(q.d,Lm[2],Lm[3],K.d),h:cl(q.h,Lm[4],Lm[5],K.h),c:FURN_RE.test(q.c)?q.c:K.c,c2:FURN_RE.test(q.c2)?q.c2:K.c2,y:cl(q.y,0,2.8,K.y||0),on:q.on!==false,i:cl(q.i,5,100,100),lt:[0,1,2].includes(q.lt)?q.lt:0,o:K.opts?cleanOpts(K,q.o):undefined});
     });
-    (h.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
+    (s.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
+    });
+    house.cur=Math.max(0,Math.min(house.levels.length-1,Math.floor(+h.cur)||0));
   }
+  if(!house.levels.length){house.levels=[mkLevel('Rez-de-chaussée')];house.cur=0;}
   houseApply(false);furnSync();
+  if(window.lvRefresh)window.lvRefresh();
   if(window.heRender)window.heRender();
 }
+/* ---- niveaux ---- */
+function lvGo(i,force){
+  i=Math.max(0,Math.min(house.levels.length-1,i));if(i===house.cur&&!force)return;
+  furnPull();house.cur=i;select(null);
+  houseApply(false);furnSync();
+  if(window.heRender)window.heRender();
+  if(window.lvRefresh)window.lvRefresh();
+  save();
+}
+function lvAdd(copy){
+  if(house.levels.length>=6)return false;
+  furnPull();
+  const base=house.levels[house.cur],L=mkLevel('Étage '+house.levels.length,base.ceil);
+  if(copy){   // murs, pièces et ouvertures du niveau actif (identifiants renouvelés) ; pas le mobilier
+    const map=new Map(),nid=o=>{if(!map.has(o))map.set(o,houseId());return map.get(o);};
+    base.walls.forEach(w=>L.walls.push(Object.assign({},w,{id:nid(w.id),rm:w.rm.map(nid)})));
+    base.rooms.forEach(r=>{const c=JSON.parse(JSON.stringify(r));c.id=nid(r.id);if(c.ww){const n={};Object.keys(c.ww).forEach(k=>{n[nid(k)]=c.ww[k];});c.ww=n;}L.rooms.push(c);});
+    base.ops.forEach(o=>L.ops.push(Object.assign({},o,{id:nid(o.id),w:nid(o.w)})));
+  }
+  house.levels.push(L);lvGo(house.levels.length-1,true);return true;
+}
+function lvDel(i){
+  if(house.levels.length<2||!house.levels[i])return false;
+  if(!window.confirm('Supprimer « '+house.levels[i].n+' » avec ses murs, pièces et meubles ?'))return false;
+  furnPull();house.levels.splice(i,1);
+  house.cur=Math.max(0,Math.min(house.levels.length-1,i<house.cur?house.cur-1:house.cur));
+  lvGo(house.cur,true);return true;
+}
+function lvVis(v){house.vis=!!v;houseApply(false);if(window.lvRefresh)window.lvRefresh();}
+// pastilles de choix du niveau (barre 3D et en-tête du plan 2D)
+const lvBoxes=[];
+function lvChips(box){
+  box.innerHTML='';
+  const mkb=(txt,cls,fn,title)=>{const b=document.createElement('button');b.type='button';b.className='lvchip '+(cls||'');b.textContent=txt;if(title)b.title=title;b.addEventListener('click',fn);box.appendChild(b);return b;};
+  house.levels.forEach((L,i)=>{const b=mkb(L.n,'',()=>lvGo(i));b.setAttribute('aria-pressed',String(i===house.cur));});
+  if(house.levels.length<6)mkb('+ Étage','add',()=>lvAdd(false),'Ajouter un étage vide au-dessus');
+  if(house.levels.length>1){const b=mkb(house.vis?'Tout voir':'Niveau actif','vis',()=>lvVis(!house.vis),'Afficher ou masquer les niveaux au-dessus du niveau actif');b.setAttribute('aria-pressed',String(house.vis));}
+}
+window.lvRegister=box=>{lvBoxes.push(box);lvChips(box);};
+window.lvRefresh=()=>lvBoxes.forEach(lvChips);
 const houseG=new THREE.Group();houseG.visible=false;scene.add(houseG);
 const legacyRoot=new THREE.Group();scene.add(legacyRoot);
 scene.children.slice().forEach(c=>{if(c===legacyRoot||c===houseG||c===selBox||c===dimG||c.isLight||c===sun.target)return;legacyRoot.add(c);});
@@ -109,19 +170,43 @@ function wallTex(kind){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.userData={size};
   return wallTexCache[kind]=t;
 }
+// emprises des escaliers du niveau d'en dessous qui montent jusqu'à ce niveau : le plancher y est ouvert
+function stairHoles(li){
+  if(li<1)return[];
+  const lo=house.levels[li-1],need=lo.ceil+SLAB-0.2,out=[];
+  lo.furn.forEach(f=>{
+    const K=FURN_KINDS[f.k];if(!K||K.g!=='Escaliers'||f.h<need)return;
+    const c=Math.cos(f.r),s=Math.sin(f.r);
+    out.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const lx=a*f.w/2,lz=b*f.d/2;return[f.x+lx*c+lz*s,f.z-lx*s+lz*c];}));
+  });
+  return out;
+}
 function houseBuild(){
   while(houseG.children.length){const c=houseG.children.pop();c.traverse(m=>{if(m.geometry)m.geometry.dispose();});}
   houseRT.length=0;
-  house.rooms.forEach(r=>{
-    const g=new THREE.ShapeGeometry(new THREE.Shape(r.pts.map(p=>new THREE.Vector2(p[0],p[1]))));
-    g.rotateX(Math.PI/2);
-    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:r.c,roughness:r.f==='tile'?0.45:r.f==='wood'?0.6:0.85,side:THREE.DoubleSide,map:floorTex(r.f)}));
-    m.position.y=0.002;m.receiveShadow=true;houseG.add(m);
-  });
   const b=houseBounds(),cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+  house.levels.forEach((L,li)=>{if(li>house.cur&&!house.vis)return;const lg=new THREE.Group();lg.position.y=elevOf(li);houseG.add(lg);withLevel(li,()=>houseBuildLevel(li,lg,cx,cz));});
+  furnItems.forEach(furnLift);   // la hauteur des murs a pu changer : les luminaires de plafond suivent
+  sun.target.position.set(cx,0,cz);
+  const R=Math.max(b.x1-b.x0,b.z1-b.z0)*0.75+2;
+  Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R});sun.shadow.camera.updateProjectionMatrix();
+}
+function houseBuildLevel(li,lg,cx,cz){
+  const holes=stairHoles(li);
+  house.rooms.forEach(r=>{
+    const shape=new THREE.Shape(r.pts.map(p=>new THREE.Vector2(p[0],p[1])));
+    if(li>0)holes.forEach(h=>{if(h.every(p=>houseInPoly(p[0],p[1],r.pts)))shape.holes.push(new THREE.Path(h.map(p=>new THREE.Vector2(p[0],p[1]))));});
+    const fm=new THREE.MeshStandardMaterial({color:r.c,roughness:r.f==='tile'?0.45:r.f==='wood'?0.6:0.85,side:THREE.DoubleSide,map:floorTex(r.f)});
+    let m;
+    if(li>0){   // plancher d'étage : une dalle épaisse
+      const g=new THREE.ExtrudeGeometry(shape,{depth:SLAB,bevelEnabled:false});g.rotateX(Math.PI/2);
+      m=new THREE.Mesh(g,[fm,new THREE.MeshStandardMaterial({color:0xe9e4da,roughness:0.9,side:THREE.DoubleSide})]);m.castShadow=true;
+    }else m=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),fm);
+    m.position.y=0.002;m.receiveShadow=true;lg.add(m);
+  });
   house.walls.forEach(w=>{
     const dx=w.x2-w.x1,dz=w.z2-w.z1,L=Math.hypot(dx,dz);if(L<0.02)return;
-    const g=new THREE.Group();g.position.set(w.x1,0,w.z1);g.rotation.y=-Math.atan2(dz,dx);houseG.add(g);
+    const g=new THREE.Group();g.position.set(w.x1,0,w.z1);g.rotation.y=-Math.atan2(dz,dx);lg.add(g);
     const mf=HM.frame.clone(),md=HM.door.clone(),mg=HM.glass.clone();
     const bx=(m,u0,u1,v0,v1,z0,z1)=>{
       if(u1-u0<1e-4||v1-v0<1e-4)return;
@@ -181,10 +266,6 @@ function houseBuild(){
     let nx=-dz/L,nz=dx/L;if(nx*((w.x1+w.x2)/2-cx)+nz*((w.z1+w.z2)/2-cz)<0){nx=-nx;nz=-nz;}
     houseRT.push({mats:[...wmats.values(),mf,md],gl:mg,n:new THREE.Vector2(nx,nz),op:1});
   });
-  furnItems.forEach(furnLift);   // la hauteur des murs a pu changer : les luminaires de plafond suivent
-  sun.target.position.set(cx,0,cz);
-  const R=Math.max(b.x1-b.x0,b.z1-b.z0)*0.75+2;
-  Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R});sun.shadow.camera.updateProjectionMatrix();
 }
 const hDir=new THREE.Vector2();
 function houseTick(dt){
@@ -199,7 +280,7 @@ function houseTick(dt){
     w.gl.opacity=Math.min(0.3,w.op);
   });
 }
-function houseNav(){const b=hBounds;return{x0:b.x0-1.5,x1:b.x1+1.5,y0:0,y1:4,z0:b.z0-1.5,z1:b.z1+1.5};}
+function houseNav(){const b=hBounds;return{x0:b.x0-1.5,x1:b.x1+1.5,y0:0,y1:Math.max(4,houseTop()+1.5),z0:b.z0-1.5,z1:b.z1+1.5};}
 function houseFrame(){
   const b=houseBounds(),size=Math.max(b.x1-b.x0,b.z1-b.z0);
   controls.maxDistance=Math.max(16,size*3);
@@ -221,7 +302,57 @@ function houseInPoly(x,z,pts){
   }
   return c;
 }
-function houseCanWalk(x,z){
+// altitude (au-dessus du pied de l'escalier) en un point local (lx,lz) d'un escalier, selon sa forme ; null hors des marches.
+// cy : altitude actuelle de qui marche, pour choisir le bon tour d'un escalier hélicoïdal.
+function stairY(f,lx,lz,cy){
+  const O=furnOpts(f),sh=O.sh,mir=O.dr===1,w=f.w,d=f.d,h=f.h,n=Math.max(4,Math.round(h/0.18)),r=h/n;
+  if(Math.abs(lx)>w/2||Math.abs(lz)>d/2)return null;
+  if(sh===0)return(d/2-lz)/d*h;
+  if(sh===3){
+    const R=Math.min(w,d)/2,rho=Math.hypot(lx,lz),da=Math.PI/6;
+    if(rho>R||rho<Math.max(0.06,R*0.1))return null;
+    const th=((Math.atan2((mir?-1:1)*lx,lz)%(2*Math.PI))+2*Math.PI)%(2*Math.PI);let best=null;
+    for(let k=0;k<3;k++){const i=Math.floor((th+2*Math.PI*k)/da);if(i>=n)break;const y=(i+1)*r;if(best===null||Math.abs(y-cy)<Math.abs(best-cy))best=y;}
+    return best;
+  }
+  const sw=Math.min(O.sw/100,sh===2?w*0.45:w*0.6,d*0.6),nt=n-1;
+  if(mir)lx=-lx;
+  if(sh===1){
+    const L1=d-sw,L2=w-sw,n1=Math.max(1,Math.min(nt-1,Math.round(nt*L1/(L1+L2)))),n2=nt-n1,top=(n1+1)*r;
+    if(lx>=w/2-sw){return lz>-d/2+sw?(d/2-lz)/L1*n1*r:top;}
+    return lz<=-d/2+sw?top+(w/2-sw-lx)/L2*n2*r:null;
+  }
+  const n1=Math.ceil(nt/2),n2=nt-n1,top=(n1+1)*r,L=d-sw;
+  if(lz<=-d/2+sw)return top;
+  if(lx>=w/2-sw)return(d/2-lz)/L*n1*r;
+  if(lx<=-w/2+sw)return top+(lz+d/2-sw)/L*n2*r;
+  return null;
+}
+const stairsAt=(lv,x,z)=>{
+  const out=[];
+  house.levels[lv].furn.forEach(f=>{
+    const K=FURN_KINDS[f.k];if(!K||K.g!=='Escaliers')return;
+    const c=Math.cos(f.r),s=Math.sin(f.r),dx=x-f.x,dz=z-f.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
+    if(Math.abs(lx)<=f.w/2&&Math.abs(lz)<=f.d/2)out.push({f,lx,lz});
+  });
+  return out;
+};
+// altitude du sol en (x,z) pour qui marche au niveau lv, actuellement à l'altitude cy ; null : on ne peut pas y aller
+// (une marche de plus de 45 cm, ou le vide d'une trémie, bloque)
+function houseGround(x,z,lv,cy){
+  const el=elevOf(lv),cands=[];let hole=false;
+  stairsAt(lv,x,z).forEach(q=>{const y=stairY(q.f,q.lx,q.lz,cy-el);if(y!==null)cands.push(el+y);});
+  if(lv>0){
+    const lo=elevOf(lv-1),need=house.levels[lv-1].ceil+SLAB-0.2;
+    stairsAt(lv-1,x,z).forEach(q=>{if(q.f.h<need)return;hole=true;const y=stairY(q.f,q.lx,q.lz,cy-lo);if(y!==null)cands.push(lo+y);});
+  }
+  if(!hole)cands.push(el);
+  let best=null;
+  cands.forEach(y=>{if(Math.abs(y-cy)<=0.45&&(best===null||Math.abs(y-cy)<Math.abs(best-cy)))best=y;});
+  return best;
+}
+function houseCanWalk(x,z,lv){
+  if(lv!==undefined&&lv!==house.cur)return withLevel(lv,()=>houseCanWalk(x,z));
   if(!house.rooms.some(r=>houseInPoly(x,z,r.pts)))return false;
   const r=0.18;
   for(const w of house.walls){
@@ -316,6 +447,15 @@ body.custom .pane[data-pane=lights] .customnote,body.custom .pane[data-pane=fini
 .cfsw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;align-items:center}
 .cfsw button{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--line-strong)}
 .cfsw input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:transparent;cursor:pointer}
+body.custom .pane[data-pane=build] .pbody{display:block}body.custom .pane[data-pane=build] .pbody>.group,body.custom .pane[data-pane=build] .customnote{display:none}
+#cStruct{display:none;padding:10px 14px}body.custom #cStruct{display:block}
+#cStruct h3{margin:4px 0 6px}#cStruct .lvname{font:inherit;font-weight:600;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:5px;padding:2px 4px;width:60%}#cStruct .lvname:focus{border-color:var(--line-strong);background:var(--surface)}
+#cStruct .lvh{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:0 0 8px}#cStruct .lvh input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:5px 8px}
+#cStruct .lact{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cStruct .lact button{font-size:12.5px;padding:5px 9px;min-height:30px}
+.lvbar{position:absolute;left:12px;bottom:12px;z-index:6;display:none;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px)}body.custom .lvbar{display:flex}
+.lvchip{font:inherit;font-size:12.5px;padding:5px 11px;min-height:30px;border-radius:15px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.lvchip[aria-pressed=true]:not(.vis){background:var(--accent);border-color:var(--accent);color:#fff}.lvchip.add,.lvchip.vis{border-style:dashed;color:var(--muted)}
+#hOv .eh .lvchip{min-height:28px;background:#fff;color:#2b3a40;border-color:#c3ccd0}#hOv .eh .lvchip[aria-pressed=true]:not(.vis){background:#2f6f73;border-color:#2f6f73;color:#fff}#hOv .eh .lvchip.add,#hOv .eh .lvchip.vis{color:#5a6b71}#hOv .lvbox{display:flex;gap:6px;flex-wrap:wrap}
 body.custom .pane .customnote{display:block;margin:16px;padding:12px 14px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--muted);font-size:13px;line-height:1.45}
 `;
 document.head.appendChild(css);
@@ -326,6 +466,7 @@ he('h2',{},head,'Plan 2D');
 const mk=(txt,fn,cls)=>{const b=he('button',{class:'hb '+(cls||''),type:'button'},head,txt);b.addEventListener('click',fn);return b;};
 const snapB=mk('Aimantation : oui',()=>{st.snap=!st.snap;snapB.textContent='Aimantation : '+(st.snap?'oui':'non');});
 mk('Recentrer',()=>fit());
+const lv2=he('div',{class:'lvbox'},head);lvRegister(lv2);
 he('span',{style:'flex:1'},head);
 mk('Plan 3D',()=>close(),'pri');
 const body=he('div',{class:'eb'},ov);
@@ -527,6 +668,11 @@ function renderMain(){
   if(!st.view)return;
   drawGrid();
   const fs=pxm()*13;
+  if(house.cur>0)withLevel(house.cur-1,()=>{   // niveau du dessous en filigrane : murs et escaliers, pour s'aligner
+    house.walls.forEach(w=>ce('polygon',{points:wallPoly(w),fill:'#b7c2c6','fill-opacity':0.55,stroke:'none','pointer-events':'none'},gMain));
+    house.furn.forEach(q=>{const K=FURN_KINDS[q.k];if(!K||K.g!=='Escaliers')return;const c=Math.cos(q.r),s=Math.sin(q.r);
+      ce('polygon',{points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[q.x+a*q.w/2*c+b*q.d/2*s,q.z-a*q.w/2*s+b*q.d/2*c].join(',')).join(' '),fill:'none',stroke:'#7a8a90','stroke-width':pxm()*1.6,'stroke-dasharray':pxm()*6+' '+pxm()*4,'pointer-events':'none'},gMain);});
+  });
   house.rooms.forEach(r=>{
     const sel=st.sel&&st.sel.k==='r'&&st.sel.id===r.id;
     const p=ce('polygon',{points:r.pts.map(q=>q.join(',')).join(' '),fill:r.c,'fill-opacity':0.85,stroke:sel?'#2f6f73':'none','stroke-width':pxm()*2,'data-k':'r','data-id':r.id,style:'cursor:pointer'},gMain);
@@ -684,7 +830,7 @@ function renderSide(){
   if(!o){
     he('h3',{},side,'Plan');
     he('p',{class:'hint'},side,house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».');
-    num(side,'Hauteur sous plafond par défaut (cm)',Math.round(house.ceil*100),200,500,5,v=>{house.ceil=v/100;});
+    num(side,'Hauteur sous plafond par défaut (cm)'+(house.levels.length>1?' — '+house.levels[house.cur].n:''),Math.round(house.ceil*100),200,500,5,v=>{house.ceil=v/100;});
     he('p',{class:'hint'},side,'Les nouveaux murs prennent cette hauteur. Chaque mur ou chaque pièce peut ensuite avoir la sienne. Les murs sont tracés sur leur axe.');
     return;
   }

@@ -68,7 +68,7 @@ function toggleOpenable(o){if(o.custom){o.custom();return;}o.target=o.target>0.5
 function pickItem(force){
   if(frozen&&!force)return null;   // éléments figés : un clic ne sélectionne plus rien, la vue tourne librement
   if(house.on){   // plan personnalisé : seul le mobilier dessiné se sélectionne
-    const hs=ray.intersectObjects(furnItems.filter(i=>i.obj.visible).map(i=>i.obj),true).filter(h=>shown(h.object));
+    const hs=ray.intersectObjects(furnItems.filter(i=>i.obj.visible&&i.lv===house.cur).map(i=>i.obj),true).filter(h=>shown(h.object));
     if(!hs.length)return null;
     let o=hs[0].object;while(o&&!o.userData.item)o=o.parent;return o?o.userData.item:null;
   }
@@ -130,7 +130,7 @@ canvas.addEventListener('pointercancel',()=>{if(drag){drag=null;controls.enabled
 /* ---------- Promenade à hauteur d'yeux : une personne de 1,75 m par défaut (yeux 12 cm plus bas), taille réglable de 5 en 5 cm ----------
    Flèches ↑↓ pour avancer / reculer, ←→ pour tourner (Maj + ←→ : pas de côté), souris pour regarder autour.
    On marche dans le studio, la cuisine, la salle de bain et le jardin, en passant par les ouvertures. */
-const walk={on:false,yaw:0,pitch:0,look:null,down:null,keys:{},saved:null,h:1.75,eye:1.63};
+const walk={on:false,lv:0,gy:0,visSaved:false,yaw:0,pitch:0,look:null,down:null,keys:{},saved:null,h:1.75,eye:1.63};
 // infobulle et nom accessible des boutons à icône
 function tip(b,t){b.title=t;b.setAttribute('aria-label',t);}
 const fmtH=()=>(walk.h.toFixed(2)).replace('.',',')+' m';
@@ -172,7 +172,7 @@ function walkZones(){
     [-TL-r-0.05,r+0.05,0.48+0.12,1.48-0.12],         // porte-fenêtre studio ↔ jardin
   ];
 }
-const canWalk=(x,z)=>house.on?houseCanWalk(x,z):walkZones().some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1);
+const canWalk=(x,z)=>house.on?(houseCanWalk(x,z,walk.lv)&&houseGround(x,z,walk.lv,walk.gy)!==null):walkZones().some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1);
 const controls=new THREE.OrbitControls(camera,canvas);
 controls.enableDamping=true;
 controls.maxPolarAngle=Math.PI/2-0.04;
@@ -193,16 +193,18 @@ function setWalk(on){
   if(on){
     walk.saved={cam:camera.position.clone(),tgt:controls.target.clone(),fov:camera.fov};
     select(null);controls.enabled=false;
+    if(house.on){walk.lv=house.cur;walk.gy=elevOf(walk.lv);walk.visSaved=house.vis;if(!house.vis){house.vis=true;houseApply(false);furnVis();}}   // on peut monter : tous les niveaux sont affichés
     // départ : au point que l'on regardait (s'il est accessible), sinon près de l'entrée du studio ;
     // on garde la direction du regard
     const dir=new THREE.Vector3().subVectors(controls.target,camera.position);
     let x=controls.target.x,z=controls.target.z;
     if(!canWalk(x,z)){const q=house.on&&houseSpawn();x=q?q.x:W-0.9;z=q?q.z:D-0.6;}
-    camera.position.set(x,walk.eye,z);walk.yaw=Math.atan2(-dir.x,-dir.z);walk.pitch=0;
+    camera.position.set(x,walk.gy+walk.eye,z);walk.yaw=Math.atan2(-dir.x,-dir.z);walk.pitch=0;
     camera.fov=walkFovDeg();camera.updateProjectionMatrix();
   }else{
     camera.position.copy(walk.saved.cam);controls.target.copy(walk.saved.tgt);camera.fov=walk.saved.fov;camera.updateProjectionMatrix();
     controls.enabled=true;controls.update();
+    if(house.on&&house.vis!==walk.visSaved){house.vis=walk.visSaved;houseApply(false);furnVis();if(window.lvRefresh)window.lvRefresh();}
   }
 }
 document.getElementById('walkBtn').addEventListener('click',e=>{setWalk(!walk.on);e.currentTarget.blur();});
@@ -240,7 +242,12 @@ function stepWalk(dt){
     else if(canWalk(p.x+mx,p.z))p.x+=mx;       // glisse le long des murs
     else if(canWalk(p.x,p.z+mz))p.z+=mz;
   }
-  p.y=walk.eye;
+  if(house.on){   // altitude : sol du niveau ou marche d'un escalier ; changement de niveau en haut / en bas de l'escalier
+    const g=houseGround(p.x,p.z,walk.lv,walk.gy);if(g!==null)walk.gy=g;
+    if(walk.lv+1<house.levels.length&&walk.gy>=elevOf(walk.lv+1)-0.05)walk.lv++;
+    else if(walk.lv>0&&walk.gy<elevOf(walk.lv)-0.3)walk.lv--;
+    p.y+=(walk.gy+walk.eye-p.y)*Math.min(1,dt*12);
+  }else p.y=walk.eye;
   const cp=Math.cos(walk.pitch);
   camera.lookAt(p.x+dx*cp,p.y+Math.sin(walk.pitch),p.z+dz*cp);
 }

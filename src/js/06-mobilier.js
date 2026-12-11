@@ -516,7 +516,7 @@ const FURN_BUILD={sofa:FB.sofa,armchair:FB.armchair,coffee:FB.coffee,tvunit:FB.t
   upper:FB.upper,sink:FB.sink,cooker:FB.cooker,hood:FB.hood,dishw:FB.dishw,island:FB.island,tallcab:FB.tallcab,sink2:FB.sink2,towelr:FB.towelr,bidet:FB.bidet,mirror:FB.mirror,painting:FB.painting,radiator:FB.radiator,kitchen:FB.kitchen,stairs:FB.stairs,stairsl:FB.stairs,stairsu:FB.stairs,stairsh:FB.stairs};
 const furnName=f=>{
   if(f.n)return f.n;
-  const K=FURN_KINDS[f.k],same=house.furn.filter(q=>q.k===f.k&&!q.n);
+  const K=FURN_KINDS[f.k],same=(house.levels.find(L=>L.furn.includes(f))||house).furn.filter(q=>q.k===f.k&&!q.n);
   return K.n+(same.length>1?' '+(same.indexOf(f)+1):'');
 };
 const cmv=v=>Math.round(v*100);
@@ -542,15 +542,17 @@ function furnBuild(it){
 const furnItem=id=>furnItems.find(i=>i.id===id);
 // hauteur sous plafond à l'endroit du meuble : la plus haute des cloisons de sa pièce
 function ceilH(it){
-  const p=it.obj.position,r=house.rooms.find(q=>houseInPoly(p.x,p.z,q.pts));
-  if(!r)return house.ceil;
-  const hs=house.walls.filter(w=>w.rm.includes(r.id)).map(w=>w.h);
-  return hs.length?Math.max(...hs):house.ceil;
+  return withLevel(it.lv||0,()=>{
+    const p=it.obj.position,r=house.rooms.find(q=>houseInPoly(p.x,p.z,q.pts));
+    if(!r)return house.ceil;
+    const hs=house.walls.filter(w=>w.rm.includes(r.id)).map(w=>w.h);
+    return hs.length?Math.max(...hs):house.ceil;
+  });
 }
 // altitude du meuble : au sol, posé à une hauteur choisie, ou accroché au plafond (la hauteur du meuble est alors sa descente)
 function furnLift(it){
   const f=it.f,K=FURN_KINDS[f.k];
-  it.obj.position.y=K.ceil?Math.max(0,ceilH(it)-f.h):Math.max(0,f.y||0);
+  it.obj.position.y=elevOf(it.lv||0)+(K.ceil?Math.max(0,ceilH(it)-f.h):Math.max(0,f.y||0));
 }
 function furnLightApply(it){
   const f=it.f;if(!it.lms)return;
@@ -578,26 +580,26 @@ function furnLightTick(){
   });
 }
 function furnSync(){
-  const ids=new Set(house.furn.map(f=>f.id));
+  const ids=new Set(house.levels.flatMap(L=>L.furn.map(f=>f.id)));
   for(let i=furnItems.length-1;i>=0;i--){
     const it=furnItems[i];
     if(!ids.has(it.id)){if(selected===it)select(null);furnClear(it.obj);furnG.remove(it.obj);furnItems.splice(i,1);}
   }
-  house.furn.forEach(f=>{
+  house.levels.forEach((L,li)=>L.furn.forEach(f=>{
     let it=furnItem(f.id);
     if(!it){
       const obj=new THREE.Group();it={id:f.id,name:'',obj,w:f.w,d:f.d,def:{x:f.x,z:f.z,r:f.r},info:'',gen:true,f};
       obj.userData.item=it;furnG.add(obj);furnItems.push(it);
     }
-    it.f=f;it.obj.position.set(f.x,0,f.z);it.obj.rotation.y=f.r;
+    it.f=f;it.lv=li;it.obj.position.set(f.x,0,f.z);it.obj.rotation.y=f.r;
     furnBuild(it);
-  });
+  }));
   furnVis();
   if(selected&&selected.gen){selBox.setFromObject(selected.obj);showSel(selected);}
   if(window.furnChanged)furnChanged();
 }
 function furnVis(){
-  furnItems.forEach(it=>{const v=!hiddenIds.has(it.id);it.obj.visible=v;if(!v&&selected===it)select(null);});
+  furnItems.forEach(it=>{const v=!hiddenIds.has(it.id)&&(it.lv<=house.cur||house.vis);it.obj.visible=v;if(!v&&selected===it)select(null);});
 }
 function furnPull(){
   furnItems.forEach(it=>{const f=it.f,o=it.obj;if(!house.furn.includes(f))return;f.x=Math.round(o.position.x*1000)/1000;f.z=Math.round(o.position.z*1000)/1000;f.r=Math.round(o.rotation.y*10000)/10000;});
@@ -642,14 +644,14 @@ function furnOverlap(a,b){   // vecteur minimal pour sortir a de b, ou null
   }
   return best;
 }
-function furnHits(it){return furnSolid(it)?furnItems.filter(o=>o!==it&&o.obj.visible&&furnSolid(o)&&furnOverlap(it,o)):[];}
+function furnHits(it){return furnSolid(it)?furnItems.filter(o=>o!==it&&o.lv===it.lv&&o.obj.visible&&furnSolid(o)&&furnOverlap(it,o)):[];}
 function furnClamp(it){
   furnBound(it);
   if(!furnSolid(it))return;
   for(let k=0;k<8;k++){
     let moved=false;
     for(const o of furnItems){
-      if(o===it||!o.obj.visible||!furnSolid(o))continue;
+      if(o===it||o.lv!==it.lv||!o.obj.visible||!furnSolid(o))continue;
       const v=furnOverlap(it,o);if(!v)continue;
       it.obj.position.x+=v.x*(v.ov+0.002);it.obj.position.z+=v.z*(v.ov+0.002);moved=true;
     }
@@ -695,6 +697,7 @@ function furnAdd(k,at){
   }
   const f={id:'f'+(house.seq++),k,n:'',x,z,r:0,w:K.w,d:K.d,h:K.h,c:K.c,c2:K.c2,y:K.y||0,on:true,i:100,lt:0};
   if(K.opts)f.o=cleanOpts(K,null);
+  if(K.g==='Escaliers')f.h=Math.min(K.lim[5],Math.max(K.lim[4],Math.round((house.ceil+SLAB)*100)/100));   // monte exactement jusqu'au niveau suivant
   house.furn.push(f);furnSync();
   const it=furnItem(f.id);furnBound(it);
   if(!at&&furnHits(it).length){   // le centre de la vue est occupé : on cherche la place libre la plus proche
@@ -735,7 +738,7 @@ function readPlan(text){
   const v=st.v===undefined?1:st.v;
   if(typeof v!=='number'||v>PLAN_VERSION)throw planError('Ce plan a été enregistré avec une version plus récente de l\u2019application. Mets l\u2019application à jour pour l\u2019ouvrir.');
   const h=st.house;
-  if(h&&(typeof h!=='object'||['walls','ops','rooms'].some(k=>h[k]!==undefined&&!Array.isArray(h[k]))))throw planError('Ce plan est incomplet ou abîmé (pièces illisibles). Essaie une version précédente.');
+  if(h&&(typeof h!=='object'||['walls','ops','rooms'].some(k=>h[k]!==undefined&&!Array.isArray(h[k]))||(h.levels!==undefined&&(!Array.isArray(h.levels)||h.levels.some(L=>!L||typeof L!=='object'||['walls','ops','rooms','furn'].some(k=>L[k]!==undefined&&!Array.isArray(L[k])))))))throw planError('Ce plan est incomplet ou abîmé (pièces illisibles). Essaie une version précédente.');
   return{st:migratePlan(st),name:j&&j.name};
 }
 function getState(){
