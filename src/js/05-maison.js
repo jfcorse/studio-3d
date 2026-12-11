@@ -16,7 +16,7 @@ function houseLoad(h){
     (h.furn||[]).forEach(q=>{
       const K=q&&FURN_KINDS[q.k];if(!K||![q.x,q.z].every(isFinite))return;
       const Lm=K.lim;
-      house.furn.push({id:String(q.id),k:q.k,n:String(q.n||'').slice(0,40),x:+q.x,z:+q.z,r:isFinite(q.r)?+q.r:0,w:cl(q.w,Lm[0],Lm[1],K.w),d:cl(q.d,Lm[2],Lm[3],K.d),h:cl(q.h,Lm[4],Lm[5],K.h),c:FURN_RE.test(q.c)?q.c:K.c,c2:FURN_RE.test(q.c2)?q.c2:K.c2,y:cl(q.y,0,2.8,K.y||0),on:q.on!==false,i:cl(q.i,5,100,100),lt:[0,1,2].includes(q.lt)?q.lt:0});
+      house.furn.push({id:String(q.id),k:q.k,n:String(q.n||'').slice(0,40),x:+q.x,z:+q.z,r:isFinite(q.r)?+q.r:0,w:cl(q.w,Lm[0],Lm[1],K.w),d:cl(q.d,Lm[2],Lm[3],K.d),h:cl(q.h,Lm[4],Lm[5],K.h),c:FURN_RE.test(q.c)?q.c:K.c,c2:FURN_RE.test(q.c2)?q.c2:K.c2,y:cl(q.y,0,2.8,K.y||0),on:q.on!==false,i:cl(q.i,5,100,100),lt:[0,1,2].includes(q.lt)?q.lt:0,o:K.opts?cleanOpts(K,q.o):undefined});
     });
     (h.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
   }
@@ -295,7 +295,7 @@ body.custom .pane[data-pane=objects] .pbody>.group,body.custom .pane[data-pane=o
 #furnCat{display:none;padding:6px 12px 2px}body.custom #furnCat{display:block}
 #furnCat summary{cursor:pointer;font-weight:600;padding:6px 0;color:var(--ink)}
 #furnCat .fchint{margin:4px 0 8px;font-size:12px;color:var(--muted);line-height:1.4}
-#furnCat .fcg{margin:10px 0 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+#furnCat .fcgrp{margin:2px 0;border-top:1px solid var(--line)}#furnCat .fcgrp summary{cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);padding:7px 0}#furnCat .fcgrp summary small{font-weight:400;color:var(--muted);letter-spacing:0;margin-left:4px}#furnCat .fcgrp .fcgrid{margin:0 0 8px}
 #furnCat .fcgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #furnCat .fcgrid button{justify-content:flex-start;text-align:left;font-size:13px;padding:6px 8px;min-height:32px}
 .furncol{width:100%;height:34px;padding:2px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface)}
@@ -474,6 +474,8 @@ function autoRooms(){
   fresh.forEach(fc=>{
     let src=null;gone.forEach((list,r)=>{if(list[0]===fc)src=r;});
     const r={id:houseId(),n:src?src.n:'Pièce '+(house.rooms.length+1),c:src?src.c:ROOM_COLORS[house.rooms.length%ROOM_COLORS.length],pts:fc.pts.map(p=>p.slice())};
+    if(src)['f','wc','wm','pb','pbc'].forEach(k=>{if(src[k]!==undefined)r[k]=src[k];});   // finitions conservées (sol, murs, plinthes)
+    if(src&&src.ww)r.ww=Object.assign({},src.ww);   // couleurs mur par mur : les murs gardent leur identifiant
     house.rooms.push(r);new Set(fc.loop.flatMap(x=>x.ws)).forEach(w=>{if(!w.rm.includes(r.id))w.rm.push(r.id);});
   });
   return fresh.length;
@@ -652,13 +654,16 @@ function renderTools(){
   he('h3',{},tools,'Meubles');
   FURN_GROUPS.forEach(g=>{
     const dt=he('details',{},tools);
-    if(st.fopen.has(g)||(st.tool.startsWith('furn:')&&FURN_KINDS[st.tool.slice(5)]&&FURN_KINDS[st.tool.slice(5)].g===g))dt.open=true;
+    if(st.fopen.has(g))dt.open=true;
     he('summary',{},dt,g);
     Object.keys(FURN_KINDS).filter(k=>FURN_KINDS[k].g===g).forEach(k=>{
       const b=he('button',{class:'tb sm',type:'button','aria-pressed':String(st.tool==='furn:'+k)},dt,FURN_KINDS[k].n);
-      b.addEventListener('click',()=>{st.tool='furn:'+k;st.draft=null;st.sel=null;render();});
+      b.addEventListener('click',()=>{st.fopen=new Set([g]);st.tool='furn:'+k;st.draft=null;st.sel=null;render();});
     });
-    dt.addEventListener('toggle',()=>{if(dt.open)st.fopen.add(g);else st.fopen.delete(g);});
+    dt.addEventListener('toggle',()=>{   // une seule section ouverte à la fois
+      if(dt.open){st.fopen=new Set([g]);tools.querySelectorAll('details').forEach(o=>{if(o!==dt&&o.open)o.open=false;});}
+      else st.fopen.delete(g);
+    });
   });
   const hints={select:'Clique un mur, une porte, une pièce ou un meuble pour le modifier ; glisse un meuble pour le déplacer ; glisse les poignées pour changer la forme. Clic droit : menu.',
     rect:'Glisse sur le plan pour dessiner une pièce rectangulaire, puis règle ses dimensions à droite.',
@@ -707,6 +712,25 @@ function renderSide(){
     if(!K.ceil)num(row,'Hauteur de pose (cm)',cmv(o.y||0),0,280,5,v=>{o.y=v/100;upd();});
     num(row,'Position X (cm)',cmv(o.x),-5000,5000,5,v=>{o.x=v/100;upd();});
     num(row,'Position Z (cm)',cmv(o.z),-5000,5000,5,v=>{o.z=v/100;upd();});
+    if(K.opts){
+      he('h3',{},side,'Options');
+      const O=furnOpts(o);
+      let brow=null;   // les cases à cocher voisines se placent côte à côte
+      K.opts.forEach(d=>{
+        if(!optShow(d,O))return;
+        if(d.t!=='bool')brow=null;
+        if(d.t==='sel'){
+          const lb=he('label',{class:'l'},side,d.label),sl=he('select',{},lb);
+          d.ch.forEach((c,i)=>{const op=he('option',{value:String(i)},sl,c);if(i===O[d.k])op.selected=true;});
+          sl.addEventListener('change',()=>{(o.o=o.o||{})[d.k]=+sl.value;upd();commit();});
+        }else if(d.t==='bool'){
+          if(!brow)brow=he('div',{class:'two'},side);
+          const lb=he('label',{class:'l',style:'display:flex;gap:8px;align-items:center'},brow),cb=he('input',{type:'checkbox'},lb);
+          cb.checked=!!O[d.k];he('span',{},lb,d.label);
+          cb.addEventListener('change',()=>{(o.o=o.o||{})[d.k]=cb.checked;upd();commit();});
+        }else num(side,d.label+(d.u?' ('+d.u+')':''),O[d.k],d.min,d.max,d.step,v=>{(o.o=o.o||{})[d.k]=v;upd();});
+      });
+    }
     if(K.li){
       he('h3',{},side,'Éclairage');
       const lr=he('div',{class:'two'},side);

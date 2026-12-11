@@ -53,6 +53,21 @@ app.whenReady().then(async () => {
     check('un nom vide est refusé', await run("(()=>{const w=document.querySelector('dialog[open] #dlgWarn');return !!w&&!w.hidden&&/nom/i.test(w.textContent)})()"));
     await run("document.querySelector('dialog[open] [data-a=cancel]').click()");
 
+    // plan de maison : le catalogue de meubles se construit, et chaque modèle s'ajoute sans erreur 3D
+    await run("studioApp.__trigger('newDialog')");
+    await sleep(200);
+    await run("document.querySelector('dialog[open] #dlgName').value='Plan de test';document.querySelector('dialog[open] [data-a=blank]').click()");
+    await sleep(800);
+    check('un plan vierge nommé est créé', await run("document.body.classList.contains('custom')"));
+    const cat = await run("(()=>{const c=document.getElementById('furnCat');const g=c.querySelectorAll('details.fcgrp');return{groups:g.length,buttons:c.querySelectorAll('[data-fk]').length,openAtStart:c.querySelectorAll('details.fcgrp[open]').length}})()");
+    check('le catalogue 3D est en groupes repliables, fermés au départ', cat.groups >= 9 && cat.openAtStart === 0, JSON.stringify(cat));
+    check('le catalogue propose au moins 50 meubles', cat.buttons >= 50, String(cat.buttons));
+    const before = problems.length;
+    const added = await run("(()=>{const b=[...document.querySelectorAll('#furnCat [data-fk]')];b.forEach(x=>x.click());return b.length})()");
+    await sleep(1500);
+    check('chaque meuble du catalogue s’ajoute sans erreur (' + added + ' modèles)', problems.length === before, problems.slice(before).join(' | '));
+    await run("document.querySelectorAll('dialog[open]').forEach(d=>d.close())");
+
     // Aide > Nouveautés
     await run("studioApp.__trigger('news')");
     await sleep(200);

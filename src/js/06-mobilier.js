@@ -2,8 +2,14 @@
    house.furn : meubles {id,k (modèle),n (nom choisi),x,z (centre au sol),r (rotation, rad),w,d,h (m),c,c2 (couleurs)}.
    Repère local d'un meuble : l'origine est au centre, au sol ; le dos est côté -z, la face avant côté +z.
    Chaque meuble est un « élément » (it.gen) : il se sélectionne, se glisse, pivote, se verrouille et se masque comme les autres. */
-const FURN_GROUPS=['Salon','Chambre','Repas et bureau','Cuisine','Salle de bain','Luminaires','Divers'];
+const FURN_GROUPS=['Salon','Chambre','Repas et bureau','Rangement','Cuisine','Salle de bain','Escaliers','Luminaires','Décoration','Divers'];
 const fk=(g,n,w,d,h,lim,c,c2,l1,l2,o)=>Object.assign({g,n,w,d,h,lim,c,c2,l1,l2,wall:true},o||{});
+const STAIR_OPTS=sh=>[
+  {k:'sh',label:'Forme',t:'sel',ch:['Droit','Quart tournant','Demi-tournant','Hélicoïdal'],def:sh},
+  {k:'dr',label:'Sens du virage',t:'sel',ch:['À gauche','À droite'],def:0,when:{sh:[1,2,3]}},
+  {k:'sw',label:'Largeur des volées',t:'num',min:60,max:140,step:5,def:90,u:'cm',when:{sh:[1,2]}},
+  {k:'cr',label:'Contremarches',t:'bool',def:true},
+  {k:'rl',label:'Rampe',t:'bool',def:true}];
 const FURN_KINDS={
   sofa:fk('Salon','Canapé',1.8,0.9,0.8,[0.8,3.5,0.6,1.3,0.5,1.1],'#6b7b8c','#3b3b3b','Tissu','Pieds'),
   armchair:fk('Salon','Fauteuil',0.85,0.85,0.8,[0.5,1.4,0.5,1.2,0.5,1.1],'#8b6f5a','#3b3b3b','Tissu','Pieds'),
@@ -20,6 +26,20 @@ const FURN_KINDS={
   rtable:fk('Repas et bureau','Table ronde',1,1,0.75,[0.5,2,0.5,2,0.4,1.1],'#a97c50','#3b3b3b','Plateau','Pied',{wall:false}),
   chair:fk('Repas et bureau','Chaise',0.45,0.48,0.9,[0.3,0.7,0.3,0.7,0.5,1.2],'#a97c50','#3b3b3b','Assise et dossier','Pieds',{wall:false}),
   desk:fk('Repas et bureau','Bureau',1.4,0.7,0.75,[0.6,2.5,0.4,1,0.6,1],'#c9b08a','#3b3b3b','Plateau','Structure'),
+  kitchen:fk('Cuisine','Cuisine modulaire',3,0.6,0.9,[1.2,6,0.5,0.8,0.8,1],'#d8d2c6','#2f2f2f','Façades','Plan de travail et poignées',{opts:[
+    {k:'wt',label:'Épaisseur du plan de travail',t:'num',min:2,max:6,step:1,def:4,u:'cm'},
+    {k:'sk',label:'Position de l\u2019évier (0 = à gauche)',t:'num',min:0,max:100,step:5,def:25,u:'%'},
+    {k:'hb',label:'Position de la plaque et du four',t:'num',min:0,max:100,step:5,def:75,u:'%'},
+    {k:'cr',label:'Crédence',t:'bool',def:true},
+    {k:'up',label:'Meubles hauts',t:'bool',def:true},
+    {k:'uh',label:'Hauteur des meubles hauts',t:'num',min:30,max:100,step:5,def:70,u:'cm',dep:'up'},
+    {k:'uy',label:'Pose des meubles hauts (bas du meuble)',t:'num',min:120,max:190,step:5,def:140,u:'cm',dep:'up'},
+    {k:'ud',label:'Profondeur des meubles hauts',t:'num',min:25,max:45,step:5,def:35,u:'cm',dep:'up'},
+    {k:'hd',label:'Hotte au-dessus de la plaque',t:'bool',def:true,dep:'up'}]}),
+  stairs:fk('Escaliers','Escalier droit',0.9,3.6,2.7,[0.6,1.8,1.5,6,2,3.6],'#a97c50','#3b3b3b','Marches','Limons et rampe',{opts:STAIR_OPTS(0)}),
+  stairsl:fk('Escaliers','Escalier quart tournant',2.6,2.6,2.7,[1.4,4,1.4,4,2,3.6],'#a97c50','#3b3b3b','Marches','Limons et rampe',{opts:STAIR_OPTS(1)}),
+  stairsu:fk('Escaliers','Escalier demi-tournant',2.1,2.8,2.7,[1.4,4,1.8,5,2,3.6],'#a97c50','#3b3b3b','Marches','Limons et rampe',{opts:STAIR_OPTS(2)}),
+  stairsh:fk('Escaliers','Escalier hélicoïdal',1.6,1.6,2.7,[1,2.6,1,2.6,2,3.6],'#a97c50','#3b3b3b','Marches','Colonne et rampe',{opts:STAIR_OPTS(3)}),
   counter:fk('Cuisine','Meuble bas',0.6,0.6,0.9,[0.3,1.5,0.3,0.8,0.6,1.1],'#d8d2c6','#2f2f2f','Façades','Plan de travail'),
   fridge:fk('Cuisine','Réfrigérateur',0.6,0.65,1.8,[0.45,0.95,0.5,0.8,0.8,2.1],'#e6e8ea','#9aa0a6','Corps','Poignées'),
   washer:fk('Cuisine','Lave-linge',0.6,0.6,0.85,[0.5,0.7,0.5,0.7,0.8,0.9],'#e6e8ea','#4a5560','Corps','Hublot'),
@@ -28,15 +48,48 @@ const FURN_KINDS={
   basin:fk('Salle de bain','Meuble vasque',0.8,0.5,0.85,[0.4,1.6,0.35,0.7,0.7,1],'#d8d2c6','#f3f5f6','Meuble','Vasque'),
   wc:fk('Salle de bain','WC',0.38,0.7,0.8,[0.3,0.5,0.5,0.85,0.6,1],'#f3f5f6','#9aa0a6','Céramique','Chasse'),
   ceil:fk('Luminaires','Plafonnier',0.4,0.4,0.12,[0.2,1.5,0.2,1.5,0.05,0.4],'#f4f1ea','#c8ccd0','Diffuseur','Platine',{wall:false,ceil:true,li:{p:2.4,d:7}}),
-  spots:fk('Luminaires','Spots encastrés',1.6,1.6,0.03,[0.4,6,0.4,6,0.02,0.06],'#f4f1ea','#cfd3d6','Spots','Collerette',{wall:false,ceil:true,li:{p:1.8,d:6}}),
+  spots:fk('Luminaires','Spots encastrés',1.6,1.6,0.03,[0.4,6,0.4,6,0.02,0.06],'#f4f1ea','#cfd3d6','Spots','Collerette',{wall:false,ceil:true,li:{p:1.8,d:6},opts:[{k:'n',label:'Nombre de spots',t:'num',min:1,max:24,step:1,def:4}]}),
   pend:fk('Luminaires','Suspension',0.45,0.45,0.8,[0.25,1.2,0.25,1.2,0.3,1.8],'#e9d7b0','#2b2b2b','Abat-jour','Câble',{wall:false,ceil:true,li:{p:2,d:6.5}}),
   lamp:fk('Luminaires','Lampadaire',0.38,0.38,1.6,[0.2,0.8,0.2,0.8,1,2],'#f1e6cf','#2b2b2b','Abat-jour','Pied',{wall:false,li:{p:1.6,d:5.5}}),
   tlamp:fk('Luminaires','Lampe de table',0.28,0.28,0.4,[0.15,0.6,0.15,0.6,0.2,0.8],'#f1e6cf','#8a6a4a','Abat-jour','Pied',{wall:false,y:0.75,li:{p:0.9,d:4}}),
   wlamp:fk('Luminaires','Applique murale',0.22,0.14,0.25,[0.1,0.6,0.08,0.3,0.1,0.8],'#f1e6cf','#2b2b2b','Diffuseur','Support',{y:1.8,li:{p:0.8,d:4}}),
   plant:fk('Divers','Plante',0.45,0.45,1.2,[0.2,1.2,0.2,1.2,0.3,2.5],'#4d7c3a','#8a6a4a','Feuillage','Pot',{wall:false}),
   block:fk('Divers','Meuble libre',0.6,0.6,0.8,[0.1,4,0.1,4,0.02,2.8],'#c9c2b4','#8d8576','Corps','Dessus'),
+  sofal:fk('Salon','Canapé d\u2019angle',2.5,1.7,0.85,[1.8,4,1.3,2.4,0.6,1.1],'#6b7b8c','#3b3b3b','Tissu','Pieds'),
+  pouf:fk('Salon','Pouf',0.5,0.5,0.4,[0.3,1,0.3,1,0.25,0.6],'#b08a5a','#3b3b3b','Tissu','Dessus',{wall:false}),
+  sidetable:fk('Salon','Bout de canapé',0.45,0.45,0.5,[0.3,0.8,0.3,0.8,0.3,0.7],'#a97c50','#3b3b3b','Plateau','Pieds',{wall:false}),
+  tv:fk('Salon','Télévision',1.2,0.06,0.7,[0.6,2,0.04,0.12,0.4,1.2],'#1b1b1b','#3b3b3b','Cadre','Détails',{y:1}),
+  bench:fk('Chambre','Banc',1.2,0.4,0.45,[0.6,2,0.3,0.6,0.3,0.6],'#a97c50','#3b3b3b','Assise','Pieds'),
+  vanity:fk('Chambre','Coiffeuse',1,0.45,0.75,[0.6,1.6,0.35,0.6,0.6,0.9],'#e8e4dc','#8a6a4a','Plateau et tiroirs','Structure'),
+  stool:fk('Repas et bureau','Tabouret',0.35,0.35,0.65,[0.25,0.5,0.25,0.5,0.4,0.85],'#a97c50','#3b3b3b','Assise','Pieds',{wall:false}),
+  bar:fk('Repas et bureau','Table haute',1.2,0.6,1.05,[0.6,3,0.4,1,0.9,1.2],'#a97c50','#3b3b3b','Plateau','Pieds',{wall:false}),
+  offchair:fk('Repas et bureau','Chaise de bureau',0.6,0.6,0.95,[0.5,0.8,0.5,0.8,0.8,1.2],'#3b3b3b','#9aa0a6','Assise','Piétement',{wall:false}),
+  buffet:fk('Rangement','Buffet',1.6,0.45,0.85,[0.8,3,0.3,0.6,0.5,1.2],'#d8d2c6','#6b6b6b','Corps','Poignées'),
+  console:fk('Rangement','Console',1.1,0.35,0.8,[0.5,2,0.2,0.5,0.6,1],'#a97c50','#2b2b2b','Plateau','Pieds'),
+  shoes:fk('Rangement','Meuble à chaussures',0.8,0.3,0.8,[0.4,1.6,0.2,0.4,0.5,1.4],'#d8d2c6','#2b2b2b','Corps','Poignées'),
+  wallshelf:fk('Rangement','Étagère murale',0.8,0.22,0.15,[0.3,2,0.1,0.4,0.05,0.4],'#a97c50','#2b2b2b','Planche','Équerres',{y:1.4}),
+  showcase:fk('Rangement','Vitrine',0.9,0.4,1.8,[0.5,1.6,0.25,0.6,0.8,2.4],'#b08a5a','#7a5a3a','Structure','Fond'),
+  upper:fk('Cuisine','Meuble haut',0.6,0.35,0.7,[0.3,1.2,0.25,0.5,0.3,1.2],'#d8d2c6','#2f2f2f','Façades','Poignées',{y:1.4}),
+  sink:fk('Cuisine','Évier',1.2,0.6,0.9,[0.6,2,0.4,0.8,0.6,1.1],'#d8d2c6','#2f2f2f','Façades','Plan de travail'),
+  cooker:fk('Cuisine','Cuisinière',0.6,0.6,0.9,[0.5,1,0.5,0.7,0.8,1],'#d9dcde','#2b2b2b','Corps','Plaque'),
+  hood:fk('Cuisine','Hotte',0.6,0.5,0.9,[0.4,1.2,0.3,0.7,0.3,1.4],'#d9dcde','#9aa0a6','Corps','Détails',{y:1.5}),
+  dishw:fk('Cuisine','Lave-vaisselle',0.6,0.6,0.85,[0.4,0.7,0.5,0.7,0.8,0.9],'#e6e8ea','#4a5560','Corps','Poignée'),
+  island:fk('Cuisine','Îlot central',1.8,0.9,0.9,[0.9,4,0.6,1.5,0.8,1.1],'#d8d2c6','#2f2f2f','Façades','Plan de travail',{wall:false}),
+  tallcab:fk('Cuisine','Colonne four',0.6,0.6,2.1,[0.5,0.8,0.5,0.7,1.8,2.4],'#d8d2c6','#2f2f2f','Façades','Poignées et four'),
+  sink2:fk('Salle de bain','Double vasque',1.4,0.5,0.85,[1,2.2,0.4,0.7,0.7,1],'#d8d2c6','#f3f5f6','Meuble','Vasques'),
+  towelr:fk('Salle de bain','Sèche-serviettes',0.5,0.1,1.2,[0.3,0.8,0.05,0.2,0.5,1.8],'#f3f5f6','#9aa0a6','Corps','Détails',{y:0.3}),
+  bidet:fk('Salle de bain','Bidet',0.38,0.55,0.4,[0.3,0.5,0.4,0.7,0.3,0.5],'#f3f5f6','#9aa0a6','Céramique','Robinet'),
+  mirror:fk('Décoration','Miroir',0.8,0.04,0.9,[0.3,2,0.02,0.1,0.3,2.2],'#c9c2b4','#8a6a4a','Cadre','Support',{y:0.9}),
+  painting:fk('Décoration','Tableau',0.9,0.04,0.6,[0.2,2.5,0.02,0.1,0.2,2],'#c9b08a','#3b3b3b','Toile','Cadre',{y:1.3}),
+  radiator:fk('Divers','Radiateur',0.8,0.1,0.6,[0.4,2,0.05,0.2,0.3,1.8],'#f3f5f6','#9aa0a6','Corps','Détails',{y:0.15}),
 };
 const FURN_RE=/^#[0-9a-f]{6}$/i;
+// Options propres à un modèle (K.opts) : {k:clé, label, t:'bool'|'num', min, max, step, def, u:unité, dep:clé d'une option booléenne dont elle dépend}.
+// Elles sont rangées dans f.o ; furnOpts donne toutes les valeurs (défauts compris), cleanOpts les contrôle au chargement.
+const furnOpts=f=>{const K=FURN_KINDS[f.k],r={};(K.opts||[]).forEach(d=>{const v=f.o&&f.o[d.k];r[d.k]=v===undefined?d.def:v;});return r;};
+// d.t==='sel' : liste de choix (d.ch), la valeur est l'indice ; d.when={clé:[valeurs]} : option affichée seulement pour ces valeurs d'une autre option
+const optShow=(d,O)=>(!d.dep||O[d.dep])&&(!d.when||Object.keys(d.when).every(k=>d.when[k].includes(O[k])));
+const cleanOpts=(K,o)=>{const r={};(K.opts||[]).forEach(d=>{let v=o?o[d.k]:undefined;if(v===null)v=undefined;if(d.t==='bool')v=v===undefined?d.def:!!v;else if(d.t==='sel'){v=v===undefined?d.def:Math.round(+v);if(!isFinite(v)||v<0||v>=d.ch.length)v=d.def;}else{v=v===undefined?d.def:+v;if(!isFinite(v))v=d.def;if(d.step>=1)v=Math.round(v);v=Math.min(d.max,Math.max(d.min,v));}r[d.k]=v;});return r;};
 const FLT=['#ffe2b8','#fff2e0','#e6efff'];   // teintes : chaude, neutre, froide
 const fEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // constructeurs 3D : (groupe, largeur, profondeur, hauteur, matériaux {A,B,W,G}, meuble)
@@ -207,10 +260,13 @@ const FB={
     const pl=Math.min(0.02,h*0.3),base=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,pl,32),M.B);base.scale.set(w*1.04,1,d*1.04);base.position.y=h-pl/2;g.add(base);
     const dif=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.46,h-pl,32),M.L);dif.scale.set(w,1,d);dif.position.y=(h-pl)/2;g.add(dif);
   },
-  spots(g,w,d,h,M){
-    const nx=Math.max(1,Math.round(w/0.8)),nz=Math.max(1,Math.round(d/0.8)),r=0.05;
-    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
-      const x=-w/2+(i+0.5)*w/nx,z=-d/2+(j+0.5)*d/nz;
+  spots(g,w,d,h,M,f){
+    const n=Math.round(furnOpts(f).n),r=0.05;
+    // répartition en rangées selon les proportions de la zone ; la dernière rangée peut être moins remplie
+    const nx=Math.max(1,Math.min(n,Math.round(Math.sqrt(n*w/d)))),nz=Math.ceil(n/nx);
+    for(let k=0;k<n;k++){
+      const j=Math.floor(k/nx),cnt=j<nz-1?nx:n-nx*(nz-1),i=k-j*nx;
+      const x=-w/2+(i+0.5)*w/cnt,z=-d/2+(j+0.5)*d/nz;
       const ring=new THREE.Mesh(new THREE.CylinderGeometry(r*1.25,r*1.25,h,18),M.B);ring.position.set(x,h/2,z);g.add(ring);
       const lens=new THREE.Mesh(new THREE.CylinderGeometry(r*0.85,r*0.85,0.006,18),M.U);lens.position.set(x,-0.001,z);g.add(lens);
     }
@@ -241,9 +297,223 @@ const FB={
   block(g,w,d,h,M){
     box(g,M.A,-w/2,w/2,0,Math.max(0.005,h-0.02),-d/2,d/2);box(g,M.B,-w/2,w/2,Math.max(0.005,h-0.02),h,-d/2,d/2);
   },
+  kitchen(g,w,d,h,M,f){   // cuisine linéaire : modules de 60 cm, plan de travail continu, évier, plaque + four, meubles hauts, hotte, crédence
+    const O=furnOpts(f),th=O.wt/100,pl=0.1,n=Math.max(2,Math.round(w/0.6)),cw=w/n;
+    const is=Math.round(O.sk/100*(n-1));let ih=Math.round(O.hb/100*(n-1));
+    if(ih===is)ih=is<n-1?is+1:is-1;   // l'évier et la plaque ne partagent pas un module
+    const steel=new THREE.MeshStandardMaterial({color:0xb8bec2,metalness:0.7,roughness:0.3}),dark=new THREE.MeshStandardMaterial({color:0x222426,roughness:0.5});
+    box(g,M.B,-w/2+0.03,w/2-0.03,0,pl,-d/2+0.03,d/2-0.05);
+    box(g,M.A,-w/2,w/2,pl,h-th,-d/2,d/2);
+    box(g,M.B,-w/2-0.003,w/2+0.003,h-th,h,-d/2,d/2+0.02);
+    for(let i=0;i<n;i++){
+      const x0=-w/2+i*cw,xc=x0+cw/2;
+      if(i)box(g,M.B,x0-0.004,x0+0.004,pl,h-th,d/2,d/2+0.003,false);
+      if(i===ih){   // four sous la plaque
+        box(g,M.G,x0+0.05,x0+cw-0.05,pl+0.08,h-th-0.1,d/2,d/2+0.005,false);
+        box(g,M.B,x0+0.07,x0+cw-0.07,h-th-0.08,h-th-0.065,d/2+0.01,d/2+0.03);
+        [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(cw*0.11,cw*0.11,0.008,20),dark);b.position.set(xc+sx*cw*0.2,h+0.004,sz*Math.min(d*0.17,0.12));g.add(b);});
+      }else box(g,M.B,xc-0.08,xc+0.08,h-th-0.09,h-th-0.075,d/2,d/2+0.025);
+      if(i===is){   // évier
+        box(g,steel,xc-cw*0.4,xc+cw*0.4,h-0.005,h+0.004,-d*0.32,d*0.28);
+        box(g,dark,xc-cw*0.36,xc+cw*0.36,h+0.004,h+0.006,-d*0.28,d*0.24,false);
+        cyl(g,steel,xc,h,h+0.22,-d*0.38,0.012);box(g,steel,xc-0.012,xc+0.012,h+0.2,h+0.22,-d*0.38,-d*0.2);
+      }
+    }
+    const uy=O.uy/100,uh=O.uh/100,ud=O.ud/100;
+    if(O.cr)box(g,M.A2,-w/2,w/2,h,O.up?uy:h+0.45,-d/2,-d/2+0.012,false);
+    if(!O.up)return;
+    for(let i=0;i<n;i++){
+      const x0=-w/2+i*cw,xc=x0+cw/2;
+      if(O.hd&&i===ih){   // hotte : auvent et cheminée
+        box(g,steel,x0+0.02,x0+cw-0.02,uy,uy+0.12,-d/2,-d/2+ud+0.05);
+        box(g,steel,xc-0.15,xc+0.15,uy+0.12,Math.min(2.6,uy+uh+0.3),-d/2,-d/2+0.28);
+        continue;
+      }
+      box(g,M.A,x0,x0+cw,uy,uy+uh,-d/2,-d/2+ud);
+      if(i)box(g,M.B,x0-0.004,x0+0.004,uy,uy+uh,-d/2+ud,-d/2+ud+0.003,false);
+      box(g,M.B,xc-0.08,xc+0.08,uy+0.04,uy+0.055,-d/2+ud,-d/2+ud+0.02);
+    }
+  },
+  stairs(g,w,d,h,M,f){   // escalier droit, quart tournant, demi-tournant ou hélicoïdal ; le haut est côté « dos » (−z)
+    const O=furnOpts(f),sh=O.sh,mir=O.dr===1,n=Math.max(4,Math.round(h/0.18)),r=h/n,tt=0.04,rt=0.02,rh=0.9;
+    const sw=sh===0?w:Math.min(O.sw/100,sh===2?w*0.45:w*0.6,d*0.6);
+    const mx=(a,b)=>mir?[-b,-a]:[a,b],mn=Math.min,mxx=Math.max;
+    const bx=(mat,x0,x1,y0,y1,z0,z1,cast)=>{const [a,b]=mx(mn(x0,x1),mxx(x0,x1));box(g,mat,a,b,y0,y1,mn(z0,z1),mxx(z0,z1),cast);};
+    const P=(x,y,z)=>new THREE.Vector3(mir?-x:x,y,z);
+    const rod=(mat,p,q,t)=>{const v=new THREE.Vector3().subVectors(q,p),L=v.length();if(L<1e-4)return;const m=new THREE.Mesh(new THREE.BoxGeometry(L,t,t),mat);m.position.copy(p).add(q).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),v.normalize());m.castShadow=true;g.add(m);};
+    const post=(mat,p,hh)=>rod(mat,p,new THREE.Vector3(p.x,p.y+hh,p.z),0.035);
+    // une volée : axe 'z' ou 'x', de a0 vers a1, entre l0 et l1 ; cnt marches ; yb = hauteur de départ
+    const flight=(ax,a0,a1,l0,l1,cnt,yb)=>{
+      const pos=(a,l)=>ax==='z'?[l,a]:[a,l];
+      for(let i=0;i<cnt;i++){
+        const s0=a0+(a1-a0)*i/cnt,s1=a0+(a1-a0)*(i+1)/cnt,top=yb+(i+1)*r;
+        const seg=(mat,y0,y1,aa,bb,ll0,ll1)=>{const p=pos(aa,ll0),q=pos(bb,ll1);bx(mat,p[0],q[0],y0,y1,p[1],q[1]);};
+        seg(M.A,top-tt,top,s0,s1,l0,l1);
+        if(O.cr)seg(M.A2,top-r,top-tt,s0,s0+(a1>a0?rt:-rt),l0,l1);
+        seg(M.B,0,top-tt,s0,s1,l0,l0+0.04);seg(M.B,0,top-tt,s0,s1,l1-0.04,l1);
+      }
+      if(O.rl)[l0+0.02,l1-0.02].forEach(l=>{
+        const p=pos(a0,l),q=pos(a1,l),y0=yb+r+rh,y1=yb+cnt*r+rh;
+        rod(M.B,P(p[0],y0,p[1]),P(q[0],y1,q[1]),0.04);post(M.B,P(p[0],yb+r,p[1]),rh);post(M.B,P(q[0],yb+cnt*r,q[1]),rh);
+      });
+    };
+    const landing=(x0,x1,z0,z1,top)=>{bx(M.A,x0,x1,top-tt,top,z0,z1);bx(M.A2,x0+0.02,x1-0.02,0,top-tt,z0+0.02,z1-0.02);};
+    if(sh===0)flight('z',d/2,-d/2,-w/2,w/2,n,0);
+    else if(sh===1){
+      const nt=n-1,L1=d-sw,L2=w-sw,n1=mxx(1,mn(nt-1,Math.round(nt*L1/(L1+L2)))),n2=nt-n1,top=(n1+1)*r;
+      flight('z',d/2,-d/2+sw,w/2-sw,w/2,n1,0);
+      landing(w/2-sw,w/2,-d/2,-d/2+sw,top);
+      flight('x',w/2-sw,-w/2,-d/2,-d/2+sw,n2,top);
+    }else if(sh===2){
+      const nt=n-1,n1=Math.ceil(nt/2),n2=nt-n1,top=(n1+1)*r;
+      flight('z',d/2,-d/2+sw,w/2-sw,w/2,n1,0);
+      landing(-w/2,w/2,-d/2,-d/2+sw,top);
+      flight('z',-d/2+sw,d/2,-w/2,-w/2+sw,n2,top);
+    }else{
+      const R=mn(w,d)/2,da=Math.PI/6,col=mxx(0.06,R*0.1);
+      const colm=new THREE.Mesh(new THREE.CylinderGeometry(col,col,h,16),M.B);colm.position.y=h/2;colm.castShadow=true;g.add(colm);
+      for(let i=0;i<n;i++){
+        const a=i*da,top=(i+1)*r,t0=mir?-(a+da):a,gm=new THREE.CylinderGeometry(R,R,tt,10,1,false,t0,da);
+        const w1=new THREE.Mesh(gm,M.A);w1.position.y=top-tt/2;w1.castShadow=true;g.add(w1);
+        const am=a+da/2,sg=mir?-1:1,px=sg*Math.sin(am)*(R-0.02),pz=Math.cos(am)*(R-0.02);
+        if(O.rl){post(M.B,new THREE.Vector3(px,top,pz),rh);
+          if(i>0){const b=a-da/2;rod(M.B,new THREE.Vector3(sg*Math.sin(b)*(R-0.02),top-r+rh,Math.cos(b)*(R-0.02)),new THREE.Vector3(px,top+rh,pz),0.04);}}
+      }
+    }
+  },
+  sofal(g,w,d,h,M){   // canapé d'angle : assise sur toute la largeur, chaise longue à droite
+    const sh=Math.min(0.46,h*0.56),aw=Math.min(0.14,w*0.08),ly=0.08,bk=Math.min(0.22,d*0.2),sd=Math.min(0.95,d*0.55),cw=Math.min(1,w*0.4),ah=Math.min(h-0.06,sh+0.2);
+    [-1,1].forEach(sx=>[-1,1].forEach(sz=>box(g,M.B,sx*(w/2-0.07)-0.02,sx*(w/2-0.07)+0.02,0,ly,sz*(d/2-0.07)-0.02,sz*(d/2-0.07)+0.02)));
+    box(g,M.A,-w/2,w/2,ly,sh-0.12,-d/2,-d/2+sd);
+    box(g,M.A,w/2-cw,w/2,ly,sh-0.12,-d/2+sd,d/2);
+    box(g,M.A,-w/2,-w/2+aw,ly,ah,-d/2,-d/2+sd);
+    box(g,M.A,w/2-aw,w/2,ly,ah,-d/2,d/2);
+    box(g,M.A,-w/2+aw,w/2-aw,sh-0.12,h,-d/2,-d/2+bk);
+    const mw=w-aw-cw,k=Math.max(1,Math.round(mw/0.65)),cwd=mw/k;
+    for(let i=0;i<k;i++){const x0=-w/2+aw+i*cwd;box(g,M.A2,x0+0.006,x0+cwd-0.006,sh-0.12,sh,-d/2+bk,-d/2+sd-0.01);}
+    box(g,M.A2,w/2-cw+0.006,w/2-aw-0.006,sh-0.12,sh,-d/2+bk,d/2-0.01);
+    box(g,M.A2,-w/2+aw+0.01,w/2-aw-0.01,sh,Math.max(sh+0.2,h-0.05),-d/2+bk,-d/2+bk+0.16);
+  },
+  pouf(g,w,d,h,M){
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,h,28),M.A);b.scale.set(w,1,d);b.position.y=h/2;b.castShadow=b.receiveShadow=true;g.add(b);
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.01,28),M.A2);t.scale.set(w*0.94,1,d*0.94);t.position.y=h+0.001;g.add(t);
+  },
+  stool(g,w,d,h,M){
+    const th=0.04,s=0.03;
+    [-1,1].forEach(sx=>[-1,1].forEach(sz=>box(g,M.B,sx*(w/2-0.05)-s/2,sx*(w/2-0.05)+s/2,0,h-th,sz*(d/2-0.05)-s/2,sz*(d/2-0.05)+s/2)));
+    const seat=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,th,28),M.A);seat.scale.set(w,1,d);seat.position.y=h-th/2;seat.castShadow=true;g.add(seat);
+    box(g,M.B,-w/2+0.05,w/2-0.05,h*0.35,h*0.35+0.02,-d/2+0.05,d/2-0.05,false);
+  },
+  vanity(g,w,d,h,M){
+    FB.desk(g,w,d,h,M);
+    const gl=new THREE.MeshStandardMaterial({color:0xd5dde2,metalness:0.9,roughness:0.06});
+    box(g,M.B,-w*0.3-0.02,w*0.3+0.02,h+0.1,h+0.86,-d/2,-d/2+0.02);box(g,gl,-w*0.3,w*0.3,h+0.12,h+0.84,-d/2+0.02,-d/2+0.026,false);
+  },
+  offchair(g,w,d,h,M){
+    const sh=h*0.5;
+    cyl(g,M.B,0,0.05,sh-0.07,0,0.02);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.03,5),M.B);base.scale.set(w*0.95,1,d*0.95);base.position.y=0.04;base.castShadow=true;g.add(base);
+    box(g,M.A,-w/2,w/2,sh-0.07,sh,-d/2+0.04,d/2);
+    box(g,M.A,-w/2+0.03,w/2-0.03,sh+0.05,h,-d/2,-d/2+0.07);
+    [-1,1].forEach(s=>box(g,M.B,s*(w/2-0.02)-0.01,s*(w/2-0.02)+0.01,sh,sh+0.2,-d/2+0.1,d/2-0.1));
+  },
+  wallshelf(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,h-0.03,h,-d/2,d/2);
+    [-1,1].forEach(s=>box(g,M.B,s*(w/2-0.08)-0.01,s*(w/2-0.08)+0.01,0,h-0.03,-d/2,-d/2+0.015));
+  },
+  showcase(g,w,d,h,M){
+    const t=0.025,n=Math.max(2,Math.round(h/0.4));
+    box(g,M.A,-w/2,-w/2+t,0,h,-d/2,d/2);box(g,M.A,w/2-t,w/2,0,h,-d/2,d/2);
+    box(g,M.B,-w/2+t,w/2-t,0,h,-d/2,-d/2+0.01);
+    for(let i=0;i<=n;i++){const y=i*(h-t)/n;box(g,M.A,-w/2+t,w/2-t,y,y+t,-d/2+0.01,d/2);}
+    box(g,M.G,-w/2+t,w/2-t,0.12,h-0.02,d/2-0.012,d/2-0.004,false);
+    box(g,M.B,w/2-t-0.06,w/2-t-0.045,h*0.45,h*0.58,d/2-0.014,d/2+0.01);
+  },
+  upper(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,h,-d/2,d/2);
+    const n=Math.max(1,Math.round(w/0.6)),cw=w/n;
+    for(let i=1;i<n;i++)box(g,M.B,-w/2+i*cw-0.004,-w/2+i*cw+0.004,0,h,d/2,d/2+0.003,false);
+    for(let i=0;i<n;i++){const x=-w/2+i*cw+cw/2;box(g,M.B,x-0.08,x+0.08,0.04,0.055,d/2,d/2+0.02);}
+  },
+  sink(g,w,d,h,M){
+    FB.counter(g,w,d,h,M);
+    const steel=new THREE.MeshStandardMaterial({color:0xb8bec2,metalness:0.7,roughness:0.3});
+    box(g,steel,-w*0.38,w*0.38,h-0.005,h+0.004,-d*0.34,d*0.3);
+    box(g,M.B,-w*0.34,w*0.34,h+0.004,h+0.006,-d*0.28,d*0.24,false);
+    cyl(g,steel,0,h,h+0.22,-d*0.38,0.012);box(g,steel,-0.012,0.012,h+0.2,h+0.22,-d*0.38,-d*0.2);
+  },
+  cooker(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,h-0.02,-d/2,d/2);box(g,M.B,-w/2,w/2,h-0.02,h,-d/2,d/2);
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(w*0.11,w*0.11,0.008,20),M.A2);b.position.set(sx*w*0.22,h+0.004,sz*d*0.2);g.add(b);});
+    box(g,M.G,-w/2+0.06,w/2-0.06,0.15,h-0.2,d/2,d/2+0.006,false);
+    box(g,M.B,-w/2+0.08,w/2-0.08,h-0.17,h-0.155,d/2+0.01,d/2+0.03);
+  },
+  hood(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,0.12,-d/2,d/2);
+    box(g,M.A,-w*0.2,w*0.2,0.12,h,-d/2,-d/2+Math.min(0.3,d*0.6));
+  },
+  dishw(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,h,-d/2,d/2);
+    box(g,M.B,-w/2,w/2,h-0.1,h-0.099,d/2,d/2+0.004,false);
+    box(g,M.B,-w/2+0.05,w/2-0.05,h-0.17,h-0.15,d/2,d/2+0.03);
+  },
+  tallcab(g,w,d,h,M){
+    box(g,M.B,-w/2+0.03,w/2-0.03,0,0.1,-d/2+0.03,d/2-0.04);
+    box(g,M.A,-w/2,w/2,0.1,h,-d/2,d/2);
+    const y1=h*0.28,y2=h*0.72;
+    [y1,y2].forEach(y=>box(g,M.B,-w/2,w/2,y-0.004,y+0.004,d/2,d/2+0.003,false));
+    box(g,M.G,-w/2+0.06,w/2-0.06,y1+0.06,y2-0.1,d/2,d/2+0.004,false);
+    box(g,M.B,-w/2+0.08,w/2-0.08,y2-0.08,y2-0.065,d/2+0.01,d/2+0.03);
+    box(g,M.B,w/2-0.06,w/2-0.045,y2+0.08,y2+0.5,d/2,d/2+0.03);box(g,M.B,w/2-0.06,w/2-0.045,y1-0.4,y1-0.08,d/2,d/2+0.03);
+  },
+  sink2(g,w,d,h,M){
+    const pl=0.08,th=0.04;box(g,M.A,-w/2+0.03,w/2-0.03,0,pl,-d/2+0.03,d/2-0.04);
+    box(g,M.A,-w/2,w/2,pl,h-th,-d/2,d/2);
+    box(g,M.W,-w/2-0.005,w/2+0.005,h-th,h,-d/2,d/2+0.015);
+    const rr=Math.min(0.22,w*0.17,d*0.38);
+    [-1,1].forEach(s=>{
+      const x=s*w*0.25,bow=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr*0.85,0.012,24),new THREE.MeshStandardMaterial({color:0xdfe5e8,roughness:0.3}));bow.position.set(x,h+0.001,0.02);g.add(bow);
+      cyl(g,M.B,x,h,h+0.16,-d/2+0.07,0.012);box(g,M.B,x-0.012,x+0.012,h+0.14,h+0.16,-d/2+0.07,-d/2+0.16);
+    });
+  },
+  towelr(g,w,d,h,M){
+    [-1,1].forEach(s=>box(g,M.A,s*(w/2-0.015)-0.015,s*(w/2-0.015)+0.015,0,h,-d/2,-d/2+0.04));
+    const n=Math.max(3,Math.round(h/0.1));
+    for(let i=0;i<n;i++){const y=0.05+i*(h-0.1)/(n-1);box(g,M.A,-w/2+0.03,w/2-0.03,y-0.01,y+0.01,-d/2,-d/2+0.04);}
+  },
+  bidet(g,w,d,h,M){
+    const bow=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.38,h,24),M.A);bow.scale.set(w*0.92,1,d*0.98);bow.position.y=h/2;bow.castShadow=true;g.add(bow);
+    cyl(g,M.B,0,h,h+0.1,-d/2+0.06,0.012);
+  },
+  mirror(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,h,-d/2+0.01,d/2);box(g,M.B,-w/2+0.01,w/2-0.01,0.01,h-0.01,-d/2,-d/2+0.01,false);
+    const gl=new THREE.MeshStandardMaterial({color:0xd5dde2,metalness:0.9,roughness:0.06});
+    box(g,gl,-w/2+0.03,w/2-0.03,0.03,h-0.03,d/2-0.004,d/2+0.001,false);
+  },
+  painting(g,w,d,h,M){
+    box(g,M.B,-w/2,w/2,0,h,-d/2,d/2);
+    box(g,M.A,-w/2+0.03,w/2-0.03,0.03,h-0.03,d/2-0.004,d/2+0.001,false);
+    box(g,M.A2,-w/2+0.03,0,0.03,(h-0.06)*0.55+0.03,d/2-0.004,d/2+0.002,false);
+    box(g,M.W,w*0.05,w/2-0.03,(h-0.06)*0.45+0.03,h-0.03,d/2-0.004,d/2+0.002,false);
+  },
+  radiator(g,w,d,h,M){
+    const n=Math.max(4,Math.round(w/0.09)),fw=w/n;
+    for(let i=0;i<n;i++)box(g,M.A,-w/2+i*fw+0.006,-w/2+(i+1)*fw-0.006,0,h,-d/2,d/2);
+    box(g,M.A,-w/2,w/2,h-0.03,h,-d/2,d/2);box(g,M.A,-w/2,w/2,0,0.03,-d/2,d/2);
+  },
+  tv(g,w,d,h,M){
+    box(g,M.A,-w/2,w/2,0,h,-d/2,d/2);
+    const sc=new THREE.MeshStandardMaterial({color:0x0b0d10,roughness:0.15,metalness:0.3});
+    box(g,sc,-w/2+0.012,w/2-0.012,0.012,h-0.012,d/2-0.003,d/2+0.001,false);
+  },
 };
 FB.armchair=(g,w,d,h,M,f)=>FB.sofa(g,w,d,h,M,f,1);
-const FURN_BUILD={sofa:FB.sofa,armchair:FB.armchair,coffee:FB.coffee,tvunit:FB.tvunit,shelf:FB.shelf,rug:FB.rug,bed2:FB.bed,bed1:FB.bed,bedside:FB.bedside,wardrobe:FB.wardrobe,dresser:FB.dresser,table:FB.table,rtable:FB.rtable,chair:FB.chair,desk:FB.desk,counter:FB.counter,fridge:FB.fridge,washer:FB.washer,bathtub:FB.bathtub,shower:FB.shower,basin:FB.basin,wc:FB.wc,plant:FB.plant,block:FB.block,ceil:FB.ceil,spots:FB.spots,pend:FB.pend,lamp:FB.lamp,tlamp:FB.tlamp,wlamp:FB.wlamp};
+// modèles qui réutilisent un constructeur existant
+FB.sidetable=(...a)=>FB.coffee(...a);FB.bench=(...a)=>FB.table(...a);FB.bar=(...a)=>FB.table(...a);FB.buffet=(...a)=>FB.tvunit(...a);
+FB.console=(...a)=>FB.coffee(...a);FB.shoes=(...a)=>FB.dresser(...a);FB.island=(...a)=>FB.counter(...a);
+const FURN_BUILD={sofa:FB.sofa,armchair:FB.armchair,coffee:FB.coffee,tvunit:FB.tvunit,shelf:FB.shelf,rug:FB.rug,bed2:FB.bed,bed1:FB.bed,bedside:FB.bedside,wardrobe:FB.wardrobe,dresser:FB.dresser,table:FB.table,rtable:FB.rtable,chair:FB.chair,desk:FB.desk,counter:FB.counter,fridge:FB.fridge,washer:FB.washer,bathtub:FB.bathtub,shower:FB.shower,basin:FB.basin,wc:FB.wc,plant:FB.plant,block:FB.block,ceil:FB.ceil,spots:FB.spots,pend:FB.pend,lamp:FB.lamp,tlamp:FB.tlamp,wlamp:FB.wlamp,
+  sofal:FB.sofal,pouf:FB.pouf,sidetable:FB.sidetable,tv:FB.tv,bench:FB.bench,vanity:FB.vanity,stool:FB.stool,bar:FB.bar,offchair:FB.offchair,buffet:FB.buffet,console:FB.console,shoes:FB.shoes,wallshelf:FB.wallshelf,showcase:FB.showcase,
+  upper:FB.upper,sink:FB.sink,cooker:FB.cooker,hood:FB.hood,dishw:FB.dishw,island:FB.island,tallcab:FB.tallcab,sink2:FB.sink2,towelr:FB.towelr,bidet:FB.bidet,mirror:FB.mirror,painting:FB.painting,radiator:FB.radiator,kitchen:FB.kitchen,stairs:FB.stairs,stairsl:FB.stairs,stairsu:FB.stairs,stairsh:FB.stairs};
 const furnName=f=>{
   if(f.n)return f.n;
   const K=FURN_KINDS[f.k],same=house.furn.filter(q=>q.k===f.k&&!q.n);
@@ -303,7 +573,7 @@ function furnLightTick(){
   furnPool.forEach((L,i)=>{
     const c=fcand[i];if(!c){if(L.intensity!==0)L.intensity=0;return;}
     const f=c.it.f,K=FURN_KINDS[f.k];let n=1;
-    if(f.k==='spots')n=Math.min(3,Math.sqrt(Math.max(1,Math.round(f.w/0.8))*Math.max(1,Math.round(f.d/0.8))));
+    if(f.k==='spots')n=Math.min(3,Math.sqrt(Math.round(furnOpts(f).n)));
     L.position.set(c.x,c.y,c.z);L.color.set(FLT[f.lt||0]);L.intensity=K.li.p*(f.i||100)/100*n;L.distance=K.li.d;
   });
 }
@@ -344,12 +614,48 @@ function furnRoomBox(it){
 }
 // demi-étendue du meuble le long d'une direction (nx,nz) du plan
 const furnExt=(it,nx,nz)=>{const r=it.obj.rotation.y,c=Math.cos(r),s=Math.sin(r);return it.w/2*Math.abs(nx*c-nz*s)+it.d/2*Math.abs(nx*s+nz*c);};
-function furnClamp(it){
+function furnBound(it){
   const b=houseBounds(),o=it.obj.position,r=it.obj.rotation.y,c=Math.abs(Math.cos(r)),s=Math.abs(Math.sin(r));
   const ex=it.w/2*c+it.d/2*s,ez=it.w/2*s+it.d/2*c;
   o.x=b.x1-b.x0<2*ex?(b.x0+b.x1)/2:Math.min(b.x1-ex,Math.max(b.x0+ex,o.x));
   o.z=b.z1-b.z0<2*ez?(b.z0+b.z1)/2:Math.min(b.z1-ez,Math.max(b.z0+ez,o.z));
   furnLift(it);
+}
+// Les meubles ne s'imbriquent pas : deux emprises (rectangles tournés) qui se recouvrent à la même hauteur se repoussent.
+// Ne comptent pas : les luminaires de plafond et les tapis (on marche et on pose dessus).
+const furnSolid=it=>{const K=FURN_KINDS[it.f.k];return !K.ceil&&it.f.h>0.06;};
+// les sièges (chaises, tabourets) peuvent rentrer sous une table, un bureau, un îlot ou une coiffeuse
+const SEATS=new Set(['chair','stool','offchair','pouf']),TOPS=new Set(['table','rtable','desk','bar','island','vanity']);
+const furnTuck=(a,b)=>(SEATS.has(a.f.k)&&TOPS.has(b.f.k))||(SEATS.has(b.f.k)&&TOPS.has(a.f.k));
+function furnOverlap(a,b){   // vecteur minimal pour sortir a de b, ou null
+  if(furnTuck(a,b))return null;
+  const pa=a.obj.position,pb=b.obj.position;
+  if(pa.y>=pb.y+b.f.h-0.02||pb.y>=pa.y+a.f.h-0.02)return null;   // l'un est au-dessus de l'autre
+  const dx=pa.x-pb.x,dz=pa.z-pb.z;let best=null;
+  for(const it of [a,b]){
+    const r=it.obj.rotation.y,c=Math.cos(r),s=Math.sin(r);
+    for(const [nx,nz] of [[c,-s],[s,c]]){
+      const ov=furnExt(a,nx,nz)+furnExt(b,nx,nz)-Math.abs(dx*nx+dz*nz);
+      if(ov<=0.004)return null;
+      if(!best||ov<best.ov){const sg=dx*nx+dz*nz>=0?1:-1;best={ov,x:nx*sg,z:nz*sg};}
+    }
+  }
+  return best;
+}
+function furnHits(it){return furnSolid(it)?furnItems.filter(o=>o!==it&&o.obj.visible&&furnSolid(o)&&furnOverlap(it,o)):[];}
+function furnClamp(it){
+  furnBound(it);
+  if(!furnSolid(it))return;
+  for(let k=0;k<8;k++){
+    let moved=false;
+    for(const o of furnItems){
+      if(o===it||!o.obj.visible||!furnSolid(o))continue;
+      const v=furnOverlap(it,o);if(!v)continue;
+      it.obj.position.x+=v.x*(v.ov+0.002);it.obj.position.z+=v.z*(v.ov+0.002);moved=true;
+    }
+    if(!moved)break;
+    furnBound(it);
+  }
 }
 // écart entre le meuble et le mur le plus proche (négatif : il le chevauche)
 function furnWallGap(it,lim=0.07){
@@ -368,8 +674,8 @@ function furnSnap(it){
   if(FURN_KINDS[it.f.k].ceil)return;   // les luminaires de plafond ne se collent pas aux murs
   let b=furnWallGap(it);if(!b)return;
   if(FURN_KINDS[it.f.k].wall){
-    const tx=-b.nx,tz=-b.nz,r=it.obj.rotation.y;
-    if(-Math.sin(r)*tx-Math.cos(r)*tz>0.7)it.obj.rotation.y=Math.atan2(-tx,-tz);   // dos du meuble tourné vers le mur
+    const tx=-b.nx,tz=-b.nz;
+    it.obj.rotation.y=Math.atan2(-tx,-tz);   // dos du meuble toujours tourné vers le mur
   }
   b=furnWallGap(it,0.2);   // la rotation a changé l’étendue : on recolle au mur
   if(b){it.obj.position.x-=b.nx*b.gap;it.obj.position.z-=b.nz*b.gap;}
@@ -388,13 +694,24 @@ function furnAdd(k,at){
     for(let i=0;i<30&&house.furn.some(q=>Math.hypot(q.x-x,q.z-z)<0.25);i++){x+=0.3;z+=0.3;}
   }
   const f={id:'f'+(house.seq++),k,n:'',x,z,r:0,w:K.w,d:K.d,h:K.h,c:K.c,c2:K.c2,y:K.y||0,on:true,i:100,lt:0};
+  if(K.opts)f.o=cleanOpts(K,null);
   house.furn.push(f);furnSync();
-  const it=furnItem(f.id);furnClamp(it);furnPull();
+  const it=furnItem(f.id);furnBound(it);
+  if(!at&&furnHits(it).length){   // le centre de la vue est occupé : on cherche la place libre la plus proche
+    const x0=it.obj.position.x,z0=it.obj.position.z;let ok=false;
+    for(let R=0.3;R<=5&&!ok;R+=0.3)for(let a=0;a<16&&!ok;a++){
+      it.obj.position.x=x0+R*Math.cos(a*Math.PI/8);it.obj.position.z=z0+R*Math.sin(a*Math.PI/8);furnBound(it);
+      if(furnHits(it).length===0&&house.rooms.some(r=>houseInPoly(it.obj.position.x,it.obj.position.z,r.pts)))ok=true;
+    }
+    if(!ok){it.obj.position.x=x0;it.obj.position.z=z0;furnBound(it);}
+  }
+  furnClamp(it);furnPull();
   select(it);save();return it;
 }
 function furnDup(it){
   furnPull();
   const f=Object.assign({},it.f,{id:'f'+(house.seq++),n:it.f.n?it.f.n+' (copie)':'',x:it.f.x+0.4,z:it.f.z+0.4});
+  if(it.f.o)f.o=Object.assign({},it.f.o);   // les options ne sont pas partagées avec l'original
   house.furn.push(f);furnSync();const n=furnItem(f.id);furnClamp(n);furnPull();select(n);save();return n;
 }
 function furnRemove(it){

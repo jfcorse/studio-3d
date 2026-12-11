@@ -14,6 +14,13 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:5,date:'11 décembre 2026',t:'Plus de meubles, cuisine modulaire et escaliers',l:[
+    'Une trentaine de meubles en plus, rangés en sections repliables (une seule ouverte à la fois, en 3D comme en 2D).',
+    'Cuisine modulaire : longueur réglable, plan de travail continu, évier, plaque, meubles hauts, hotte et crédence.',
+    'Escaliers droit, quart tournant, demi-tournant et hélicoïdal, avec hauteur, contremarches et rampe réglables.',
+    'Spots encastrés : nombre de spots réglable.',
+    'Les meubles se retournent dos au mur quand on les colle, ne s’imbriquent plus et les chaises rentrent sous les tables.',
+    'Murs : les couleurs et finitions d’une pièce sont conservées quand un nouveau tracé la découpe.']},
   {id:4,date:'11 décembre 2026',t:'Finitions des murs',l:[
     'Matière des murs de chaque pièce : peinture, brique, lambris ou faïence (teintées par la couleur choisie).',
     'Plinthes au bas des murs, avec leur couleur, interrompues par les portes.',
@@ -684,12 +691,22 @@ window.addEventListener('keydown',e=>{
 /* --- Catalogue de meubles des plans personnalisés : modèles à ajouter, réglages de la sélection, liste --- */
 {
   const pb=document.querySelector('[data-pane="objects"] .pbody');
-  const cat=document.createElement('details');cat.id='furnCat';cat.open=true;
+  const cat=document.createElement('details');cat.id='furnCat';cat.open=false;
   let h='<summary>Ajouter un meuble</summary><p class="fchint">Choisis un modèle : il apparaît au centre de la vue. Glisse-le ensuite, pivote-le (R) et règle ses dimensions à droite.</p>';
+  // groupes repliables, comme dans l'éditeur 2D ; ceux qu'on a ouverts le restent d'une séance à l'autre
+  const FCAT_KEY='studio3d-fcat-open';let fopen=new Set();
+  try{fopen=new Set(JSON.parse(localStorage.getItem(FCAT_KEY)||'[]'));}catch(e){}
   FURN_GROUPS.forEach(g=>{
-    h+='<p class="fcg">'+g+'</p><div class="fcgrid">'+Object.keys(FURN_KINDS).filter(k=>FURN_KINDS[k].g===g).map(k=>'<button type="button" data-fk="'+k+'" title="Ajouter : '+esc(FURN_KINDS[k].n)+' ('+cmv(FURN_KINDS[k].w)+' × '+cmv(FURN_KINDS[k].d)+' cm)">'+esc(FURN_KINDS[k].n)+'</button>').join('')+'</div>';
+    const ks=Object.keys(FURN_KINDS).filter(k=>FURN_KINDS[k].g===g);
+    h+='<details class="fcgrp" data-g="'+esc(g)+'"'+(fopen.has(g)?' open':'')+'><summary>'+esc(g)+' <small>'+ks.length+'</small></summary><div class="fcgrid">'+ks.map(k=>'<button type="button" data-fk="'+k+'" title="Ajouter : '+esc(FURN_KINDS[k].n)+' ('+cmv(FURN_KINDS[k].w)+' × '+cmv(FURN_KINDS[k].d)+' cm)">'+esc(FURN_KINDS[k].n)+'</button>').join('')+'</div></details>';
   });
   cat.innerHTML=h;pb.prepend(cat);
+  cat.addEventListener('toggle',e=>{
+    const d=e.target.closest&&e.target.closest('.fcgrp');if(!d)return;
+    if(d.open){fopen=new Set([d.dataset.g]);cat.querySelectorAll('.fcgrp').forEach(o=>{if(o!==d&&o.open)o.open=false;});}   // une seule section ouverte à la fois
+    else fopen.delete(d.dataset.g);
+    try{localStorage.setItem(FCAT_KEY,JSON.stringify([...fopen]));}catch(x){}
+  },true);
   cat.addEventListener('click',e=>{
     const b=e.target.closest('[data-fk]');if(!b)return;
     if(!house.on)return;
@@ -739,6 +756,33 @@ window.addEventListener('keydown',e=>{
   fI.addEventListener('input',()=>{const it=selected;if(!it||!it.gen)return;it.f.i=+fI.value;fIp.textContent=fI.value+' %';furnLightApply(it);});
   fI.addEventListener('change',()=>save());
   fLT.addEventListener('click',e=>{const b=e.target.closest('[data-lt]'),it=selected;if(!b||!it||!it.gen)return;it.f.lt=+b.dataset.lt;showSel(it);save();});
+  // options propres au modèle (ex. cuisine modulaire) : champs construits à la sélection
+  const fOpts=document.createElement('div');fOpts.id='furnOpts';fOpts.className='sizes on';fOpts.style.marginTop='12px';fLight.before(fOpts);
+  function renderFurnOpts(it){
+    const K=FURN_KINDS[it.f.k];fOpts.hidden=!K.opts;fOpts.innerHTML='';if(!K.opts)return;
+    const O=furnOpts(it.f);
+    const set=(k,v)=>{const x=it.f.o||(it.f.o={});x[k]=v;it.f.o=cleanOpts(K,x);furnBuild(it);after(it);save();};
+    K.opts.forEach(d=>{
+      if(!optShow(d,O))return;
+      const lb=document.createElement('label');
+      if(d.t==='sel'){
+        lb.style.gridColumn='1/-1';
+        lb.innerHTML=esc(d.label)+'<select>'+d.ch.map((c,i)=>'<option value="'+i+'"'+(O[d.k]===i?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>';
+        lb.querySelector('select').addEventListener('change',e=>{set(d.k,+e.target.value);renderFurnOpts(it);});
+      }else if(d.t==='bool'){
+        lb.style.cssText='display:flex;flex-direction:row;gap:8px;align-items:center';
+        lb.innerHTML='<input type="checkbox"'+(O[d.k]?' checked':'')+'> <span>'+esc(d.label)+'</span>';
+        lb.querySelector('input').addEventListener('change',e=>{set(d.k,e.target.checked);renderFurnOpts(it);});
+      }else{
+        lb.style.gridColumn='1/-1';
+        lb.innerHTML=esc(d.label)+(d.u?' ('+d.u+')':'')+'<input type="number" min="'+d.min+'" max="'+d.max+'" step="'+d.step+'" value="'+O[d.k]+'" inputmode="numeric">';
+        lb.querySelector('input').addEventListener('change',e=>{let v=parseFloat(e.target.value);if(isNaN(v))v=O[d.k];set(d.k,v);renderFurnOpts(it);});
+      }
+      fOpts.appendChild(lb);
+    });
+  }
+  const _ui2=window.furnUI;
+  window.furnUI=function(it){_ui2(it);renderFurnOpts(it);};
   window.furnToggle=it=>{it.f.on=it.f.on===false;furnLightApply(it);if(selected===it)showSel(it);save();};
 
   // liste des meubles, par pièce
