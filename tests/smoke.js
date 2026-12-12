@@ -138,6 +138,28 @@ app.whenReady().then(async () => {
     const r2 = await run(sim);
     check('deux pièces voisines puis une zone sans mur', r2.n1 === 2 && r2.n2 === 3, JSON.stringify(r2));
     check('supprimer le mur commun fusionne les deux pièces (la zone reste)', r2.after.length === 2 && r2.after.some(t => /^18 /.test(t)), JSON.stringify(r2.after));
+    // détection des murs d'une image : plan de 6 x 4 m (1 pixel = 1 cm), murs de 20 cm, cloison de 10 cm avec une porte de 90 cm, une cote et du texte
+    const det = await run(`(async()=>{
+      const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
+      g.fillStyle='#fff';g.fillRect(0,0,800,600);g.fillStyle='#000';
+      g.fillRect(100,100,600,20);g.fillRect(100,480,600,20);g.fillRect(100,100,20,400);g.fillRect(680,100,20,400);   // murs extérieurs
+      g.fillRect(400,120,10,135);g.fillRect(400,345,10,135);   // cloison, porte de 90 cm entre y=255 et y=345
+      g.fillRect(100,60,600,1);g.font='14px sans-serif';g.fillText('6,00 m',380,52);g.fillRect(100,540,600,1);   // cotes
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,800));
+      const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,300));
+      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^Détecter les murs/.test(b.textContent)).click();
+      let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
+      const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
+      [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
+      await new Promise(r=>setTimeout(r,500));
+      const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
+      return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas,doors:document.querySelectorAll('#hOv svg.plan [data-k=o]').length,walls:document.querySelectorAll('#hOv svg.plan [data-k=w]').length};
+    })()`);
+    check('la détection trouve les 5 murs et la porte du plan de test', /5 mur\(s\)/.test(det.txt) && /1 ouverture/.test(det.txt), JSON.stringify(det));
+    check('les murs créés respectent les cotes : 2 pièces, 22 m² au total (axes des murs)', det.areas.length === 2 && Math.abs(det.areas[0] + det.areas[1] - 22.04) < 0.8 && det.doors === 1, JSON.stringify(det));
     await run('heClose()');
     await sleep(300);
     // clic droit sur un sol ou un mur de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur

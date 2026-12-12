@@ -14,6 +14,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:7,date:'12 décembre 2026',t:'Détection automatique des murs d’un plan importé',l:[
+    'Plan 2D : « Détecter les murs de l’image » transforme les murs d’une image ou d’un PDF importé en vrais murs, aux dimensions du plan (après la mise à l’échelle).',
+    'Aperçu en orange avant validation ; les cotes, textes et meubles (traits fins) sont ignorés, les angles se referment et les pièces se créent toutes seules.',
+    'Les vides entre deux murs alignés (30 cm à 3 m) deviennent des portes ou des fenêtres, à vérifier ensuite.',
+    'Réglages : épaisseur minimale des murs, murs en double trait ou hachurés.']},
   {id:6,date:'12 décembre 2026',t:'Plan importé, zones sans mur, réglage des murs en 3D',l:[
     'Plan 2D : importer une image (PNG, JPG, WebP) ou un PDF à décalquer ; mise à l’échelle en cliquant deux points d’une cote connue, opacité, rotation. L’image est propre à chaque niveau.',
     'Plan 2D : outil « Mesurer une distance » pour contrôler les cotes d’un plan importé.',

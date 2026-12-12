@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : a54d5991b89fd29fcb0335872e10d7bd7047f314 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 118207821d3f3d9790632001284cd3d53e7d0e1f -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -4568,7 +4568,7 @@ const lvCol=i=>LV_COLS[i%LV_COLS.length];
 function cleanBg(b){
   if(!b||typeof b!=='object'||typeof b.src!=='string'||b.src.length>6e6||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(b.src))return null;
   const cl=(v,a,c,d)=>isFinite(v)?Math.min(c,Math.max(a,+v)):d;
-  return{src:b.src,cx:cl(b.cx,-500,500,0),cz:cl(b.cz,-500,500,0),w:cl(b.w,0.5,300,10),ar:cl(b.ar,0.05,20,1),rot:cl(b.rot,-360,360,0),op:cl(b.op,0.05,1,0.5),top:b.top!==false,on:b.on!==false};
+  return{src:b.src,cx:cl(b.cx,-500,500,0),cz:cl(b.cz,-500,500,0),w:cl(b.w,0.5,300,10),ar:cl(b.ar,0.05,20,1),rot:cl(b.rot,-360,360,0),op:cl(b.op,0.05,1,0.5),top:b.top!==false,on:b.on!==false,cal:b.cal?1:0};
 }
 const mkLevel=(n,ceil)=>({n,ceil:ceil||2.5,walls:[],ops:[],rooms:[],furn:[]});
 // Un plan a un ou plusieurs niveaux (étages). house.walls, .ops, .rooms, .furn et .ceil désignent toujours ceux du niveau actif (house.cur) :
@@ -4971,7 +4971,7 @@ const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,msg:'',fopen:new Set(['Salon'])};
+const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',fopen:new Set(['Salon'])};
 const save2=()=>{try{save();}catch(e){}};
 
 const css=document.createElement('style');css.textContent=`
@@ -5434,6 +5434,11 @@ function renderOver(){
     if(pts.length>=2){ce('line',{x1:pts[0][0],y1:pts[0][1],x2:pts[1][0],y2:pts[1][1],stroke:'#1f6fb5','stroke-width':sw*2},gOver);lenLabel(gOver,pts[0][0],pts[0][1],pts[1][0],pts[1][1]);}
     st.meas.forEach(p=>ce('circle',{cx:p[0],cy:p[1],r:hr*0.8,fill:'#1f6fb5',stroke:'#fff','stroke-width':sw*2},gOver));
   }
+  if(st.det&&st.det.res){
+    st.det.res.walls.forEach(w=>ce('polygon',{points:wallPoly(w),fill:'rgba(230,110,20,.55)',stroke:'#d2541d','stroke-width':sw*1.2,'pointer-events':'none'},gOver));
+    if(st.det.ops)st.det.res.ops.forEach(o=>{const w=st.det.res.walls[o.w],L=Math.hypot(w.x2-w.x1,w.z2-w.z1)||1,ang=Math.atan2(w.z2-w.z1,w.x2-w.x1)*180/Math.PI;
+      ce('rect',{x:o.d-o.ow/2,y:-w.t/2-0.01,width:o.ow,height:w.t+0.02,fill:o.k==='door'?'#7fd18b':'#7fb8e6',stroke:'#2b3a40','stroke-width':sw,transform:'translate('+w.x1+' '+w.z1+') rotate('+ang+')','pointer-events':'none'},gOver);});
+  }
   const sel=selObj();
   if(sel&&st.sel.k==='w'){
     lenLabel(gOver,sel.x1,sel.z1,sel.x2,sel.z2);
@@ -5471,7 +5476,7 @@ function renderTools(){
   const add=(key,label,path)=>{
     const b=he('button',{class:'tb',type:'button','aria-pressed':String(st.tool===key)},tools);
     b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';b.appendChild(document.createTextNode(label));
-    b.addEventListener('click',()=>{st.tool=key;st.draft=null;st.calib=null;st.meas=null;st.pdf=null;if(key!=='select')st.sel=null;render();});
+    b.addEventListener('click',()=>{st.tool=key;st.draft=null;st.calib=null;st.meas=null;st.pdf=null;st.det=null;if(key!=='select')st.sel=null;render();});
   };
   he('h3',{},tools,'Choisir');
   add('select','Sélectionner / modifier','M5 3l12 9-5 1-3 5z');
@@ -5487,6 +5492,7 @@ function renderTools(){
     const bgc=house.levels[house.cur].bg,fb=he('button',{class:'tb',type:'button'},tools);
     fb.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"/></svg>';fb.appendChild(document.createTextNode(bgc?'Remplacer l\u2019image ou le PDF…':'Importer une image ou un PDF…'));
     fb.addEventListener('click',()=>bgFile.click());
+    if(bgc){const db=he('button',{class:'tb',type:'button'},tools);db.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h8M12 4v16M16 12h4"/></svg>';db.appendChild(document.createTextNode('Détecter les murs de l\u2019image'));db.addEventListener('click',()=>{st.tool='select';st.sel=null;st.calib=null;st.meas=null;st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:''};detRun();});}
     if(bgc){add('calib','Mettre à l\u2019échelle (2 points)','M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3');add('bgmove','Déplacer l\u2019image','M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3');}
   }
   he('h3',{},tools,'Poser sur un mur');
@@ -5528,6 +5534,25 @@ function renderSide(){
     i.addEventListener('change',()=>{if(i.value===''||!isFinite(+i.value))return;set(Math.min(max,Math.max(min,+i.value)));commit();});
     return i;
   };
+  if(!o&&st.det){   // détection des murs de l'image : réglages, résultat, validation
+    const D=st.det,bg0=house.levels[house.cur].bg;
+    he('h3',{},side,'Détecter les murs');
+    if(bg0&&!bg0.cal)he('p',{class:'hint',style:'color:#a63a2e'},side,'L\u2019image n\u2019a pas encore été mise à l\u2019échelle : les murs auront de fausses dimensions. Annule, puis utilise « Mettre à l\u2019échelle (2 points) ».');
+    he('p',{class:'hint'},side,'Les traits épais et longs deviennent des murs (en orange) ; les cotes, textes et meubles, plus fins, sont ignorés. Les murs sont reliés à leurs axes et les vides de 30 cm à 3 m deviennent des portes ou fenêtres.');
+    const nrow=he('div',{},side);he('label',{class:'l'},nrow,'Épaisseur minimale d\u2019un mur sur le plan (cm)');
+    const ti=he('input',{type:'number',min:3,max:40,step:1,value:D.minT},nrow);ti.addEventListener('change',()=>{D.minT=Math.min(40,Math.max(3,+ti.value||8));detRun();});
+    const chk=(txt,key,onch)=>{const l=he('label',{class:'l',style:'display:flex;gap:8px;align-items:center'},side),c=he('input',{type:'checkbox'},l);c.checked=!!D[key];he('span',{},l,txt);c.addEventListener('change',()=>{D[key]=c.checked;onch();});};
+    chk('Murs dessinés en double trait ou hachurés','hollow',detRun);
+    chk('Créer les portes et fenêtres dans les vides','ops',()=>renderOver());
+    if(house.walls.length||house.rooms.length)chk('Effacer d\u2019abord les murs et pièces de ce niveau','clear',()=>{});
+    if(D.busy)he('p',{class:'hint'},side,'Analyse en cours…');
+    else if(D.err)he('p',{class:'hint',style:'color:#a63a2e'},side,D.err);
+    else if(D.res){const tot=D.res.walls.reduce((s,w)=>s+Math.hypot(w.x2-w.x1,w.z2-w.z1),0);he('p',{style:'font-weight:600;margin:8px 0'},side,D.res.walls.length+' mur(s), '+fm(tot)+' m au total'+(D.ops?', '+D.res.ops.length+' ouverture(s)':'')+'.');if(!D.res.walls.length)he('p',{class:'hint'},side,'Aucun mur trouvé : essaie une épaisseur minimale plus petite, ou coche « double trait ».');}
+    const row=he('div',{style:'margin-top:10px;display:flex;gap:6px;flex-wrap:wrap'},side);
+    const ok=he('button',{class:'hb pri',type:'button'},row,'Créer les murs');ok.disabled=!D.res||!D.res.walls.length||D.busy;ok.addEventListener('click',detCreate);
+    const no=he('button',{class:'hb',type:'button'},row,'Annuler');no.addEventListener('click',()=>{st.det=null;render();});
+    return;
+  }
   if(!o&&st.pdf){   // PDF de plusieurs pages : choix de la page à importer
     const P=st.pdf;
     he('h3',{},side,'Importer un PDF');
@@ -5560,7 +5585,7 @@ function renderSide(){
     const go=()=>{
       const real=parseFloat(di.value)/100;if(!isFinite(real)||real<=0||meas<1e-6)return;
       const b=house.levels[house.cur].bg;if(!b)return;
-      const k=real/meas;b.w=Math.min(300,b.w*k);b.cx=A[0]+(b.cx-A[0])*k;b.cz=A[1]+(b.cz-A[1])*k;   // l'image grandit autour du premier point
+      const k=real/meas;b.w=Math.min(300,b.w*k);b.cx=A[0]+(b.cx-A[0])*k;b.cz=A[1]+(b.cz-A[1])*k;b.cal=1;   // l'image grandit autour du premier point
       st.calib=null;st.tool='select';commit();
     };
     di.addEventListener('change',go);   // Entrée ou sortie du champ
@@ -5588,10 +5613,10 @@ function renderSide(){
         const ps=he('select',{},side);[['1','Au-dessus (transparente)'],['0','Sous les pièces']].forEach(([v,t])=>{const op=he('option',{value:v},ps,t);if(String(+b.top)===v)op.selected=true;});
         ps.addEventListener('change',()=>{b.top=ps.value==='1';commit();});
         const rw=he('div',{class:'two'},side);
-        num(rw,'Largeur (cm)',Math.round(b.w*100),50,30000,10,v=>{b.w=v/100;});
+        num(rw,'Largeur (cm)',Math.round(b.w*100),50,30000,10,v=>{b.w=v/100;b.cal=1;});
         num(rw,'Rotation (°)',Math.round(b.rot*10)/10,-180,180,1,v=>{b.rot=v;});
         const rm=he('button',{class:'hb danger',type:'button',style:'margin-top:8px'},side,'Retirer l\u2019image');
-        rm.addEventListener('click',()=>{if(!window.confirm('Retirer l\u2019image de plan de « '+house.levels[house.cur].n+' » ? Les murs et pièces dessinés restent.'))return;delete house.levels[house.cur].bg;if(st.tool==='calib'||st.tool==='bgmove')st.tool='select';commit();});
+        rm.addEventListener('click',()=>{if(!window.confirm('Retirer l\u2019image de plan de « '+house.levels[house.cur].n+' » ? Les murs et pièces dessinés restent.'))return;delete house.levels[house.cur].bg;st.det=null;if(st.tool==='calib'||st.tool==='bgmove')st.tool='select';commit();});
         he('p',{class:'hint'},side,'L\u2019image sert de modèle à décalquer : elle n\u2019apparaît pas dans la vue 3D.');
       }
     }
@@ -5907,6 +5932,7 @@ window.addEventListener('keydown',e=>{
   if(typing){if(e.key==='Escape')document.activeElement.blur();return;}
   if(e.key==='Escape'){
     if(ectx.style.display!=='none')closeCtx();
+    else if(st.det){st.det=null;render();}
     else if(st.draft){st.draft=null;renderOver();}
     else if(st.tool!=='select'){st.tool='select';render();}
     else if(st.sel){st.sel=null;render();}
@@ -5917,6 +5943,164 @@ window.addEventListener('keydown',e=>{
   else if((e.key==='r'||e.key==='R')&&st.sel&&st.sel.k==='f')furnRot(furnItem(st.sel.id),e.shiftKey?15:90);
   else if((e.key==='Delete'||e.key==='Backspace')&&st.sel)deleteSel();
 },true);
+
+/* ---- détection des murs d'une image de plan ----
+   Principe : seuillage (Otsu), puis on ne garde que les traits assez épais pour être des murs (les cotes, textes et meubles
+   sont fins) : un trait épais et long, horizontal ou vertical, devient un mur ; les murs se rejoignent à leurs axes ; deux murs
+   alignés séparés par un vide de 30 cm à 3 m ne font qu'un, avec une porte ou une fenêtre dans le vide. L'échelle vient du calque. */
+const wdCache={src:'',W:0,H:0,data:null};
+function wdImage(bg){   // pixels de l'image du calque (décodés une fois)
+  if(wdCache.src===bg.src&&wdCache.data)return Promise.resolve(wdCache);
+  return new Promise((ok,ko)=>{
+    const im=new Image();
+    im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
+      wdCache.src=bg.src;wdCache.W=c.width;wdCache.H=c.height;wdCache.data=g.getImageData(0,0,c.width,c.height).data;ok(wdCache);};
+    im.onerror=()=>ko(new Error('image illisible'));
+    im.src=bg.src;
+  });
+}
+function wdBinary(data,W,H){
+  const n=W*H,g=new Uint8Array(n),hist=new Float64Array(256);
+  for(let i=0,p=0;i<n;i++,p+=4){const v=(data[p]*0.299+data[p+1]*0.587+data[p+2]*0.114)|0;g[i]=v;hist[v]++;}
+  let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];
+  let wB=0,sB=0,best=-1,thr=128;
+  for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;thr=t;}}
+  thr=Math.min(thr,190);
+  const b=new Uint8Array(n);for(let i=0;i<n;i++)b[i]=g[i]<=thr?1:0;
+  return b;
+}
+// filtre glissant sur les lignes (horiz) ou les colonnes : dilatation (au moins un pixel dans la fenêtre) ou érosion (tous)
+function wdSlide(src,W,H,r,horiz,erode){
+  const out=new Uint8Array(W*H),len=horiz?W:H,lines=horiz?H:W,ps=new Int32Array(len+1);
+  for(let l=0;l<lines;l++){
+    for(let i=0;i<len;i++)ps[i+1]=ps[i]+src[horiz?l*W+i:i*W+l];
+    for(let i=0;i<len;i++){
+      const a=Math.max(0,i-r),b=Math.min(len,i+r+1),c=ps[b]-ps[a];
+      out[horiz?l*W+i:i*W+l]=(erode?c===b-a:c>0)?1:0;
+    }
+  }
+  return out;
+}
+const wdClose=(b,W,H,r)=>wdSlide(wdSlide(wdSlide(wdSlide(b,W,H,r,true,false),W,H,r,false,false),W,H,r,true,true),W,H,r,false,true);
+// pixels appartenant à une suite continue d'au moins minLen pixels (le long d'une ligne ou d'une colonne)
+function wdKeep(m,W,H,vertical,minLen){
+  const out=new Uint8Array(W*H),len=vertical?H:W,lines=vertical?W:H;
+  for(let l=0;l<lines;l++){
+    let s=-1;
+    for(let i=0;i<=len;i++){
+      const on=i<len&&m[vertical?i*W+l:l*W+i];
+      if(on){if(s<0)s=i;}
+      else if(s>=0){if(i-s>=minLen)for(let k=s;k<i;k++)out[vertical?k*W+l:l*W+k]=1;s=-1;}
+    }
+  }
+  return out;
+}
+// composantes connexes : rectangles englobants
+function wdBoxes(m,W,H){
+  const seen=new Uint8Array(W*H),st2=new Int32Array(W*H),out=[];
+  for(let s=0;s<W*H;s++){
+    if(!m[s]||seen[s])continue;
+    let sp=0,x0=W,x1=0,y0=H,y1=0,cnt=0;st2[sp++]=s;seen[s]=1;
+    while(sp){
+      const p=st2[--sp],x=p%W,y=(p-x)/W;cnt++;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&m[p-1]&&!seen[p-1]){seen[p-1]=1;st2[sp++]=p-1;}
+      if(x<W-1&&m[p+1]&&!seen[p+1]){seen[p+1]=1;st2[sp++]=p+1;}
+      if(y>0&&m[p-W]&&!seen[p-W]){seen[p-W]=1;st2[sp++]=p-W;}
+      if(y<H-1&&m[p+W]&&!seen[p+W]){seen[p+W]=1;st2[sp++]=p+W;}
+    }
+    out.push({x0,x1:x1+1,y0,y1:y1+1,cnt});
+  }
+  return out;
+}
+// P = {minT (cm), hollow, ops} ; bg : calque (échelle, position, rotation) ; retourne {walls:[{x1,z1,x2,z2,t}], ops:[{w,d,ow,oh,sill,k}]} en mètres
+function wdDetect(img,bg,P){
+  const W=img.W,H=img.H,mpp=bg.w/W;
+  let b=wdBinary(img.data,W,H);
+  if(P.hollow)b=wdClose(b,W,H,Math.max(1,Math.round(0.15/mpp)));
+  const tmin=Math.max(2,Math.round(P.minT/100/mpp)),lmin=Math.max(tmin*2,Math.round(0.45/mpp)),tmax=Math.round(0.6/mpp);
+  const hs=[],vs=[];
+  wdBoxes(wdKeep(wdKeep(b,W,H,true,tmin),W,H,false,lmin),W,H).forEach(c=>{   // murs horizontaux
+    const w=c.x1-c.x0,h=c.y1-c.y0;
+    if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=0.6*w*h)hs.push({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:h});
+  });
+  wdBoxes(wdKeep(wdKeep(b,W,H,false,tmin),W,H,true,lmin),W,H).forEach(c=>{   // murs verticaux
+    const w=c.x1-c.x0,h=c.y1-c.y0;
+    if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=0.6*w*h)vs.push({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:w});
+  });
+  // extrémités : un mur qui bute sur un autre s'arrête sur l'axe de celui-ci (les angles se referment)
+  const snap=(A,B)=>A.forEach(w=>['a','b'].forEach(k=>{
+    const e=w[k];let best=null,bd=1e9;
+    B.forEach(v=>{
+      const tol=Math.max(3,v.t*0.3);
+      if(w.c<v.a-tol||w.c>v.b+tol)return;
+      const d=Math.min(Math.abs(e-(v.c-v.t/2)),Math.abs(e-(v.c+v.t/2)),Math.abs(e-v.c));
+      if(d<=Math.max(tol,v.t*0.6)&&d<bd){bd=d;best=v.c;}
+    });
+    if(best!==null)w[k]=best;
+  }));
+  snap(hs,vs);snap(vs,hs);
+  // alignés : réunis, avec une ouverture dans le vide
+  const gapOps=[];
+  const joinLine=(arr,dirH)=>{
+    const out=[];arr.slice().sort((p,q)=>p.c-q.c).forEach(w=>{
+      const last=out.length?out[out.length-1]:null;
+      if(last&&Math.abs(last.c-w.c)<=Math.max(last.t,w.t)/2+1){last.list.push(w);last.c=(last.c*last.n+w.c)/(last.n+1);last.n++;last.t=Math.max(last.t,w.t);}
+      else out.push({c:w.c,t:w.t,n:1,list:[w]});
+    });
+    const res=[];
+    out.forEach(g=>{
+      const l=g.list.sort((p,q)=>p.a-q.a);let cur=null;
+      l.forEach(w=>{
+        if(cur){
+          const gap=(w.a-cur.b)*mpp;
+          if(gap<0.3){cur.b=Math.max(cur.b,w.b);cur.t=Math.max(cur.t,w.t);return;}
+          if(gap<=3){cur.gaps.push({from:cur.b,to:w.a});cur.b=w.b;cur.t=Math.max(cur.t,w.t);return;}
+          res.push(cur);
+        }
+        cur={a:w.a,b:w.b,c:g.c,t:Math.max(g.t,w.t),gaps:[]};
+      });
+      if(cur)res.push(cur);
+    });
+    return res.map(w=>Object.assign(w,{h:dirH}));
+  };
+  const all=joinLine(hs,true).concat(joinLine(vs,false));
+  const rot=bg.rot*Math.PI/180,cr=Math.cos(rot),sr=Math.sin(rot);
+  const wp=(x,y)=>{const lx=(x-W/2)*mpp,lz=(y-H/2)*mpp;return[bg.cx+lx*cr-lz*sr,bg.cz+lx*sr+lz*cr];};
+  const r3x=v=>Math.round(v*1000)/1000;
+  const walls=[],ops=[];
+  all.forEach(w=>{
+    const p1=w.h?wp(w.a,w.c):wp(w.c,w.a),p2=w.h?wp(w.b,w.c):wp(w.c,w.b),idx=walls.length;
+    walls.push({x1:r3x(p1[0]),z1:r3x(p1[1]),x2:r3x(p2[0]),z2:r3x(p2[1]),t:Math.min(0.5,Math.max(0.05,Math.round(w.t*mpp*100)/100))});
+    w.gaps.forEach(g=>{
+      const ow=(g.to-g.from)*mpp,k=ow<=1.15?'door':'window',K=KINDS[k];
+      ops.push({w:idx,d:r3x(((g.from+g.to)/2-w.a)*mpp),ow:Math.round(ow*100)/100,oh:K.oh,sill:K.sill,k});
+    });
+  });
+  return{walls,ops};
+}
+let detTok=0;
+function detRun(){
+  const D=st.det;if(!D)return;
+  const bg=house.levels[house.cur].bg;if(!bg){st.det=null;render();return;}
+  const tok=++detTok;D.busy=true;D.err='';render();
+  setTimeout(async()=>{
+    try{
+      const img=await wdImage(bg);if(tok!==detTok||st.det!==D)return;
+      D.res=wdDetect(img,bg,D);D.busy=false;
+    }catch(e){D.res=null;D.busy=false;D.err='Analyse impossible : '+(e&&e.message||e);}
+    if(st.det===D)render();
+  },30);
+}
+function detCreate(){
+  const D=st.det,r=D&&D.res;if(!r)return;
+  const L=house.levels[house.cur];
+  if(D.clear){L.walls=[];L.ops=[];L.rooms=[];}
+  const ids=r.walls.map(w=>{const id=houseId();house.walls.push({id,x1:w.x1,z1:w.z1,x2:w.x2,z2:w.z2,t:w.t,h:house.ceil,rm:[]});return id;});
+  if(D.ops)r.ops.forEach(o=>{const w=house.walls.find(q=>q.id===ids[o.w]);if(!w)return;house.ops.push({id:houseId(),w:w.id,d:o.d,ow:o.ow,oh:Math.min(o.oh,w.h-o.sill-0.05),sill:o.sill,k:o.k,n:'',fl:0,hg:0});});
+  clampOps();autoRooms();
+  st.det=null;st.tool='select';st.sel=null;commit();
+}
 
 /* ---- ouverture / fermeture ---- */
 function open(){
@@ -6009,7 +6193,7 @@ window.surfOpen=surfOpen;
 document.addEventListener('pointerdown',e=>{if(!surf.hidden&&!surf.contains(e.target))surfClose();},true);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!surf.hidden){surfClose();e.stopImmediatePropagation();}},true);
 window.heAuto=autoRooms;window.heOpen=open;window.heClose=close;window.heIsOpen=()=>ov.classList.contains('on');
-window.heRender=()=>{if(ov.classList.contains('on')){st.sel=null;render();}};
+window.heRender=()=>{if(ov.classList.contains('on')){st.sel=null;st.det=null;render();}};
 window.addEventListener('resize',()=>{if(ov.classList.contains('on')&&st.view)fit();});
 
 // bouton de la barre du haut (visible seulement pour un plan personnalisé)
@@ -7293,6 +7477,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:7,date:'12 décembre 2026',t:'Détection automatique des murs d’un plan importé',l:[
+    'Plan 2D : « Détecter les murs de l’image » transforme les murs d’une image ou d’un PDF importé en vrais murs, aux dimensions du plan (après la mise à l’échelle).',
+    'Aperçu en orange avant validation ; les cotes, textes et meubles (traits fins) sont ignorés, les angles se referment et les pièces se créent toutes seules.',
+    'Les vides entre deux murs alignés (30 cm à 3 m) deviennent des portes ou des fenêtres, à vérifier ensuite.',
+    'Réglages : épaisseur minimale des murs, murs en double trait ou hachurés.']},
   {id:6,date:'12 décembre 2026',t:'Plan importé, zones sans mur, réglage des murs en 3D',l:[
     'Plan 2D : importer une image (PNG, JPG, WebP) ou un PDF à décalquer ; mise à l’échelle en cliquant deux points d’une cote connue, opacité, rotation. L’image est propre à chaque niveau.',
     'Plan 2D : outil « Mesurer une distance » pour contrôler les cotes d’un plan importé.',
