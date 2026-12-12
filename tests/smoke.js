@@ -76,6 +76,36 @@ app.whenReady().then(async () => {
     await run("document.querySelector('.lvbar .lvchip').click()");
     await sleep(400);
     check('on revient au rez-de-chaussée', await run("document.querySelector('.lvbar .lvchip').getAttribute('aria-pressed')==='true'"));
+    // plan 2D : gestion des niveaux dans la colonne de droite, outils « zone sans mur »
+    const bef2 = problems.length;
+    await run('heOpen()');
+    await sleep(500);
+    check('le plan 2D gère les niveaux dans la colonne de droite', await run("document.querySelectorAll('#hOv .side .lvcard').length") === 2);
+    check('le plan 2D propose les zones sans mur', await run("[...document.querySelectorAll('#hOv .tools .tb')].filter(b=>/sans mur/.test(b.textContent)).length") === 2);
+    await run("[...document.querySelectorAll('#hOv .tools .tb')].find(b=>/Zone rectangulaire/.test(b.textContent)).click()");
+    // deux pièces voisines : supprimer le mur commun les fusionne ; une zone sans mur ne crée aucun mur
+    const sim = `(()=>{
+      const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(ctm);return[q.x,q.y];};
+      const down=(x,z,el)=>{const[cx,cy]=cl(x,z);(el||document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      const tool=t=>[...document.querySelectorAll('#hOv .tools .tb')].find(b=>b.textContent.indexOf(t)===0).click();
+      const poly=(t,pts)=>{tool(t);pts.forEach(p=>down(p[0],p[1],svg));key('Enter');};
+      poly('Pièce (contour libre)',[[0,0],[3,0],[3,3],[0,3]]);
+      poly('Pièce (contour libre)',[[3,0],[6,0],[6,3],[3,3]]);
+      const rooms=()=>[...svg.querySelectorAll('text')].filter(t=>/m²$/.test(t.textContent)).map(t=>t.textContent);
+      const n1=rooms().length;
+      poly('Zone libre',[[1,1],[2,1],[2,2],[1,2]]);
+      const n2=rooms().length,walls=svg.querySelectorAll('[data-k=w]').length;
+      tool('Sélectionner');down(3,0.8);key('Delete');
+      return{n1,n2,walls,after:rooms()};
+    })()`;
+    const r2 = await run(sim);
+    check('deux pièces voisines puis une zone sans mur', r2.n1 === 2 && r2.n2 === 3, JSON.stringify(r2));
+    check('supprimer le mur commun fusionne les deux pièces (la zone reste)', r2.after.length === 2 && r2.after.some(t => /^18 /.test(t)), JSON.stringify(r2.after));
+    await run('heClose()');
+    await sleep(300);
+    check('ouvrir et fermer le plan 2D ne produit pas d’erreur', problems.length === bef2, problems.slice(bef2).join(' | '));
     const errs = problems.length;
     await run("[...document.querySelectorAll('#furnCat [data-fk]')].slice(0,5).forEach(x=>x.click())");
     await sleep(500);

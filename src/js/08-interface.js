@@ -780,7 +780,7 @@ window.addEventListener('keydown',e=>{
   cStruct.addEventListener('change',e=>{
     const n=e.target.closest('.lvname'),c=e.target.closest('[data-lc]');
     if(n){const i=+n.dataset.i;house.levels[i].n=n.value.trim().slice(0,40)||('Étage '+i);save();window.lvRefresh();renderCStruct();}
-    else if(c){const i=+c.dataset.lc;let v=parseFloat(c.value);if(isNaN(v))v=house.levels[i].ceil*100;{const L=house.levels[i],old=L.ceil,nw=Math.min(5,Math.max(2,v/100));L.walls.forEach(w=>{if(Math.abs(w.h-old)<0.005)w.h=nw;});L.ceil=nw;}houseApply(false);furnSync();if(window.heRender)window.heRender();save();renderCStruct();}
+    else if(c){const i=+c.dataset.lc;let v=parseFloat(c.value);if(isNaN(v))v=house.levels[i].ceil*100;lvSetCeil(i,Math.min(5,Math.max(2,v/100)));houseApply(false);furnSync();if(window.heRender)window.heRender();save();renderCStruct();}
   });
   const _lvr=window.lvRefresh;window.lvRefresh=function(){_lvr();renderCStruct();};
   renderCStruct();
