@@ -150,7 +150,7 @@ app.whenReady().then(async () => {
       await new Promise(r=>setTimeout(r,800));
       const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,300));
-      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^Détecter les murs/.test(b.textContent)).click();
+      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^(Relancer la détection|Détecter les murs)/.test(b.textContent)).click();
       let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
       const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
       [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
@@ -160,6 +160,29 @@ app.whenReady().then(async () => {
     })()`);
     check('la détection trouve les 5 murs et la porte du plan de test', /5 mur\(s\)/.test(det.txt) && /1 ouverture/.test(det.txt), JSON.stringify(det));
     check('les murs créés respectent les cotes : 2 pièces, 22 m² au total (axes des murs)', det.areas.length === 2 && Math.abs(det.areas[0] + det.areas[1] - 22.04) < 0.8 && det.doors === 1, JSON.stringify(det));
+    // plan en couleur (comme les plans d'agence) : murs gris, pièces en aplats, cloison en double trait ; 6 x 4 m, 1 pixel = 1 cm
+    const col = await run(`(async()=>{
+      const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
+      g.fillStyle='#fff';g.fillRect(0,0,800,600);
+      g.fillStyle='#c8d0d6';g.fillRect(100,100,600,400);   // enveloppe grise
+      g.fillStyle='#dcecf8';g.fillRect(120,120,275,360);g.fillStyle='#fbe6cc';g.fillRect(405,120,275,360);   // deux pièces
+      g.fillStyle='#fff';g.fillRect(395,120,10,360);g.fillStyle='#808894';g.fillRect(395,120,1,360);g.fillRect(404,120,1,360);   // cloison de 10 cm
+      g.fillStyle='#333';g.font='bold 18px sans-serif';g.fillText('Salon 11 m2',180,300);g.fillRect(100,60,600,1);   // texte et cote
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan-couleur.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,800));
+      const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,300));
+      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^(Relancer la détection|Détecter les murs)/.test(b.textContent)).click();
+      let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
+      const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
+      [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
+      await new Promise(r=>setTimeout(r,500));
+      const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
+      return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas};
+    })()`);
+    check('plan en couleur : 5 murs détectés (enveloppe grise + cloison en double trait)', /5 mur\(s\)/.test(col.txt), JSON.stringify(col));
+    check('plan en couleur : 2 pièces, 22 m² au total', col.areas.length === 2 && Math.abs(col.areas[0] + col.areas[1] - 22.04) < 0.8, JSON.stringify(col));
     await run('heClose()');
     await sleep(300);
     // clic droit sur un sol ou un mur de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur

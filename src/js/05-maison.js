@@ -414,7 +414,7 @@ const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',fopen:new Set(['Salon'])};
+const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',fopen:new Set(['Salon'])};
 const save2=()=>{try{save();}catch(e){}};
 
 const css=document.createElement('style');css.textContent=`
@@ -518,7 +518,7 @@ function bgPlace(src,nw,nh){
     }
     const v=st.view||{x:0,y:0,w:8,h:6};
     house.levels[house.cur].bg={src:out,cx:v.x+v.w/2,cz:v.y+v.h/2,w:Math.max(2,Math.round(v.w*6)/10),ar:nh/nw,rot:0,op:0.5,top:true,on:true};
-    st.msg='';st.pdf=null;st.tool='calib';st.calib=null;st.sel=null;commit();
+    st.msg='';st.note='';st.pdf=null;st.tool='calib';st.calib=null;st.sel=null;commit();
   }catch(err){st.msg='Image illisible.';st.pdf=null;render();}
 }
 // pdf.js (dossier vendor/) n'est chargé qu'à la première importation d'un PDF
@@ -935,7 +935,7 @@ function renderTools(){
     const bgc=house.levels[house.cur].bg,fb=he('button',{class:'tb',type:'button'},tools);
     fb.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"/></svg>';fb.appendChild(document.createTextNode(bgc?'Remplacer l\u2019image ou le PDF…':'Importer une image ou un PDF…'));
     fb.addEventListener('click',()=>bgFile.click());
-    if(bgc){const db=he('button',{class:'tb',type:'button'},tools);db.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h8M12 4v16M16 12h4"/></svg>';db.appendChild(document.createTextNode('Détecter les murs de l\u2019image'));db.addEventListener('click',()=>{st.tool='select';st.sel=null;st.calib=null;st.meas=null;st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:''};detRun();});}
+    if(bgc){const db=he('button',{class:'tb',type:'button'},tools);db.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h8M12 4v16M16 12h4"/></svg>';db.appendChild(document.createTextNode('Relancer la détection des murs'));db.addEventListener('click',()=>{st.tool='select';st.sel=null;st.calib=null;st.meas=null;st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:''};detRun();});}
     if(bgc){add('calib','Mettre à l\u2019échelle (2 points)','M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3');add('bgmove','Déplacer l\u2019image','M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3');}
   }
   he('h3',{},tools,'Poser sur un mur');
@@ -1029,11 +1029,11 @@ function renderSide(){
       const real=parseFloat(di.value)/100;if(!isFinite(real)||real<=0||meas<1e-6)return;
       const b=house.levels[house.cur].bg;if(!b)return;
       const k=real/meas;b.w=Math.min(300,b.w*k);b.cx=A[0]+(b.cx-A[0])*k;b.cz=A[1]+(b.cz-A[1])*k;b.cal=1;   // l'image grandit autour du premier point
-      st.calib=null;st.tool='select';commit();
+      st.calib=null;st.tool='select';commit();detAuto();   // les murs de l'image sont ensuite détectés automatiquement
     };
     di.addEventListener('change',go);   // Entrée ou sortie du champ
     const row=he('div',{style:'margin-top:10px;display:flex;gap:6px'},side);
-    const ok=he('button',{class:'hb pri',type:'button'},row,'Appliquer');ok.addEventListener('click',go);
+    const ok=he('button',{class:'hb pri',type:'button'},row,'Appliquer et détecter les murs');ok.addEventListener('click',go);
     const rs=he('button',{class:'hb',type:'button'},row,'Recommencer');rs.addEventListener('click',()=>{st.calib=null;render();});
     setTimeout(()=>di.focus(),0);
     return;
@@ -1041,6 +1041,7 @@ function renderSide(){
   if(!o){
     he('h3',{},side,'Plan');
     if(st.msg)he('p',{class:'hint',style:'color:#a63a2e'},side,st.msg);
+    if(st.note)he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);
     he('p',{class:'hint'},side,house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».');
     {
       const b=house.levels[house.cur].bg;
@@ -1456,21 +1457,108 @@ function wdBoxes(m,W,H){
   }
   return out;
 }
+// plans en couleur (pièces en aplats, murs gris) : les murs sont ce qui reste entre les pièces, à l'intérieur de l'enveloppe grise
+function wdFlats(data,W,H,tol){
+  const n=W*H,lab=new Int32Array(n),area=new Int32Array(n+2),stack=new Int32Array(n),col=[0];
+  let id=0;
+  for(let s=0;s<n;s++){
+    if(lab[s])continue;
+    id++;const r0=data[s*4],g0=data[s*4+1],b0=data[s*4+2];let sp=0,a=0;lab[s]=id;stack[sp++]=s;
+    while(sp){
+      const p=stack[--sp];a++;const x=p%W;
+      const t=(q)=>{if(lab[q])return;const o=q*4;if(Math.abs(data[o]-r0)+Math.abs(data[o+1]-g0)+Math.abs(data[o+2]-b0)<=tol){lab[q]=id;stack[sp++]=q;}};
+      if(x>0)t(p-1);if(x<W-1)t(p+1);if(p>=W)t(p-W);if(p+W<n)t(p+W);
+    }
+    area[id]=a;col[id]=[r0,g0,b0];
+  }
+  return{lab,area,col};
+}
+function wdStructure(data,W,H,mpp,log){
+  const n=W*H,fl=wdFlats(data,W,H,24);
+  const minRoom=Math.round(0.8/(mpp*mpp)),minBand=Math.round(0.25/(mpp*mpp));
+  const F=new Uint8Array(n),G=new Uint8Array(n),Fid=new Int32Array(n);
+  let nr=0,ng=0;
+  const kind=new Int8Array(fl.col.length);   // 1 pièce, 2 mur gris
+  for(let id=1;id<fl.col.length;id++){
+    const a=fl.area[id];if(a<minBand)continue;
+    const[r,g,b]=fl.col[id],mx=Math.max(r,g,b),mn=Math.min(r,g,b),lum=0.299*r+0.587*g+0.114*b;
+    if(mn>=243)continue;   // blanc
+    const gray=(mx-mn)<=26&&lum>=185&&lum<=218;
+    if(gray&&a<minRoom*40){kind[id]=2;ng++;}
+    else if(a>=minRoom){kind[id]=1;nr++;}
+  }
+  for(let i=0;i<n;i++){const k=kind[fl.lab[i]];if(k===1){F[i]=1;Fid[i]=fl.lab[i];}else if(k===2)G[i]=1;}
+  log&&log('pièces (aplats) '+nr+', aplats gris '+ng);
+  return{F,G,Fid};
+}
+function wdInside(G,W,H){
+  const n=W*H,cnt=new Uint8Array(n);
+  for(let y=0;y<H;y++){let seen=false;for(let x=0;x<W;x++){if(G[y*W+x])seen=true;else if(seen)cnt[y*W+x]++;}
+    seen=false;for(let x=W-1;x>=0;x--){if(G[y*W+x])seen=true;else if(seen)cnt[y*W+x]++;}}
+  for(let x=0;x<W;x++){let seen=false;for(let y=0;y<H;y++){if(G[y*W+x])seen=true;else if(seen)cnt[y*W+x]++;}
+    seen=false;for(let y=H-1;y>=0;y--){if(G[y*W+x])seen=true;else if(seen)cnt[y*W+x]++;}}
+  const ins=new Uint8Array(n);for(let i=0;i<n;i++)ins[i]=cnt[i]>=3?1:0;
+  return ins;
+}
+function wdMask(data,W,H,mpp,log){
+  const{F,G,Fid}=wdStructure(data,W,H,mpp,log),n=W*H,ins=wdInside(G,W,H);
+  const S0=new Uint8Array(n);
+  for(let i=0;i<n;i++)S0[i]=(G[i]||(ins[i]&&!F[i]))?1:0;
+  const r=Math.round(0.3/mpp);
+  const core=wdSlide(wdSlide(S0,W,H,r,true,true),W,H,r,false,true),blobs=wdSlide(wdSlide(core,W,H,r,true,false),W,H,r,false,false);
+  const S=new Uint8Array(n);for(let i=0;i<n;i++)S[i]=((S0[i]&&!blobs[i])||G[i])?1:0;
+  return{S,F,G,Fid,ins};
+}
+function wdRects(S,W,H,mpp,Fid,G,INS){
+  const key=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return 0;const i=y*W+x;return Fid[i]?Fid[i]:(G[i]?-1:(INS[i]?-2:0));};
+  // un mur sépare deux zones différentes (deux pièces, ou une pièce et l'extérieur) : sinon c'est un meuble ou un texte
+  const sep=(c,horiz)=>{let ok=0,tot=0;const d=3;
+    for(let k=1;k<=6;k++){
+      const t=k/7;let a,b;
+      if(horiz){const x=Math.round(c.x0+(c.x1-c.x0)*t);a=key(x,c.y0-d);b=key(x,c.y1+d);}else{const y=Math.round(c.y0+(c.y1-c.y0)*t);a=key(c.x0-d,y);b=key(c.x1+d,y);}
+      tot++;if(a!==b&&(a||b))ok++;}
+    return ok>=tot*0.5;};
+  const tmin=Math.max(2,Math.round(0.06/mpp)),lmin=Math.round(0.45/mpp),tmax=Math.round(0.6/mpp),hs=[],vs=[];
+  // une composante trop épaisse (mur collé à un meuble) est resserrée sur sa bande la plus dense
+  const trim=(M,c,horiz)=>{
+    const n0=horiz?c.y0:c.x0,n1=horiz?c.y1:c.x1,len=horiz?c.x1-c.x0:c.y1-c.y0;let best=null,s=-1;
+    for(let k=n0;k<=n1;k++){
+      let cov=0;if(k<n1)for(let j=0;j<len;j++)cov+=horiz?M[k*W+c.x0+j]:M[(c.y0+j)*W+k];
+      const ok=k<n1&&cov>=0.6*len;
+      if(ok){if(s<0)s=k;}else if(s>=0){if(!best||k-s>best[1]-best[0])best=[s,k];s=-1;}
+    }
+    if(!best)return null;
+    return horiz?{x0:c.x0,x1:c.x1,y0:best[0],y1:best[1],cnt:(best[1]-best[0])*len}:{x0:best[0],x1:best[1],y0:c.y0,y1:c.y1,cnt:(best[1]-best[0])*len};
+  };
+  const MH=wdKeep(wdKeep(S,W,H,true,tmin),W,H,false,lmin),MV=wdKeep(wdKeep(S,W,H,false,tmin),W,H,true,lmin);
+  wdBoxes(MH,W,H).forEach(c0=>{let c=c0;if(c.y1-c.y0>tmax){c=trim(MH,c,true);if(!c)return;}const w=c.x1-c.x0,h=c.y1-c.y0;if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=0.4*w*h&&sep(c,true))hs.push(c);});
+  wdBoxes(MV,W,H).forEach(c0=>{let c=c0;if(c.x1-c.x0>tmax){c=trim(MV,c,false);if(!c)return;}const w=c.x1-c.x0,h=c.y1-c.y0;if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=0.4*w*h&&sep(c,false))vs.push(c);});
+  return{hs,vs};
+}
+function wdColorRects(data,W,H,mpp){
+  const M=wdMask(data,W,H,mpp,null),n=W*H;let g=0;for(let i=0;i<n;i++)g+=M.G[i];
+  if(g<n*0.003)return null;   // pas de murs gris reconnaissables : ce n'est pas un plan de ce style
+  const R=wdRects(M.S,W,H,mpp,M.Fid,M.G,M.ins);
+  return{hs:R.hs.map(c=>({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:c.y1-c.y0})),vs:R.vs.map(c=>({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:c.x1-c.x0}))};
+}
 // P = {minT (cm), hollow, ops} ; bg : calque (échelle, position, rotation) ; retourne {walls:[{x1,z1,x2,z2,t}], ops:[{w,d,ow,oh,sill,k}]} en mètres
 function wdDetect(img,bg,P){
   const W=img.W,H=img.H,mpp=bg.w/W;
-  let b=wdBinary(img.data,W,H);
-  if(P.hollow)b=wdClose(b,W,H,Math.max(1,Math.round(0.15/mpp)));
-  const tmin=Math.max(2,Math.round(P.minT/100/mpp)),lmin=Math.max(tmin*2,Math.round(0.45/mpp)),tmax=Math.round(0.6/mpp);
-  const hs=[],vs=[];
-  wdBoxes(wdKeep(wdKeep(b,W,H,true,tmin),W,H,false,lmin),W,H).forEach(c=>{   // murs horizontaux
-    const w=c.x1-c.x0,h=c.y1-c.y0;
-    if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=0.6*w*h)hs.push({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:h});
-  });
-  wdBoxes(wdKeep(wdKeep(b,W,H,false,tmin),W,H,true,lmin),W,H).forEach(c=>{   // murs verticaux
-    const w=c.x1-c.x0,h=c.y1-c.y0;
-    if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=0.6*w*h)vs.push({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:w});
-  });
+  let hs=[],vs=[];
+  if(!P.hollow){const C=wdColorRects(img.data,W,H,mpp);if(C){hs=C.hs;vs=C.vs;}}
+  if(!hs.length&&!vs.length){   // plan noir et blanc : traits noirs épais
+    let b=wdBinary(img.data,W,H);
+    if(P.hollow)b=wdClose(b,W,H,Math.max(1,Math.round(0.15/mpp)));
+    const tmin=Math.max(2,Math.round(P.minT/100/mpp)),lmin=Math.max(tmin*2,Math.round(0.45/mpp)),tmax=Math.round(0.6/mpp);
+    wdBoxes(wdKeep(wdKeep(b,W,H,true,tmin),W,H,false,lmin),W,H).forEach(c=>{
+      const w=c.x1-c.x0,h=c.y1-c.y0;
+      if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=0.6*w*h)hs.push({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:h});
+    });
+    wdBoxes(wdKeep(wdKeep(b,W,H,false,tmin),W,H,true,lmin),W,H).forEach(c=>{
+      const w=c.x1-c.x0,h=c.y1-c.y0;
+      if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=0.6*w*h)vs.push({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:w});
+    });
+  }
   // extrémités : un mur qui bute sur un autre s'arrête sur l'axe de celui-ci (les angles se referment)
   const snap=(A,B)=>A.forEach(w=>['a','b'].forEach(k=>{
     const e=w[k];let best=null,bd=1e9;
@@ -1507,7 +1595,17 @@ function wdDetect(img,bg,P){
     });
     return res.map(w=>Object.assign(w,{h:dirH}));
   };
-  const all=joinLine(hs,true).concat(joinLine(vs,false));
+  let all=joinLine(hs,true).concat(joinLine(vs,false));
+  {   // seuls les murs reliés au réseau principal comptent : un trait isolé (contour de meuble, texte souligné) n'est pas un mur
+    const seg=w=>w.h?[w.a,w.c,w.b,w.c]:[w.c,w.a,w.c,w.b];
+    const dist=(px,py,s)=>{const dx=s[2]-s[0],dy=s[3]-s[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((px-s[0])*dx+(py-s[1])*dy)/L2));return Math.hypot(px-(s[0]+dx*t),py-(s[1]+dy*t));};
+    const par=all.map((_,i)=>i),find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;};
+    all.forEach((w,i)=>{const s=seg(w);all.forEach((o,j)=>{if(j<=i)return;const q=seg(o),tol=Math.max(w.t,o.t)/2+4;
+      if(dist(s[0],s[1],q)<=tol||dist(s[2],s[3],q)<=tol||dist(q[0],q[1],s)<=tol||dist(q[2],q[3],s)<=tol)par[find(i)]=find(j);});});
+    const tot=new Map();all.forEach((w,i)=>{const r=find(i);tot.set(r,(tot.get(r)||0)+(w.b-w.a));});
+    const best=Math.max(...tot.values());
+    all=all.filter((w,i)=>tot.get(find(i))>=best*0.25);
+  }
   const rot=bg.rot*Math.PI/180,cr=Math.cos(rot),sr=Math.sin(rot);
   const wp=(x,y)=>{const lx=(x-W/2)*mpp,lz=(y-H/2)*mpp;return[bg.cx+lx*cr-lz*sr,bg.cz+lx*sr+lz*cr];};
   const r3x=v=>Math.round(v*1000)/1000;
@@ -1531,9 +1629,15 @@ function detRun(){
     try{
       const img=await wdImage(bg);if(tok!==detTok||st.det!==D)return;
       D.res=wdDetect(img,bg,D);D.busy=false;
+      if(D.auto&&D.res.walls.length&&!house.walls.length&&!house.rooms.length){detCreate();return;}   // niveau vide : les murs sont créés directement
     }catch(e){D.res=null;D.busy=false;D.err='Analyse impossible : '+(e&&e.message||e);}
     if(st.det===D)render();
   },30);
+}
+// lancée après la mise à l'échelle : détection et création des murs sans autre clic
+function detAuto(){
+  const bg=house.levels[house.cur].bg;if(!bg)return;
+  st.note='';st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:'',auto:true};detRun();
 }
 function detCreate(){
   const D=st.det,r=D&&D.res;if(!r)return;
@@ -1542,6 +1646,7 @@ function detCreate(){
   const ids=r.walls.map(w=>{const id=houseId();house.walls.push({id,x1:w.x1,z1:w.z1,x2:w.x2,z2:w.z2,t:w.t,h:house.ceil,rm:[]});return id;});
   if(D.ops)r.ops.forEach(o=>{const w=house.walls.find(q=>q.id===ids[o.w]);if(!w)return;house.ops.push({id:houseId(),w:w.id,d:o.d,ow:o.ow,oh:Math.min(o.oh,w.h-o.sill-0.05),sill:o.sill,k:o.k,n:'',fl:0,hg:0});});
   clampOps();autoRooms();
+  st.note=r.walls.length+' mur(s) et '+(D.ops?r.ops.length:0)+' ouverture(s) créés d\u2019après l\u2019image. Vérifie le résultat ; Ctrl+Z pour annuler.';
   st.det=null;st.tool='select';st.sel=null;commit();
 }
 
@@ -1636,7 +1741,7 @@ window.surfOpen=surfOpen;
 document.addEventListener('pointerdown',e=>{if(!surf.hidden&&!surf.contains(e.target))surfClose();},true);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!surf.hidden){surfClose();e.stopImmediatePropagation();}},true);
 window.heAuto=autoRooms;window.heOpen=open;window.heClose=close;window.heIsOpen=()=>ov.classList.contains('on');
-window.heRender=()=>{if(ov.classList.contains('on')){st.sel=null;st.det=null;render();}};
+window.heRender=()=>{if(ov.classList.contains('on')){st.sel=null;st.det=null;st.note='';render();}};
 window.addEventListener('resize',()=>{if(ov.classList.contains('on')&&st.view)fit();});
 
 // bouton de la barre du haut (visible seulement pour un plan personnalisé)

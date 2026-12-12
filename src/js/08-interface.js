@@ -14,6 +14,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:8,date:'12 décembre 2026',t:'Murs détectés automatiquement sur les plans en couleur',l:[
+    'Plan 2D : après la mise à l’échelle d’une image ou d’un PDF, les murs, portes, fenêtres et pièces sont créés tout seuls (Ctrl+Z pour annuler).',
+    'La détection reconnaît maintenant les plans d’agence en couleur : murs gris, pièces en aplats, cloisons en double trait ; elle ignore les cotes, textes, meubles et le cartouche.',
+    'Les murs isolés (contours de meubles, textes soulignés) sont écartés ; si le niveau contient déjà des murs, rien n’est écrasé et un aperçu est proposé.']},
   {id:7,date:'12 décembre 2026',t:'Détection automatique des murs d’un plan importé',l:[
     'Plan 2D : « Détecter les murs de l’image » transforme les murs d’une image ou d’un PDF importé en vrais murs, aux dimensions du plan (après la mise à l’échelle).',
     'Aperçu en orange avant validation ; les cotes, textes et meubles (traits fins) sont ignorés, les angles se referment et les pièces se créent toutes seules.',
