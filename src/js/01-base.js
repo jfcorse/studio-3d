@@ -121,7 +121,7 @@ function endDrag(e){
   if(click&&down.door)toggleOpenable(down.door);
   if(drag){drag=null;controls.enabled=true;save();down=null;return;}
   if(click&&down.pick)select(down.pick);
-  else if(click&&!down.door)select(null);
+  else if(click&&!down.door){select(null);if(window.surfClick)window.surfClick(e);}
   down=null;
 }
 canvas.addEventListener('pointerup',endDrag);

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : ee61f82e4c52bbdb9fb1ec814994d7744060368c -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 530d6bc2dc89d506b2921002484dccb3fbc4fc75 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -949,7 +949,7 @@ function endDrag(e){
   if(click&&down.door)toggleOpenable(down.door);
   if(drag){drag=null;controls.enabled=true;save();down=null;return;}
   if(click&&down.pick)select(down.pick);
-  else if(click&&!down.door)select(null);
+  else if(click&&!down.door){select(null);if(window.surfClick)window.surfClick(e);}
   down=null;
 }
 canvas.addEventListener('pointerup',endDrag);
@@ -4780,11 +4780,15 @@ function houseBuildLevel(li,lg,cx,cz){
       const g=new THREE.ExtrudeGeometry(shape,{depth:SLAB,bevelEnabled:false});g.rotateX(Math.PI/2);
       m=new THREE.Mesh(g,[fm,new THREE.MeshStandardMaterial({color:new THREE.Color(0xe9e4da).lerp(new THREE.Color(lvCol(li)),0.45),roughness:0.9,side:THREE.DoubleSide})]);m.castShadow=true;
     }else m=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),fm);
-    m.position.y=0.002+(r.z?0.003:0);m.receiveShadow=true;lg.add(m);
+    m.position.y=0.002+(r.z?0.006:0);m.receiveShadow=true;m.userData.room=r.id;lg.add(m);
+    if(r.z){   // zone sans mur : un liseré au sol marque son contour
+      const ln=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(r.pts.map(p=>new THREE.Vector3(p[0],0.014,p[1]))),new THREE.LineBasicMaterial({color:0x59656a}));
+      ln.raycast=()=>{};lg.add(ln);
+    }
   });
   house.walls.forEach(w=>{
     const dx=w.x2-w.x1,dz=w.z2-w.z1,L=Math.hypot(dx,dz);if(L<0.02)return;
-    const g=new THREE.Group();g.position.set(w.x1,0,w.z1);g.rotation.y=-Math.atan2(dz,dx);lg.add(g);
+    const g=new THREE.Group();g.position.set(w.x1,0,w.z1);g.rotation.y=-Math.atan2(dz,dx);g.userData.wall=w.id;lg.add(g);
     const mf=HM.frame.clone(),md=HM.door.clone(),mg=HM.glass.clone();
     const bx=(m,u0,u1,v0,v1,z0,z1)=>{
       if(u1-u0<1e-4||v1-v0<1e-4)return;
@@ -4955,6 +4959,7 @@ const ce=(tag,attrs,parent,txt)=>{const e=document.createElementNS(NS,tag);for(c
 const he=(tag,attrs,parent,txt)=>{const e=document.createElement(tag);for(const k in attrs){if(k==='class')e.className=attrs[k];else e.setAttribute(k,attrs[k]);}if(txt!=null)e.textContent=txt;if(parent)parent.appendChild(e);return e;};
 const fm=v=>String(Math.round(v*100)/100).replace('.',',');
 const r3=v=>Math.round(v*1000)/1000;
+const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
 const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,fopen:new Set(['Salon'])};
@@ -5033,7 +5038,8 @@ body.custom .pane[data-pane=build] .pbody{display:block}body.custom .pane[data-p
 .lvbar{position:absolute;left:12px;bottom:12px;z-index:6;display:none;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px)}body.custom .lvbar{display:flex}
 .lvchip{font:inherit;font-size:12.5px;padding:5px 11px;min-height:30px;border-radius:15px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
 .lvchip[aria-pressed=true]:not(.vis){background:var(--accent);border-color:var(--accent);color:#fff}.lvchip.add,.lvchip.vis{border-style:dashed;color:var(--muted)}
-#hOv .eh .lvchip{min-height:28px;background:#fff;color:#2b3a40;border-color:#c3ccd0}#hOv .eh .lvchip[aria-pressed=true]:not(.vis){background:#2f6f73;border-color:#2f6f73;color:#fff}#hOv .eh .lvchip.add,#hOv .eh .lvchip.vis{color:#5a6b71}#hOv .lvcard{border:1px solid #c4cdd1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fafbfb}#hOv .lvcard.on{background:#eef4f4}#hOv .lvcard input[type=text]{font-weight:600}#hOv .lvcard small{color:#5a6b71;display:block;margin:2px 0 4px}#hOv .lvcard .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#hOv .lvtag{position:absolute;left:12px;top:10px;padding:3px 11px;border-radius:12px;color:#fff;font-size:12.5px;font-weight:600;pointer-events:none;opacity:.92}#hOv .lvbox{display:flex;gap:6px;flex-wrap:wrap}
+#hOv .eh .lvchip{min-height:28px;background:#fff;color:#2b3a40;border-color:#c3ccd0}#hOv .eh .lvchip[aria-pressed=true]:not(.vis){background:#2f6f73;border-color:#2f6f73;color:#fff}#hOv .eh .lvchip.add,#hOv .eh .lvchip.vis{color:#5a6b71}#surfPop{position:fixed;z-index:60;width:244px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px}#surfPop[hidden]{display:none}#surfPop h4{margin:0 22px 4px 0;font-size:13px}#surfPop label{display:block;margin:9px 0 3px;color:var(--muted)}#surfPop select,#surfPop input[type=color]{width:100%;box-sizing:border-box;font:inherit}#surfPop input[type=color]{height:30px;padding:2px}#surfPop .x{position:absolute;right:6px;top:4px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}#surfPop .row{display:flex;gap:8px;align-items:center}#surfPop .row input[type=color]{flex:1}
+#hOv .lvcard{border:1px solid #c4cdd1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fafbfb}#hOv .lvcard.on{background:#eef4f4}#hOv .lvcard input[type=text]{font-weight:600}#hOv .lvcard small{color:#5a6b71;display:block;margin:2px 0 4px}#hOv .lvcard .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#hOv .lvtag{position:absolute;left:12px;top:10px;padding:3px 11px;border-radius:12px;color:#fff;font-size:12.5px;font-weight:600;pointer-events:none;opacity:.92}#hOv .lvbox{display:flex;gap:6px;flex-wrap:wrap}
 body.custom .pane .customnote{display:block;margin:16px;padding:12px 14px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--muted);font-size:13px;line-height:1.45}
 `;
 document.head.appendChild(css);
@@ -5097,7 +5103,7 @@ function wallAt(x,z,maxd){
 function addRoom(pts,name,zone){
   const clean=pts.filter((p,i)=>!near(p,pts[(i+1)%pts.length],0.005));
   if(clean.length<3)return null;
-  const r={id:houseId(),n:name||((zone?'Zone ':'Pièce ')+(house.rooms.length+1)),c:ROOM_COLORS[house.rooms.length%ROOM_COLORS.length],pts:clean};
+  const r={id:houseId(),n:name||((zone?'Zone ':'Pièce ')+(house.rooms.length+1)),c:(zone?ZONE_COLORS:ROOM_COLORS)[house.rooms.length%(zone?ZONE_COLORS:ROOM_COLORS).length],pts:clean};
   if(zone)r.z=1;   // zone sans mur (cuisine ouverte…) : un sol et un nom, aucun mur créé
   house.rooms.push(r);
   if(zone)return r;
@@ -5761,6 +5767,67 @@ function close(){
   houseApply(st.wasEmpty&&house.walls.length>0);
   save2();
 }
+/* ---- apparence d'un sol ou d'un mur : clic dans la vue 3D ---- */
+const surf=he('div',{id:'surfPop',role:'dialog','aria-label':'Apparence'},document.body);surf.hidden=true;
+let surfRaf=0;
+const surfClose=()=>{surf.hidden=true;};
+const surfApply=()=>{if(surfRaf)return;surfRaf=requestAnimationFrame(()=>{surfRaf=0;houseApply(false);furnSync();save();});};
+function surfOpen(kind,lv,roomId,wallId,e){
+  const room=()=>{const L=house.levels[lv];return L&&L.rooms.find(q=>q.id===roomId);};
+  const r0=room();if(!r0)return;
+  surf.textContent='';
+  const x=he('button',{class:'x',type:'button','aria-label':'Fermer'},surf,'×');x.addEventListener('click',surfClose);
+  const lab=t=>he('label',{},surf,t);
+  const color=(parent,get,set)=>{const i=he('input',{type:'color',value:get()},parent);i.addEventListener('input',()=>{set(i.value);surfApply();});return i;};
+  const sel=(opts,get,set)=>{const s=he('select',{},surf);opts.forEach(([v,t])=>{const o=he('option',{value:v},s,t);if(get()===v)o.selected=true;});s.addEventListener('change',()=>{set(s.value);surfApply();});return s;};
+  if(kind==='floor'){
+    he('h4',{},surf,'Sol — '+r0.n);
+    lab('Couleur');color(surf,()=>room().c,v=>{room().c=v;});
+    lab('Revêtement');sel([['plain','Uni'],['wood','Parquet'],['tile','Carrelage']],()=>room().f||'plain',v=>{room().f=v;});
+  }else{
+    he('h4',{},surf,'Murs — '+r0.n);
+    lab('Couleur des murs de la pièce');color(surf,()=>room().wc||'#f2eee6',v=>{room().wc=v;});
+    lab('Matière');sel([['paint','Peinture'],['brick','Brique'],['wood','Bois'],['tile','Carrelage']],()=>room().wm||'paint',v=>{room().wm=v;});
+    lab('Plinthe');
+    const pr=he('div',{class:'row'},surf);
+    color(pr,()=>room().pb||'#ffffff',v=>{room().pb=v;});
+    const nb=he('button',{class:'lvchip',type:'button'},pr,'Sans');nb.addEventListener('click',()=>{room().pb='';surfApply();});
+    if(wallId){
+      lab('Ce mur seulement (côté de cette pièce)');
+      const wr=he('div',{class:'row'},surf);
+      color(wr,()=>(room().ww&&room().ww[wallId])||room().wc||'#f2eee6',v=>{const q=room();(q.ww=q.ww||{})[wallId]=v;});
+      const rb=he('button',{class:'lvchip',type:'button'},wr,'Retirer');rb.addEventListener('click',()=>{const q=room();if(q.ww)delete q.ww[wallId];surfApply();surfOpen(kind,lv,roomId,wallId,e);});
+    }
+  }
+  surf.hidden=false;
+  surf.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-surf.offsetWidth-8))+'px';
+  surf.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-surf.offsetHeight-8))+'px';
+}
+// clic (sans glisser) sur un sol ou un mur de la vue 3D : fenêtre pour en changer la couleur et la matière
+window.surfClick=function(e){
+  surfClose();
+  if(!house.on||walk.on||ov.classList.contains('on'))return;
+  setRay(e);
+  for(const h of ray.intersectObjects(houseG.children,true)){
+    const ms=Array.isArray(h.object.material)?h.object.material:[h.object.material],mt=ms[(h.face&&h.face.materialIndex)||0]||ms[0];
+    if(mt&&mt.transparent&&mt.opacity<0.6)continue;   // mur fondu ou vitre : on vise ce qui est derrière
+    let room=null,wall=null,lg=null;
+    for(let o=h.object;o&&o!==houseG;o=o.parent){if(o.userData.room)room=o.userData.room;if(o.userData.wall)wall=o.userData.wall;if(o.parent===houseG)lg=o;}
+    const lv=houseG.children.indexOf(lg);if(lv<0)continue;
+    if(room){if(ray.ray.direction.y>=0)continue;surfOpen('floor',lv,room,null,e);return;}   // sol vu de dessus seulement
+    if(wall){
+      const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(ray.ray.direction)>0)n.negate();
+      if(Math.abs(n.y)>0.5)continue;   // dessus d'un mur : rien à régler
+      const L=house.levels[lv],px=h.point.x+n.x*0.12,pz=h.point.z+n.z*0.12;
+      const r=L.rooms.find(q=>!q.z&&houseInPoly(px,pz,q.pts))||L.rooms.find(q=>houseInPoly(px,pz,q.pts));
+      if(r)surfOpen('wall',lv,r.id,wall,e);
+      return;
+    }
+    return;
+  }
+};
+document.addEventListener('pointerdown',e=>{if(!surf.hidden&&!surf.contains(e.target))surfClose();},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!surf.hidden){surfClose();e.stopImmediatePropagation();}},true);
 window.heAuto=autoRooms;window.heOpen=open;window.heClose=close;window.heIsOpen=()=>ov.classList.contains('on');
 window.heRender=()=>{if(ov.classList.contains('on')){st.sel=null;render();}};
 window.addEventListener('resize',()=>{if(ov.classList.contains('on')&&st.view)fit();});
