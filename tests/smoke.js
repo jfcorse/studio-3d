@@ -83,6 +83,23 @@ app.whenReady().then(async () => {
     check('le plan 2D gère les niveaux dans la colonne de droite', await run("document.querySelectorAll('#hOv .side .lvcard').length") === 2);
     check('le plan 2D propose les zones sans mur', await run("[...document.querySelectorAll('#hOv .tools .tb')].filter(b=>/sans mur/.test(b.textContent)).length") === 2);
     await run("[...document.querySelectorAll('#hOv .tools .tb')].find(b=>/Zone rectangulaire/.test(b.textContent)).click()");
+    // image de plan importée : réduite, affichée, mise à l'échelle, enregistrée avec le plan
+    const bg = await run(`(async()=>{
+      const c=document.createElement('canvas');c.width=400;c.height=200;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,400,200);g.strokeRect(20,20,360,160);
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,600));
+      const im=document.querySelector('#hOv svg.plan image'),svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
+      const ev=(t,x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(ctm);svg.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:q.x,clientY:q.y,button:0,pointerId:1}));};
+      const w0=+im.getAttribute('width'),tr=im.getAttribute('transform').match(/translate\\(([-\\d.e]+) ([-\\d.e]+)\\)/),cx=+tr[1],cz=+tr[2];
+      ev('pointerdown',cx-1,cz);ev('pointerdown',cx+1,cz);   // deux points distants de 2 m sur le plan
+      const di=document.querySelector('#hOv .side input[type=number]');di.value='400';di.dispatchEvent(new Event('change'));
+      const w1=+document.querySelector('#hOv svg.plan image').getAttribute('width');
+      return{shown:!!im,ratio:Math.round(w1/w0*100)/100,saved:/"bg":\\{"src":"data:image\\/jpeg/.test(JSON.stringify(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>/^studio3d-/.test(k)&&localStorage.getItem(k).indexOf('"bg"')>=0)||'studio3d')||'null')||{}))};
+    })()`);
+    check('une image de plan importée s’affiche dans le plan 2D', bg.shown === true, JSON.stringify(bg));
+    check('la mise à l’échelle (2 m mesurés = 4 m réels) double la taille de l’image', bg.ratio === 2, JSON.stringify(bg));
+    check('l’image de plan est enregistrée avec le plan', bg.saved === true, JSON.stringify(bg));
     // deux pièces voisines : supprimer le mur commun les fusionne ; une zone sans mur ne crée aucun mur
     const sim = `(()=>{
       const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
