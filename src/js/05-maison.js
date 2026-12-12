@@ -546,7 +546,7 @@ async function pdfImport(doc,n){
   catch(err){st.msg='Page du PDF illisible.';st.pdf=null;render();}
 }
 /* ---- lecture du texte du plan : cotes, noms de pièces, surfaces (reconnaissance de caractères hors ligne, vendor/ocr/) ---- */
-let ocrLoading=null,ocrTok=0,ocrLast=null,ocrNote='';
+let ocrLoading=null,ocrTok=0,ocrLast=null,ocrNote='',ocrPass=0;   // ocrPass : 1 = échelle provisoire, à corriger d'après les surfaces imprimées
 function ocrLib(){
   if(window.Tesseract)return Promise.resolve(window.Tesseract);
   if(!ocrLoading)ocrLoading=new Promise((ok,ko)=>{
@@ -627,7 +627,7 @@ async function ocrRead(img){
 // lancée à l'import : lit les cotes, met l'image à l'échelle toute seule, puis détecte les murs
 async function ocrAuto(){
   const tok=++ocrTok,bg=house.levels[house.cur].bg;if(!bg)return;
-  ocrLast=null;ocrNote='';
+  ocrLast=null;ocrNote='';ocrPass=0;
   st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();
   let res=null,img=null;
   try{img=await wdImage(bg);res=await ocrRead(img);}catch(e){res=null;}
@@ -638,9 +638,22 @@ async function ocrAuto(){
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
     ocrNote='Échelle lue sur les cotes du plan ('+sc.cotes.slice(0,3).join(' m, ')+' m). ';
-    st.tool='select';commit();detAuto();return;
+    st.tool='select';ocrPass=house.walls.length||house.rooms.length?0:3;commit();detAuto();return;   // 3 = échelle lue sur les cotes, à contrôler avec les surfaces
+  }
+  if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
+    bg.w=Math.max(4,12*Math.min(1,img.W/img.H));bg.cal=1;ocrPass=1;st.tool='select';commit();detAuto();return;
   }
   st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';render();
+}
+// rapport surface imprimée / surface dessinée de chaque pièce qui porte une surface lisible
+function ocrRatios(bg){
+  const o=ocrLast;if(!o||o.src!==bg.src)return[];
+  const mpp=bg.w/o.W,r=bg.rot*Math.PI/180,cr=Math.cos(r),sr=Math.sin(r);
+  const toPx=(x,z)=>{const dx=x-bg.cx,dz=z-bg.cz;return[o.W/2+(dx*cr+dz*sr)/mpp,o.H/2+(-dx*sr+dz*cr)/mpp];};
+  const inside=(rm,px,py)=>{let c=false;const P=rm.pts.map(p=>toPx(p[0],p[1]));for(let i=0,j=P.length-1;i<P.length;j=i++){if((P[i][1]>py)!==(P[j][1]>py)&&px<(P[j][0]-P[i][0])*(py-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;}return c;};
+  const out=[];
+  house.rooms.forEach(rm=>{if(rm.z)return;const ar=o.areas.find(q=>inside(rm,q.x,q.y));if(ar)out.push({rm,printed:ar.v,mine:roomArea(rm),inside});});
+  return out;
 }
 // après la création des murs : noms lus sur le plan, et contrôle des surfaces imprimées
 function ocrRooms(bg){
@@ -1763,6 +1776,21 @@ function detCreate(){
   if(D.ops)r.ops.forEach(o=>{const w=house.walls.find(q=>q.id===ids[o.w]);if(!w)return;house.ops.push({id:houseId(),w:w.id,d:o.d,ow:o.ow,oh:Math.min(o.oh,w.h-o.sill-0.05),sill:o.sill,k:o.k,n:'',fl:0,hg:0});});
   clampOps();autoRooms();
   const bgc=house.levels[house.cur].bg;
+  if((ocrPass===1||ocrPass===3)&&bgc){   // échelle déduite des surfaces : k = racine du rapport médian surface imprimée / surface dessinée
+    const lue=ocrPass===3;ocrPass=2;
+    const rt=ocrRatios(bgc).map(q=>q.printed/q.mine).filter(x=>isFinite(x)&&x>0).sort((a,b)=>a-b);
+    if(rt.length){
+      const med=rt[rt.length>>1],k=Math.sqrt(med),w=bgc.w*k;
+      if(lue&&(rt.length<2||Math.abs(k-1)<=0.15)){}   // cotes confirmées par les surfaces (ou rien pour les contredire)
+      else if(rt.length>=2&&rt[rt.length-1]/rt[0]>1.8){}   // surfaces incohérentes : on ne corrige pas
+      else if(w>=2&&w<=300){
+        L.walls=[];L.ops=[];L.rooms=[];bgc.w=w;
+        ocrNote=(lue?'Les surfaces écrites contredisent les cotes lues : ':'')+'échelle estimée d\u2019après les surfaces des pièces (à ±5 %), à vérifier avec l\u2019outil Mesurer. ';ocrNote=ocrNote.replace(/^./,c=>c.toUpperCase());
+        st.det=null;commit();detAuto();return;
+      }
+    }
+  }
+  ocrPass=0;
   st.note=ocrNote+r.walls.length+' mur(s) et '+(D.ops?r.ops.length:0)+' ouverture(s) créés d\u2019après l\u2019image. '+(bgc?ocrRooms(bgc):'')+'Vérifie le résultat ; Ctrl+Z pour annuler.';ocrNote='';
   st.det=null;st.tool='select';st.sel=null;commit();
 }
