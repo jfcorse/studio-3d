@@ -66,7 +66,7 @@ npm run icon     # régénère build/icon.png
 | --- | --- |
 | `src/page.html`, `src/js/*.js` | source : HTML, styles, et toute la scène 3D / l'interface en 8 morceaux d'un seul script |
 | `studio-3d.html` | assemblage généré par `node build/build-html.js` (automatique avec `npm start`, `dist`, `release`) |
-| `vendor/` | three.js r128 en local, pour que l'application marche sans internet |
+| `vendor/` | three.js r128 et pdf.js 3.11 (import de PDF, chargé à la demande) en local, pour que l'application marche sans internet |
 | `main.js` | la fenêtre Windows, le menu, les mises à jour et la connexion GitHub des plans |
 | `package.json` | les dépendances et la configuration de construction (electron-builder) |
 | `build/` | l'icône et son script de génération |

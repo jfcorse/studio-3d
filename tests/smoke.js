@@ -100,6 +100,24 @@ app.whenReady().then(async () => {
     check('une image de plan importée s’affiche dans le plan 2D', bg.shown === true, JSON.stringify(bg));
     check('la mise à l’échelle (2 m mesurés = 4 m réels) double la taille de l’image', bg.ratio === 2, JSON.stringify(bg));
     check('l’image de plan est enregistrée avec le plan', bg.saved === true, JSON.stringify(bg));
+    // outil Mesurer : deux points à 3 m l'un de l'autre
+    const ms = await run(`(()=>{
+      const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
+      const ev=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(ctm);svg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:q.x,clientY:q.y,button:0,pointerId:1}));};
+      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^Mesurer/.test(b.textContent)).click();
+      ev(0,0);ev(3,0);
+      return document.querySelector('#hOv .side').textContent;
+    })()`);
+    check('l’outil Mesurer affiche la distance entre deux points', /3 m/.test(ms) && /300 cm/.test(ms), ms);
+    // import d'un PDF (une page) : dessiné en image et placé comme une image
+    const pdf = await run(`(async()=>{
+      const txt='%PDF-1.4\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R>>endobj\\n4 0 obj<</Length 22>>stream\\n10 10 380 180 re S\\nendstream endobj\\ntrailer<</Root 1 0 R>>\\n%%EOF';
+      const dt=new DataTransfer();dt.items.add(new File([txt],'plan.pdf',{type:'application/pdf'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,250));const im=document.querySelector('#hOv svg.plan image');if(im&&Math.abs(+im.getAttribute('height')/+im.getAttribute('width')-0.75)<0.01)return{ok:true};}
+      return{ok:false,msg:document.querySelector('#hOv .side').textContent};
+    })()`);
+    check('un PDF importé devient une image de plan (proportions de la page)', pdf.ok === true, JSON.stringify(pdf));
     // deux pièces voisines : supprimer le mur commun les fusionne ; une zone sans mur ne crée aucun mur
     const sim = `(()=>{
       const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
