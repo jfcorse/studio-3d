@@ -15,27 +15,39 @@ code(`!nvidia-smi -L
 !git clone -q https://github.com/CubiCasa/CubiCasa5k.git
 %cd CubiCasa5k`),
 md(`## 1. Données (≈ 5 Go à télécharger)`),
-code(`!wget -q -c https://zenodo.org/record/2613548/files/cubicasa5k.zip -O cubicasa5k.zip
-!unzip -q -o cubicasa5k.zip -d data
+code(`import os
+if not os.path.exists('data/cubicasa5k/train.txt'):
+    !wget -q -c https://zenodo.org/record/2613548/files/cubicasa5k.zip -O cubicasa5k.zip
+    !unzip -q -o cubicasa5k.zip -d data
 !ls data/cubicasa5k | head`),
 md(`## 2. Préparation : plans réduits à 512×512 et masques
 
 Classes CubiCasa : pièces (\`2\` = mur, \`0\`/\`1\` = fond/extérieur, le reste = pièces) et icônes (\`1\` = fenêtre, \`2\` = porte).`),
-code(`import numpy as np, torch, torch.nn.functional as F, random, time
+code(`# correctif : le code de CubiCasa (écrit pour NumPy 1) échoue sous NumPy 2 sur 4 lignes
+import importlib
+f='floortrans/loaders/svg_utils.py'; t=open(f).read()
+t=t.replace('X[i] = new_x','X[i] = np.asarray(new_x).item()').replace('Y[i] = new_y','Y[i] = np.asarray(new_y).item()')
+open(f,'w').write(t)
+import floortrans.loaders.svg_utils as su, floortrans.loaders.house as hs, floortrans.loaders.svg_loader as sl
+for m in (su,hs,sl): importlib.reload(m)   # dans cet ordre : house et svg_loader ont copié get_icon
+import traceback, numpy as np, torch, torch.nn.functional as F, random, time
 from floortrans.loaders.svg_loader import FloorplanSVG
 S=512
 def prepare(txt, limit):
     ds=FloorplanSVG('data/cubicasa5k/', txt, format='txt', original_size=True)
-    n=min(limit,len(ds)); X=np.zeros((n,3,S,S),np.uint8); Y=np.zeros((n,3,S,S),np.uint8); k=0; t=time.time()
+    n=min(limit,len(ds)); X=np.zeros((n,3,S,S),np.uint8); Y=np.zeros((n,3,S,S),np.uint8); k=0; fails=0; t=time.time()
     for i in range(len(ds)):
         if k>=n: break
         try:
             s=ds[i]; img=s['image'][None].float(); lab=s['label']
-            rooms=lab[21][None,None].float(); icons=lab[22][None,None].float()
+            rooms=lab[0][None,None].float(); icons=lab[1][None,None].float()
             img=F.interpolate(img,size=(S,S),mode='bilinear',align_corners=False)
             rooms=F.interpolate(rooms,size=(S,S),mode='nearest')[0,0]; icons=F.interpolate(icons,size=(S,S),mode='nearest')[0,0]
         except Exception as e:
-            print('ignoré',i,str(e)[:80]); continue
+            fails+=1
+            if fails<=2: traceback.print_exc()
+            if fails>=5 and k==0: raise RuntimeError("5 plans de suite illisibles : envoyer erreur ci-dessus")
+            continue
         X[k]=((img[0]+1)*127.5).clamp(0,255).byte().numpy()
         Y[k,0]=(rooms==2).numpy(); Y[k,1]=((icons==1)|(icons==2)).numpy(); Y[k,2]=(rooms>=3).numpy()
         k+=1
@@ -43,9 +55,11 @@ def prepare(txt, limit):
     return X[:k],Y[:k]
 Xtr,Ytr=prepare('train.txt',3000)
 Xva,Yva=prepare('val.txt',200)
-print(Xtr.shape,Xva.shape, 'part de murs: %.3f'%Ytr[:,0].mean())`),
+print(Xtr.shape,Xva.shape, 'part de murs: %.3f'%Ytr[:,0].mean())
+np.savez('prep.npz',Xtr=Xtr,Ytr=Ytr,Xva=Xva,Yva=Yva); print('sauvegardé dans prep.npz')`),
 md(`## 3. Modèle et entraînement`),
-code(`import torch.nn as nn
+code(`import torch, numpy as np, random
+import torch.nn as nn, torch.nn.functional as F
 def blk(i,o): return nn.Sequential(nn.Conv2d(i,o,3,padding=1,bias=False),nn.BatchNorm2d(o),nn.ReLU(True),nn.Conv2d(o,o,3,padding=1,bias=False),nn.BatchNorm2d(o),nn.ReLU(True))
 class UNet(nn.Module):
     def __init__(s,c=16):
