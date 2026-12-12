@@ -37,7 +37,7 @@ function houseLoad(h){
       const Lm=K.lim;
       house.furn.push({id:String(q.id),k:q.k,n:String(q.n||'').slice(0,40),x:+q.x,z:+q.z,r:isFinite(q.r)?+q.r:0,w:cl(q.w,Lm[0],Lm[1],K.w),d:cl(q.d,Lm[2],Lm[3],K.d),h:cl(q.h,Lm[4],Lm[5],K.h),c:FURN_RE.test(q.c)?q.c:K.c,c2:FURN_RE.test(q.c2)?q.c2:K.c2,y:cl(q.y,0,2.8,K.y||0),on:q.on!==false,i:cl(q.i,5,100,100),lt:[0,1,2].includes(q.lt)?q.lt:0,o:K.opts?cleanOpts(K,q.o):undefined});
     });
-    (s.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',z:r.z?1:0,pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
+    (s.rooms||[]).forEach(r=>{if(r&&Array.isArray(r.pts)&&r.pts.length>=3&&r.pts.every(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])))house.rooms.push({id:String(r.id),n:String(r.n||'Pièce').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#dcd5c6',wc:/^#[0-9a-f]{6}$/i.test(r.wc)?r.wc:'#f2eee6',f:['plain','wood','tile'].includes(r.f)?r.f:'plain',wm:['paint','brick','wood','tile'].includes(r.wm)?r.wm:'paint',z:r.z?1:0,pb:/^#[0-9a-f]{6}$/i.test(r.pb)?r.pb:'',pbc:/^#[0-9a-f]{6}$/i.test(r.pbc)?r.pbc:'#ffffff',ww:(()=>{const o={};if(r.ww&&typeof r.ww==='object')Object.keys(r.ww).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(r.ww[k]))o[String(k)]=r.ww[k];});return o;})(),wmw:(()=>{const o={};if(r.wmw&&typeof r.wmw==='object')Object.keys(r.wmw).forEach(k=>{if(['paint','brick','wood','tile'].includes(r.wmw[k]))o[String(k)]=r.wmw[k];});return o;})(),pbw:(()=>{const o={};if(r.pbw&&typeof r.pbw==='object')Object.keys(r.pbw).forEach(k=>{if(r.pbw[k]==='-'||/^#[0-9a-f]{6}$/i.test(r.pbw[k]))o[String(k)]=r.pbw[k];});return o;})(),pts:r.pts.map(p=>[+p[0],+p[1]])});});
     });
     house.levels.forEach((L,i)=>{if(i<house.levels.length-1)L.walls.forEach(w=>{if(w.h<L.ceil-0.005&&w.h>=L.ceil-0.6)w.h=L.ceil;});});   // sous un étage, un mur à peine plus bas que le plafond le rejoint (plus de vide)
     house.cur=Math.max(0,Math.min(house.levels.length-1,Math.floor(+h.cur)||0));
@@ -63,7 +63,7 @@ function lvAdd(copy){
   if(copy){   // murs, pièces et ouvertures du niveau actif (identifiants renouvelés) ; pas le mobilier
     const map=new Map(),nid=o=>{if(!map.has(o))map.set(o,houseId());return map.get(o);};
     base.walls.forEach(w=>L.walls.push(Object.assign({},w,{id:nid(w.id),rm:w.rm.map(nid)})));
-    base.rooms.forEach(r=>{const c=JSON.parse(JSON.stringify(r));c.id=nid(r.id);if(c.ww){const n={};Object.keys(c.ww).forEach(k=>{n[nid(k)]=c.ww[k];});c.ww=n;}L.rooms.push(c);});
+    base.rooms.forEach(r=>{const c=JSON.parse(JSON.stringify(r));c.id=nid(r.id);['ww','wmw','pbw'].forEach(f=>{if(c[f]){const n={};Object.keys(c[f]).forEach(k=>{n[nid(k)]=c[f][k];});c[f]=n;}});L.rooms.push(c);});
     base.ops.forEach(o=>L.ops.push(Object.assign({},o,{id:nid(o.id),w:nid(o.w)})));
   }
   house.levels.push(L);lvGo(house.levels.length-1,true);return true;
@@ -251,7 +251,9 @@ function houseBuildLevel(li,lg,cx,cz){
     const pmat=c=>{const key='P'+c;let m=wmats.get(key);if(!m){m=HM.wall.clone();m.color.set(c);wmats.set(key,m);}return m;};
     const faceCol=(sg,u)=>{
       const uu=Math.min(L,Math.max(0,u)),nx=-dz/L*sg,nz=dx/L*sg,px=w.x1+dx/L*uu+nx*(t/2+0.12),pz=w.z1+dz/L*uu+nz*(t/2+0.12);
-      const r=house.rooms.find(q=>houseInPoly(px,pz,q.pts));return r?(((r.ww&&r.ww[w.id])||r.wc||DEFC)+'|'+(r.wm&&r.wm!=='paint'?r.wm:'')+'|'+(r.pb||'')):DEFD;
+      const r=house.rooms.find(q=>!q.z&&houseInPoly(px,pz,q.pts))||house.rooms.find(q=>houseInPoly(px,pz,q.pts));if(!r)return DEFD;
+      const mat=(r.wmw&&r.wmw[w.id])||r.wm,pw=r.pbw&&r.pbw[w.id],pb=pw!==undefined?(pw==='-'?'':pw):(r.pb||'');   // couleur, matière et plinthe : propres au mur, sinon ceux de la pièce
+      return ((r.ww&&r.ww[w.id])||r.wc||DEFC)+'|'+(mat&&mat!=='paint'?mat:'')+'|'+pb;
     };
     const spans=[];
     for(let u=-e;u<L+e-1e-6;u+=0.05){
@@ -656,7 +658,7 @@ function autoRooms(){
     if(!src&&merged.has(fc))src=merged.get(fc).sort((a,b)=>roomArea(b)-roomArea(a))[0];
     const r={id:houseId(),n:src?src.n:'Pièce '+(house.rooms.length+1),c:src?src.c:ROOM_COLORS[house.rooms.length%ROOM_COLORS.length],pts:fc.pts.map(p=>p.slice())};
     if(src)['f','wc','wm','pb','pbc'].forEach(k=>{if(src[k]!==undefined)r[k]=src[k];});   // finitions conservées (sol, murs, plinthes)
-    if(src&&src.ww)r.ww=Object.assign({},src.ww);   // couleurs mur par mur : les murs gardent leur identifiant
+    if(src)['ww','wmw','pbw'].forEach(f=>{if(src[f])r[f]=Object.assign({},src[f]);});   // couleurs mur par mur : les murs gardent leur identifiant
     house.rooms.push(r);new Set(fc.loop.flatMap(x=>x.ws)).forEach(w=>{if(!w.rm.includes(r.id))w.rm.push(r.id);});
   });
   return fresh.length;
@@ -1210,46 +1212,59 @@ function close(){
   houseApply(st.wasEmpty&&house.walls.length>0);
   save2();
 }
-/* ---- apparence d'un sol ou d'un mur : clic dans la vue 3D ---- */
+/* ---- apparence d'un sol ou d'un mur : clic droit dans la vue 3D ---- */
 const surf=he('div',{id:'surfPop',role:'dialog','aria-label':'Apparence'},document.body);surf.hidden=true;
-let surfRaf=0;
-const surfClose=()=>{surf.hidden=true;};
-const surfApply=()=>{if(surfRaf)return;surfRaf=requestAnimationFrame(()=>{surfRaf=0;houseApply(false);furnSync();save();});};
+let surfRaf=0,surfCur=null,surfHiObj=null;
+function surfHi(){   // contour orange du mur en cours de réglage
+  if(surfHiObj){if(surfHiObj.parent)surfHiObj.parent.remove(surfHiObj);surfHiObj.geometry.dispose();surfHiObj=null;}
+  if(!surfCur||!surfCur.wall||surf.hidden)return;
+  const lg=houseG.children[surfCur.lv],L=house.levels[surfCur.lv],w=L&&L.walls.find(q=>q.id===surfCur.wall);if(!lg||!w)return;
+  const g=lg.children.find(c=>c.userData.wall===w.id);if(!g)return;
+  const len=Math.hypot(w.x2-w.x1,w.z2-w.z1);
+  const ln=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(len+w.t+0.02,w.h+0.02,w.t+0.02)),new THREE.LineBasicMaterial({color:0xff8a00,depthTest:false}));
+  ln.position.set(len/2,w.h/2,0);ln.renderOrder=20;ln.raycast=()=>{};g.add(ln);surfHiObj=ln;
+}
+const surfClose=()=>{surf.hidden=true;surfHi();};
+const surfApply=()=>{if(surfRaf)return;surfRaf=requestAnimationFrame(()=>{surfRaf=0;houseApply(false);furnSync();surfHi();save();});};
 function surfOpen(kind,lv,roomId,wallId,e){
   const room=()=>{const L=house.levels[lv];return L&&L.rooms.find(q=>q.id===roomId);};
   const r0=room();if(!r0)return;
+  surfCur={kind,lv,room:roomId,wall:kind==='wall'?wallId:null};
   surf.textContent='';
   const x=he('button',{class:'x',type:'button','aria-label':'Fermer'},surf,'×');x.addEventListener('click',surfClose);
   const lab=t=>he('label',{},surf,t);
   const color=(parent,get,set)=>{const i=he('input',{type:'color',value:get()},parent);i.addEventListener('input',()=>{set(i.value);surfApply();});return i;};
   const sel=(opts,get,set)=>{const s=he('select',{},surf);opts.forEach(([v,t])=>{const o=he('option',{value:v},s,t);if(get()===v)o.selected=true;});s.addEventListener('change',()=>{set(s.value);surfApply();});return s;};
+  const btn=(parent,t,fn)=>{const b=he('button',{class:'lvchip',type:'button'},parent,t);b.addEventListener('click',fn);return b;};
   if(kind==='floor'){
     he('h4',{},surf,'Sol — '+r0.n);
     lab('Couleur');color(surf,()=>room().c,v=>{room().c=v;});
     lab('Revêtement');sel([['plain','Uni'],['wood','Parquet'],['tile','Carrelage']],()=>room().f||'plain',v=>{room().f=v;});
   }else{
-    he('h4',{},surf,'Murs — '+r0.n);
-    lab('Couleur des murs de la pièce');color(surf,()=>room().wc||'#f2eee6',v=>{room().wc=v;});
-    lab('Matière');sel([['paint','Peinture'],['brick','Brique'],['wood','Bois'],['tile','Carrelage']],()=>room().wm||'paint',v=>{room().wm=v;});
+    const w=house.levels[lv].walls.find(q=>q.id===wallId),map=(f)=>{const q=room();return q[f]||(q[f]={});};
+    he('h4',{},surf,'Ce mur — '+r0.n+(w?' ('+Math.round(Math.hypot(w.x2-w.x1,w.z2-w.z1)*100)/100+' m)':''));
+    he('p',{style:'margin:0;color:var(--muted);font-size:12px'},surf,'Seul ce mur (côté de cette pièce) change ; il est cerclé d’orange.');
+    lab('Couleur');color(surf,()=>(room().ww&&room().ww[wallId])||room().wc||'#f2eee6',v=>{map('ww')[wallId]=v;});
+    lab('Matière');sel([['paint','Peinture'],['brick','Brique'],['wood','Bois'],['tile','Carrelage']],()=>(room().wmw&&room().wmw[wallId])||room().wm||'paint',v=>{map('wmw')[wallId]=v;});
     lab('Plinthe');
     const pr=he('div',{class:'row'},surf);
-    color(pr,()=>room().pb||'#ffffff',v=>{room().pb=v;});
-    const nb=he('button',{class:'lvchip',type:'button'},pr,'Sans');nb.addEventListener('click',()=>{room().pb='';surfApply();});
-    if(wallId){
-      lab('Ce mur seulement (côté de cette pièce)');
-      const wr=he('div',{class:'row'},surf);
-      color(wr,()=>(room().ww&&room().ww[wallId])||room().wc||'#f2eee6',v=>{const q=room();(q.ww=q.ww||{})[wallId]=v;});
-      const rb=he('button',{class:'lvchip',type:'button'},wr,'Retirer');rb.addEventListener('click',()=>{const q=room();if(q.ww)delete q.ww[wallId];surfApply();surfOpen(kind,lv,roomId,wallId,e);});
-    }
+    color(pr,()=>{const p=room().pbw&&room().pbw[wallId];return p&&p!=='-'?p:(room().pb||'#ffffff');},v=>{map('pbw')[wallId]=v;});
+    btn(pr,'Sans',()=>{map('pbw')[wallId]='-';surfApply();});
+    lab('Réglages');
+    const ar=he('div',{class:'row',style:'flex-wrap:wrap'},surf);
+    btn(ar,'Appliquer à toute la pièce',()=>{
+      const q=room(),col=(q.ww&&q.ww[wallId])||q.wc||'#f2eee6',mat=(q.wmw&&q.wmw[wallId])||q.wm||'paint',pw=q.pbw&&q.pbw[wallId],pb=pw!==undefined?(pw==='-'?'':pw):(q.pb||'');
+      q.wc=col;q.wm=mat;q.pb=pb;q.ww={};q.wmw={};q.pbw={};surfApply();surfOpen(kind,lv,roomId,wallId,e);});
+    btn(ar,'Revenir à la pièce',()=>{const q=room();[q.ww,q.wmw,q.pbw].forEach(m=>{if(m)delete m[wallId];});surfApply();surfOpen(kind,lv,roomId,wallId,e);});
   }
   surf.hidden=false;
   surf.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-surf.offsetWidth-8))+'px';
   surf.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-surf.offsetHeight-8))+'px';
+  surfHi();
 }
-// clic (sans glisser) sur un sol ou un mur de la vue 3D : fenêtre pour en changer la couleur et la matière
-window.surfClick=function(e){
-  surfClose();
-  if(!house.on||walk.on||ov.classList.contains('on'))return;
+// ce qu'il y a sous le pointeur : un sol (pièce) ou un mur, avec le niveau, la pièce et le mur visé
+window.surfPick=function(e){
+  if(!house.on||walk.on||ov.classList.contains('on'))return null;
   setRay(e);
   for(const h of ray.intersectObjects(houseG.children,true)){
     const ms=Array.isArray(h.object.material)?h.object.material:[h.object.material],mt=ms[(h.face&&h.face.materialIndex)||0]||ms[0];
@@ -1257,18 +1272,20 @@ window.surfClick=function(e){
     let room=null,wall=null,lg=null;
     for(let o=h.object;o&&o!==houseG;o=o.parent){if(o.userData.room)room=o.userData.room;if(o.userData.wall)wall=o.userData.wall;if(o.parent===houseG)lg=o;}
     const lv=houseG.children.indexOf(lg);if(lv<0)continue;
-    if(room){if(ray.ray.direction.y>=0)continue;surfOpen('floor',lv,room,null,e);return;}   // sol vu de dessus seulement
+    const L=house.levels[lv];
+    if(room){if(ray.ray.direction.y>=0)continue;const r=L.rooms.find(q=>q.id===room);return r?{kind:'floor',lv,room,wall:null,title:'Sol — '+r.n}:null;}   // sol vu de dessus seulement
     if(wall){
       const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(ray.ray.direction)>0)n.negate();
       if(Math.abs(n.y)>0.5)continue;   // dessus d'un mur : rien à régler
-      const L=house.levels[lv],px=h.point.x+n.x*0.12,pz=h.point.z+n.z*0.12;
+      const px=h.point.x+n.x*0.12,pz=h.point.z+n.z*0.12;
       const r=L.rooms.find(q=>!q.z&&houseInPoly(px,pz,q.pts))||L.rooms.find(q=>houseInPoly(px,pz,q.pts));
-      if(r)surfOpen('wall',lv,r.id,wall,e);
-      return;
+      return r?{kind:'wall',lv,room:r.id,wall,title:'Mur — '+r.n}:null;
     }
-    return;
+    return null;
   }
+  return null;
 };
+window.surfOpen=surfOpen;
 document.addEventListener('pointerdown',e=>{if(!surf.hidden&&!surf.contains(e.target))surfClose();},true);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!surf.hidden){surfClose();e.stopImmediatePropagation();}},true);
 window.heAuto=autoRooms;window.heOpen=open;window.heClose=close;window.heIsOpen=()=>ov.classList.contains('on');

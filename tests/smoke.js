@@ -105,19 +105,21 @@ app.whenReady().then(async () => {
     check('supprimer le mur commun fusionne les deux pièces (la zone reste)', r2.after.length === 2 && r2.after.some(t => /^18 /.test(t)), JSON.stringify(r2.after));
     await run('heClose()');
     await sleep(300);
-    // clic sur un sol de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur
+    // clic droit sur un sol ou un mur de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur
     await sleep(600);
     const clk = await run(`(()=>{
       const cv=document.getElementById('canvas')||document.querySelector('#viewport canvas'),r=cv.getBoundingClientRect();
       for(let j=1;j<12;j++)for(let i=1;i<12;i++){
         const x=r.left+r.width*i/12,y=r.top+r.height*j/12,o={bubbles:true,clientX:x,clientY:y,button:0,pointerId:1};
-        cv.dispatchEvent(new PointerEvent('pointerdown',o));cv.dispatchEvent(new PointerEvent('pointerup',o));
-        const p=document.getElementById('surfPop');
-        if(p&&!p.hidden)return{open:true,title:p.querySelector('h4').textContent,inputs:p.querySelectorAll('input,select').length};
+        const rc=Object.assign({},o,{button:2});
+        cv.dispatchEvent(new PointerEvent('pointerdown',rc));cv.dispatchEvent(new MouseEvent('contextmenu',rc));
+        const it=[...document.querySelectorAll('#ctxMenu button')].find(b=>/^Modifier ce (sol|mur)/.test(b.textContent));
+        if(it){it.click();const p=document.getElementById('surfPop');if(p&&!p.hidden)return{open:true,title:p.querySelector('h4').textContent,inputs:p.querySelectorAll('input,select').length,wall:/^Ce mur/.test(p.querySelector('h4').textContent)};}
+        document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
       }
       return{open:false};
     })()`);
-    check('un clic sur un sol ou un mur en 3D ouvre la fenêtre d’apparence', clk.open && clk.inputs >= 2, JSON.stringify(clk));
+    check('un clic droit sur un sol ou un mur en 3D ouvre la fenêtre d’apparence', clk.open && clk.inputs >= 2, JSON.stringify(clk));
     await run("document.querySelector('#surfPop .x')&&document.querySelector('#surfPop .x').click()");
     check('ouvrir et fermer le plan 2D ne produit pas d’erreur', problems.length === bef2, problems.slice(bef2).join(' | '));
     const errs = problems.length;

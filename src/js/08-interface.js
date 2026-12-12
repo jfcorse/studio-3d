@@ -645,7 +645,8 @@ canvas.addEventListener('contextmenu',e=>{
   setRay(e);
   const it=pickItem(true);
   if(it&&!frozen&&it!==selected)select(it);
-  openCtx(e.clientX,e.clientY,it?ctxEntriesFor(it):ctxEntriesRoom());
+  const sp=!it&&window.surfPick?surfPick(e):null,ev={clientX:e.clientX,clientY:e.clientY};
+  openCtx(e.clientX,e.clientY,sp?[{head:sp.title},{label:sp.kind==='floor'?'Modifier ce sol (couleur, revêtement)…':'Modifier ce mur (couleur, matière, plinthe)…',run:()=>surfOpen(sp.kind,sp.lv,sp.room,sp.wall,ev)},'-'].concat(ctxEntriesRoom()):it?ctxEntriesFor(it):ctxEntriesRoom());
 });
 document.addEventListener('pointerdown',e=>{if(!ctxMenu.hidden&&!ctxMenu.contains(e.target))closeCtx();},true);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ctxMenu.hidden){closeCtx();e.stopImmediatePropagation();}},true);
