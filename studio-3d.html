@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 2e4049050934b0ed43c0d23ac0834dcf3b092d72 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : c6763a5a213a5e51210cf78fa3cbb9a0c9dbcb2b -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5076,6 +5076,7 @@ function bgPlace(src,nw,nh){
     const v=st.view||{x:0,y:0,w:8,h:6};
     house.levels[house.cur].bg={src:out,cx:v.x+v.w/2,cz:v.y+v.h/2,w:Math.max(2,Math.round(v.w*6)/10),ar:nh/nw,rot:0,op:0.5,top:true,on:true};
     st.msg='';st.note='';st.pdf=null;st.tool='calib';st.calib=null;st.sel=null;commit();
+    ocrAuto();   // cotes et textes du plan : mise à l'échelle automatique si elles sont lisibles
   }catch(err){st.msg='Image illisible.';st.pdf=null;render();}
 }
 // pdf.js (dossier vendor/) n'est chargé qu'à la première importation d'un PDF
@@ -5100,6 +5101,121 @@ async function pdfPageCanvas(doc,n,maxSide){
 async function pdfImport(doc,n){
   try{const c=await pdfPageCanvas(doc,n,1600);bgPlace(c,c.width,c.height);}
   catch(err){st.msg='Page du PDF illisible.';st.pdf=null;render();}
+}
+/* ---- lecture du texte du plan : cotes, noms de pièces, surfaces (reconnaissance de caractères hors ligne, vendor/ocr/) ---- */
+let ocrLoading=null,ocrTok=0,ocrLast=null,ocrNote='';
+function ocrLib(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!ocrLoading)ocrLoading=new Promise((ok,ko)=>{
+    const s=document.createElement('script');s.src='vendor/ocr/tesseract.min.js';
+    s.onload=()=>ok(window.Tesseract);
+    s.onerror=()=>{ocrLoading=null;ko(new Error('lecture de texte introuvable'));};
+    document.head.appendChild(s);
+  });
+  return ocrLoading;
+}
+// échelle : chaque cote lue (ex. « 14,39 ») est mise en regard de la ligne de cote voisine ; on garde l'échelle sur laquelle plusieurs cotes s'accordent
+function ocrScale(W,H,data,words){
+  const ink=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&(data[(y*W+x)*4]*0.3+data[(y*W+x)*4+1]*0.59+data[(y*W+x)*4+2]*0.11)<190;
+  const est=[];
+  words.forEach(w=>{
+    const m=/^(\d{1,2})[,.](\d{2})$/.exec(w[0]);if(!m||w[1]<60)return;
+    const val=parseFloat(m[1]+'.'+m[2]);if(val<0.6||val>40)return;
+    const y0=w[3],y1=w[5],cx=(w[2]+w[4])/2,tw=w[4]-w[2],th=y1-y0;
+    if(tw<th*1.5||th<4)return;   // texte horizontal seulement
+    let best=null,bm=0;
+    for(let y=Math.max(0,y0-th-6);y<=Math.min(H-1,y1+th+6);y++){
+      if(y>=y0-1&&y<=y1+1)continue;
+      const run=dir=>{let x=Math.round(cx),gap=0,last=x;for(;x>=0&&x<W;x+=dir){if(ink(x,y)){last=x;gap=0;}else if(++gap>3)break;}return last;};
+      const a=run(-1),b=run(1),L=b-a;
+      if(L>tw*2.2&&Math.abs(cx-(a+b)/2)<L*0.2&&(!best||L>best)){best=L;}
+    }
+    if(best)est.push({val,mpp:val/best,t:w[0]});
+  });
+  let top=null;
+  est.forEach(e=>{const g=est.filter(f=>Math.abs(f.mpp/e.mpp-1)<0.03);if(!top||g.length>top.length)top=g;});
+  if(!top||top.length<2)return null;
+  const s=top.map(e=>e.mpp).sort((a,b)=>a-b);
+  return{mpp:s[s.length>>1],cotes:top.map(e=>e.t)};
+}
+const OCR_ROOM=/^(chambre|suite|salon|s[ée]jour|cuisine|entr[ée]e|garage|wc|toilettes?|sdb|salle( de bains?| d.eau| [àa] manger)?|bureau|cellier|buanderie|dressing|couloir|d[ée]gagement|palier|terrasse|balcon|cave|placard|lingerie|escalier|mezzanine|loggia|hall|pi[èe]ce|rangement|local technique|v[ée]randa|studio)( \d)?$/i;
+// noms de pièces et surfaces imprimées (« 14,6 m² »), avec leur position dans l'image
+function ocrLabels(words){
+  const out={names:[],areas:[]};
+  const ws=words.filter(w=>w[1]>=50&&w[5]-w[3]>=4).sort((a,b)=>a[3]-b[3]);
+  const used=new Set();
+  ws.forEach((w,i)=>{
+    if(used.has(i))return;
+    const th=w[5]-w[3],cy=(w[3]+w[5])/2;
+    let text=w[0],x0=w[2],x1=w[4],y0=w[3],y1=w[5],conf=w[1];
+    const line=ws.map((v,j)=>({v,j})).filter(o=>o.j!==i&&!used.has(o.j)&&o.v[2]>=w[2]&&Math.abs((o.v[3]+o.v[5])/2-cy)<th*0.6).sort((a,b)=>a.v[2]-b.v[2]);
+    const area=/^(\d{1,3})[,.](\d{1,2})$/.exec(w[0]);
+    if(area){
+      const nx=line.find(o=>o.v[2]-x1<th*1.5&&o.v[2]>=x1-2&&/^m/i.test(o.v[0]));
+      const v=parseFloat(area[1]+'.'+area[2]);
+      if(nx&&v>=1&&v<=300){out.areas.push({v,x:(x0+nx.v[4])/2,y:cy});used.add(i);used.add(nx.j);}
+      return;
+    }
+    if(!/^[A-Za-zÀ-ÿ'\-]{2,}$/.test(w[0]))return;
+    // mots voisins sur la même ligne (« Salle de bain », « Chambre 1 »)
+    let k=i;for(const o of line){if(o.v[2]-x1>th*1.6)break;if(!/^[A-Za-zÀ-ÿ'\d\-]{1,}$/.test(o.v[0])||o.v[1]<50)break;text+=' '+o.v[0];x1=o.v[4];conf=Math.min(conf,o.v[1]);used.add(o.j);}
+    const m=OCR_ROOM.exec(text.trim());
+    if(m&&conf>=80)out.names.push({n:text.trim().replace(/^./,c=>c.toUpperCase()),x:(x0+x1)/2,y:cy});
+  });
+  return out;
+}
+async function ocrRead(img){
+  const lib=await ocrLib();
+  const base=new URL('vendor/ocr',document.baseURI).href;
+  const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:()=>{}});
+  try{
+    const c=document.createElement('canvas');c.width=img.W;c.height=img.H;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data),img.W,img.H),0,0);
+    const grab=(res,S)=>{const a=[];(res.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(x=>a.push([x.text,Math.round(x.confidence),Math.round(x.bbox.x0/S),Math.round(x.bbox.y0/S),Math.round(x.bbox.x1/S),Math.round(x.bbox.y1/S)])))));return a;};
+    const text=grab(await w.recognize(c,{},{blocks:true}),1);
+    // cotes : petits chiffres, lus sur une image agrandie
+    const S=2.5,c2=document.createElement('canvas');c2.width=Math.round(img.W*S);c2.height=Math.round(img.H*S);
+    const g2=c2.getContext('2d');g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,c2.width,c2.height);
+    await w.setParameters({tessedit_char_whitelist:'0123456789,.m²',tessedit_pageseg_mode:'11'});
+    const nums=grab(await w.recognize(c2,{},{blocks:true}),S);
+    return Object.assign({scale:ocrScale(img.W,img.H,img.data,nums)},ocrLabels(text));
+  }finally{try{await w.terminate();}catch(e){}}
+}
+// lancée à l'import : lit les cotes, met l'image à l'échelle toute seule, puis détecte les murs
+async function ocrAuto(){
+  const tok=++ocrTok,bg=house.levels[house.cur].bg;if(!bg)return;
+  ocrLast=null;ocrNote='';
+  st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();
+  let res=null,img=null;
+  try{img=await wdImage(bg);res=await ocrRead(img);}catch(e){res=null;}
+  if(tok!==ocrTok||house.levels[house.cur].bg!==bg)return;
+  if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
+  if(bg.cal){st.note='';render();return;}   // mise à l'échelle déjà faite à la main
+  const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
+  if(sc&&w>=2&&w<=300){
+    bg.w=w;bg.cal=1;
+    ocrNote='Échelle lue sur les cotes du plan ('+sc.cotes.slice(0,3).join(' m, ')+' m). ';
+    st.tool='select';commit();detAuto();return;
+  }
+  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';render();
+}
+// après la création des murs : noms lus sur le plan, et contrôle des surfaces imprimées
+function ocrRooms(bg){
+  const o=ocrLast;if(!o||o.src!==bg.src)return'';
+  const mpp=bg.w/o.W,r=bg.rot*Math.PI/180,cr=Math.cos(r),sr=Math.sin(r);
+  const toPx=(x,z)=>{const dx=x-bg.cx,dz=z-bg.cz;return[o.W/2+(dx*cr+dz*sr)/mpp,o.H/2+(-dx*sr+dz*cr)/mpp];};
+  const inside=(rm,px,py)=>{let c=false;const P=rm.pts.map(p=>toPx(p[0],p[1]));for(let i=0,j=P.length-1;i<P.length;j=i++){if((P[i][1]>py)!==(P[j][1]>py)&&px<(P[j][0]-P[i][0])*(py-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;}return c;};
+  let named=0,ok=0;const bad=[];
+  house.rooms.forEach(rm=>{
+    if(rm.z)return;
+    if(/^Pièce \d+$/.test(rm.n)){const nm=o.names.find(q=>inside(rm,q.x,q.y));if(nm){rm.n=nm.n;named++;}}
+    const ar=o.areas.find(q=>inside(rm,q.x,q.y));
+    if(ar){const mine=roomArea(rm);if(Math.abs(mine-ar.v)/ar.v<=0.1)ok++;else bad.push(rm.n+' : '+String(ar.v).replace('.',',')+' m² sur le plan, '+(Math.round(mine*10)/10+'').replace('.',',')+' m² ici');}
+  });
+  let t='';
+  if(named)t+=named+' nom(s) de pièce lu(s). ';
+  if(ok||bad.length)t+='Surfaces contrôlées : '+ok+' conforme(s)'+(bad.length?', '+bad.length+' à vérifier ('+bad.join(' ; ')+')':'')+'. ';
+  return t;
 }
 bgFile.addEventListener('change',async()=>{
   const f=bgFile.files&&bgFile.files[0];bgFile.value='';
@@ -6203,7 +6319,8 @@ function detCreate(){
   const ids=r.walls.map(w=>{const id=houseId();house.walls.push({id,x1:w.x1,z1:w.z1,x2:w.x2,z2:w.z2,t:w.t,h:house.ceil,rm:[]});return id;});
   if(D.ops)r.ops.forEach(o=>{const w=house.walls.find(q=>q.id===ids[o.w]);if(!w)return;house.ops.push({id:houseId(),w:w.id,d:o.d,ow:o.ow,oh:Math.min(o.oh,w.h-o.sill-0.05),sill:o.sill,k:o.k,n:'',fl:0,hg:0});});
   clampOps();autoRooms();
-  st.note=r.walls.length+' mur(s) et '+(D.ops?r.ops.length:0)+' ouverture(s) créés d\u2019après l\u2019image. Vérifie le résultat ; Ctrl+Z pour annuler.';
+  const bgc=house.levels[house.cur].bg;
+  st.note=ocrNote+r.walls.length+' mur(s) et '+(D.ops?r.ops.length:0)+' ouverture(s) créés d\u2019après l\u2019image. '+(bgc?ocrRooms(bgc):'')+'Vérifie le résultat ; Ctrl+Z pour annuler.';ocrNote='';
   st.det=null;st.tool='select';st.sel=null;commit();
 }
 
@@ -7582,6 +7699,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:9,date:'12 décembre 2026',t:'Plan importé : échelle, noms et surfaces lus automatiquement',l:[
+    'Plan 2D : à l’import d’une image ou d’un PDF, l’application lit les cotes écrites sur le plan (ex. « 14,39 ») et met l’image à l’échelle toute seule, puis crée les murs. La mise à l’échelle à 2 points reste disponible si les cotes sont illisibles.',
+    'Les pièces reprennent les noms écrits sur le plan (Séjour, Chambre, Entrée…), et la surface imprimée (« 14,6 m² ») est comparée à celle des pièces créées : un écart de plus de 10 % est signalé.',
+    'Tout se fait hors ligne, sans clé ni compte : la lecture du texte est intégrée à l’application.']},
   {id:8,date:'12 décembre 2026',t:'Murs détectés automatiquement sur les plans en couleur',l:[
     'Plan 2D : après la mise à l’échelle d’une image ou d’un PDF, les murs, portes, fenêtres et pièces sont créés tout seuls (Ctrl+Z pour annuler).',
     'La détection reconnaît maintenant les plans d’agence en couleur : murs gris, pièces en aplats, cloisons en double trait ; elle ignore les cotes, textes, meubles et le cartouche.',

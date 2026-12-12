@@ -183,6 +183,28 @@ app.whenReady().then(async () => {
     })()`);
     check('plan en couleur : 5 murs détectés (enveloppe grise + cloison en double trait)', /5 mur\(s\)/.test(col.txt), JSON.stringify(col));
     check('plan en couleur : 2 pièces, 22 m² au total', col.areas.length === 2 && Math.abs(col.areas[0] + col.areas[1] - 22.04) < 0.8, JSON.stringify(col));
+    // import sans aucune mise à l'échelle manuelle : les cotes écrites sur le plan sont lues, l'échelle est posée seule, les murs créés, la pièce nommée
+    const ocr = await run(`(async()=>{
+      const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
+      g.fillStyle='#fff';g.fillRect(0,0,800,600);g.fillStyle='#000';
+      g.fillRect(100,100,600,20);g.fillRect(100,480,600,20);g.fillRect(100,100,20,400);g.fillRect(680,100,20,400);   // 6 x 4 m, 1 pixel = 1 cm
+      g.fillRect(100,60,600,1);g.fillRect(100,54,1,13);g.fillRect(700,54,1,13);g.fillRect(100,540,600,1);g.fillRect(100,534,1,13);g.fillRect(700,534,1,13);
+      g.font='bold 22px sans-serif';g.fillText('6,00',372,48);g.fillText('6,00',372,578);
+      g.font='bold 26px sans-serif';g.fillText('Séjour',330,290);g.font='22px sans-serif';g.fillText('21,6 m²',330,325);
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan-cotes.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      let txt='';
+      for(let i=0;i<150;i++){
+        await new Promise(r=>setTimeout(r,400));txt=document.querySelector('#hOv .side').textContent;
+        const go=[...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs');
+        if(go){const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}go.click();await new Promise(r=>setTimeout(r,500));txt=document.querySelector('#hOv .side').textContent;break;}
+        if(/créés d/.test(txt)||/n’ont pas pu/.test(txt))break;
+      }
+      const names=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent);
+      return{txt:txt.slice(0,420),names:names.join('|')};
+    })()`);
+    check('plan avec cotes : échelle lue automatiquement, murs créés', /Échelle lue/.test(ocr.txt) && /mur\(s\)/.test(ocr.txt), JSON.stringify(ocr));
+    check('plan avec cotes : la pièce prend le nom écrit sur le plan', /Séjour/.test(ocr.names), JSON.stringify(ocr));
     await run('heClose()');
     await sleep(300);
     // clic droit sur un sol ou un mur de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur

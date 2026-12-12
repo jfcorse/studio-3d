@@ -14,6 +14,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:9,date:'12 décembre 2026',t:'Plan importé : échelle, noms et surfaces lus automatiquement',l:[
+    'Plan 2D : à l’import d’une image ou d’un PDF, l’application lit les cotes écrites sur le plan (ex. « 14,39 ») et met l’image à l’échelle toute seule, puis crée les murs. La mise à l’échelle à 2 points reste disponible si les cotes sont illisibles.',
+    'Les pièces reprennent les noms écrits sur le plan (Séjour, Chambre, Entrée…), et la surface imprimée (« 14,6 m² ») est comparée à celle des pièces créées : un écart de plus de 10 % est signalé.',
+    'Tout se fait hors ligne, sans clé ni compte : la lecture du texte est intégrée à l’application.']},
   {id:8,date:'12 décembre 2026',t:'Murs détectés automatiquement sur les plans en couleur',l:[
     'Plan 2D : après la mise à l’échelle d’une image ou d’un PDF, les murs, portes, fenêtres et pièces sont créés tout seuls (Ctrl+Z pour annuler).',
     'La détection reconnaît maintenant les plans d’agence en couleur : murs gris, pièces en aplats, cloisons en double trait ; elle ignore les cotes, textes, meubles et le cartouche.',
