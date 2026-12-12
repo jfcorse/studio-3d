@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 18a4d1d1b6d7829c5613441b3dbd676a42aa9d53 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 5a5621624b5bc324d5c590155bf0eefe293b451a -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -4637,6 +4637,7 @@ function lvChips(box){
   const mkb=(txt,cls,fn,title)=>{const b=document.createElement('button');b.type='button';b.className='lvchip '+(cls||'');b.textContent=txt;if(title)b.title=title;b.addEventListener('click',fn);box.appendChild(b);return b;};
   house.levels.forEach((L,i)=>{const b=mkb(L.n,'',()=>lvGo(i));b.setAttribute('aria-pressed',String(i===house.cur));});
   if(house.levels.length<6)mkb('+ Étage','add',()=>lvAdd(true),'Ajouter un étage au-dessus : murs, pièces (dalle) et ouvertures copiés du niveau actif');
+  if(house.levels.length>1)mkb('Supprimer « '+house.levels[house.cur].n+' »','del',()=>lvDel(house.cur),'Supprimer le niveau affiché avec ses murs, pièces et meubles');
   if(house.levels.length>1){const b=mkb(house.vis?'Tout voir':'Niveau actif','vis',()=>lvVis(!house.vis),'Afficher ou masquer les niveaux au-dessus du niveau actif');b.setAttribute('aria-pressed',String(house.vis));}
 }
 window.lvRegister=box=>{lvBoxes.push(box);lvChips(box);};
@@ -5022,8 +5023,8 @@ body.custom .pane[data-pane=build] .pbody{display:block}body.custom .pane[data-p
 #cStruct .lact{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cStruct .lact button{font-size:12.5px;padding:5px 9px;min-height:30px}
 .lvbar{position:absolute;left:12px;bottom:12px;z-index:6;display:none;flex-wrap:wrap;gap:6px;max-width:calc(100% - 24px)}body.custom .lvbar{display:flex}
 .lvchip{font:inherit;font-size:12.5px;padding:5px 11px;min-height:30px;border-radius:15px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
-.lvchip[aria-pressed=true]:not(.vis){background:var(--accent);border-color:var(--accent);color:#fff}.lvchip.add,.lvchip.vis{border-style:dashed;color:var(--muted)}
-#hOv .eh .lvchip{min-height:28px;background:#fff;color:#2b3a40;border-color:#c3ccd0}#hOv .eh .lvchip[aria-pressed=true]:not(.vis){background:#2f6f73;border-color:#2f6f73;color:#fff}#hOv .eh .lvchip.add,#hOv .eh .lvchip.vis{color:#5a6b71}#hOv .lvbox{display:flex;gap:6px;flex-wrap:wrap}
+.lvchip[aria-pressed=true]:not(.vis){background:var(--accent);border-color:var(--accent);color:#fff}.lvchip.add,.lvchip.vis{border-style:dashed;color:var(--muted)}.lvchip.del{border-color:#b5483c;color:#e0877b}
+#hOv .eh .lvchip{min-height:28px;background:#fff;color:#2b3a40;border-color:#c3ccd0}#hOv .eh .lvchip[aria-pressed=true]:not(.vis){background:#2f6f73;border-color:#2f6f73;color:#fff}#hOv .eh .lvchip.add,#hOv .eh .lvchip.vis{color:#5a6b71}#hOv .eh .lvchip.del{color:#a63a2e;border-color:#c98a82}#hOv .lvbox{display:flex;gap:6px;flex-wrap:wrap}
 body.custom .pane .customnote{display:block;margin:16px;padding:12px 14px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--muted);font-size:13px;line-height:1.45}
 `;
 document.head.appendChild(css);
@@ -7768,7 +7769,7 @@ window.addEventListener('keydown',e=>{
   cStruct.addEventListener('change',e=>{
     const n=e.target.closest('.lvname'),c=e.target.closest('[data-lc]');
     if(n){const i=+n.dataset.i;house.levels[i].n=n.value.trim().slice(0,40)||('Étage '+i);save();window.lvRefresh();renderCStruct();}
-    else if(c){const i=+c.dataset.lc;let v=parseFloat(c.value);if(isNaN(v))v=house.levels[i].ceil*100;house.levels[i].ceil=Math.min(5,Math.max(2,v/100));houseApply(false);furnSync();if(window.heRender)window.heRender();save();renderCStruct();}
+    else if(c){const i=+c.dataset.lc;let v=parseFloat(c.value);if(isNaN(v))v=house.levels[i].ceil*100;{const L=house.levels[i],old=L.ceil,nw=Math.min(5,Math.max(2,v/100));L.walls.forEach(w=>{if(Math.abs(w.h-old)<0.005)w.h=nw;});L.ceil=nw;}houseApply(false);furnSync();if(window.heRender)window.heRender();save();renderCStruct();}
   });
   const _lvr=window.lvRefresh;window.lvRefresh=function(){_lvr();renderCStruct();};
   renderCStruct();

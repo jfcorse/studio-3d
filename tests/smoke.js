@@ -69,10 +69,10 @@ app.whenReady().then(async () => {
     await run("document.querySelectorAll('dialog[open]').forEach(d=>d.close())");
 
     // niveaux : on ajoute un étage, on y revient, on supprime
-    check('la barre des niveaux propose un seul niveau au départ', await run("document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis)').length") === 1);
+    check('la barre des niveaux propose un seul niveau au départ', await run("document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis):not(.del)').length") === 1);
     await run("document.querySelector('.lvbar .add').click()");
     await sleep(600);
-    check('« + Étage » crée un deuxième niveau et l’affiche', await run("(()=>{const c=[...document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis)')];return c.length===2&&c[1].getAttribute('aria-pressed')==='true'})()"));
+    check('« + Étage » crée un deuxième niveau et l’affiche', await run("(()=>{const c=[...document.querySelectorAll('.lvbar .lvchip:not(.add):not(.vis):not(.del)')];return c.length===2&&c[1].getAttribute('aria-pressed')==='true'})()"));
     await run("document.querySelector('.lvbar .lvchip').click()");
     await sleep(400);
     check('on revient au rez-de-chaussée', await run("document.querySelector('.lvbar .lvchip').getAttribute('aria-pressed')==='true'"));
