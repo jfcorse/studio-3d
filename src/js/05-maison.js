@@ -452,6 +452,10 @@ const css=document.createElement('style');css.textContent=`
 #hOv .fdrawer .fitem:hover{background:#eef3f3;border-color:#8fb5b8}#hOv .fdrawer .fitem[aria-pressed=true]{background:#2f6f73;color:#fff;border-color:#2f6f73}
 #hOv .fdrawer .fitem svg{width:34px;height:24px;stroke:currentColor;fill:none;stroke-width:1.3;opacity:.75}
 #hOv .fdrawer .none{color:#56666c;padding:14px 2px;font-size:13px}
+#hOv .hnotice{position:absolute;inset:0;z-index:960;background:rgba(20,30,34,.35);display:flex;align-items:center;justify-content:center;padding:20px}
+#hOv .hnotice .card{background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:460px;width:100%;padding:18px 20px 16px;border-top:5px solid #2f6f73}
+#hOv .hnotice .card.err{border-top-color:#a63a2e}#hOv .hnotice h3{margin:0 0 10px;text-transform:none;letter-spacing:0;font-size:16px;color:#1f2a2e}
+#hOv .hnotice p{margin:0 0 8px;line-height:1.45;font-size:14px}#hOv .hnotice .row{display:flex;justify-content:flex-end;margin-top:14px}
 #hOv .hintbar{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(70%,640px);background:rgba(255,255,255,.94);border:1px solid #c4cdd1;border-radius:8px;padding:6px 10px;font-size:12px;color:#56666c;pointer-events:none}
 #hOv .hintbar:empty{display:none}#hOv .hintbar b{color:#1f2a2e}
 #hOv .stabs{display:flex;margin:-10px -10px 10px;border-bottom:1px solid #c4cdd1;background:#fafbfb;position:sticky;top:-10px;z-index:2}
@@ -919,7 +923,7 @@ function wallPoly(w){
 function render(){
   const c=lvCol(house.cur);cv.style.background='color-mix(in srgb,'+c+' 9%,#f7f8f8)';
   if(!lvTag.parentNode)cv.appendChild(lvTag);lvTag.textContent=house.levels[house.cur].n;lvTag.style.background=c;lvTag.hidden=house.levels.length<2;
-  renderMain();renderOver();renderTools();renderSide();
+  renderMain();renderOver();renderTools();renderSide();showNotice();
 }
 function drawGrid(){
   while(gGrid.firstChild)gGrid.removeChild(gGrid.firstChild);
@@ -1118,6 +1122,26 @@ function openFurn(){
   q.addEventListener('input',fill);fill();q.focus();
 }
 document.addEventListener('pointerdown',e=>{if(flyEl&&!(e.target.closest&&e.target.closest('.rpop,.fdrawer,#hOv .tools')))closeFly();},true);
+/* ---- fenêtre d'information : erreurs d'import, cotes illisibles, murs créés… (bouton Fermer) ---- */
+const PROGRESS=/^Lecture des cotes/;
+let noticeEl=null;
+function closeNotice(){if(noticeEl){noticeEl.remove();noticeEl=null;}st.msg='';if(st.note&&!PROGRESS.test(st.note))st.note='';renderSide();}
+function showNotice(){
+  const items=[];
+  if(st.msg)items.push([st.msg,true]);
+  if(st.note&&!PROGRESS.test(st.note))items.push([st.note,false]);
+  if(!items.length){if(noticeEl){noticeEl.remove();noticeEl=null;}return;}
+  const key=JSON.stringify(items);
+  if(noticeEl&&noticeEl.dataset.key===key)return;
+  if(noticeEl)noticeEl.remove();
+  const err=items.some(i=>i[1]);
+  noticeEl=he('div',{class:'hnotice',role:'alertdialog','aria-modal':'true','aria-label':'Information'},ov);noticeEl.dataset.key=key;
+  const card=he('div',{class:'card'+(err?' err':'')},noticeEl);
+  he('h3',{},card,err?'Attention':'Information');
+  items.forEach(i=>he('p',{},card,i[0]));
+  const b=he('button',{class:'hb pri',type:'button','data-a':'close'},he('div',{class:'row'},card),'Fermer');
+  b.addEventListener('click',closeNotice);b.focus();
+}
 function renderTools(){
   closeFly();tools.textContent='';
   const bgc=house.levels[house.cur].bg,T=st.tool;
@@ -1244,8 +1268,7 @@ function renderSide(){
   sideTabs();
   const TAB=st.tab||'sel';
   if(!o||TAB!=='sel'){   // rien de sélectionné, ou onglet Plan / Niveaux demandé
-    if(st.msg)he('p',{class:'hint',style:'color:#a63a2e'},side,st.msg);
-    if(st.note)he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);
+    if(st.note&&PROGRESS.test(st.note))he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);   // progression : s'efface seule ; les autres messages sont dans la fenêtre d'information
     const summary=house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».';
     if(TAB==='sel'){
       he('h3',{style:'margin-top:2px'},side,'Sélection');
@@ -1590,6 +1613,7 @@ window.addEventListener('keydown',e=>{
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   e.stopImmediatePropagation();
   if(typing){if(e.key==='Escape'){document.activeElement.blur();closeFly();}return;}
+  if(noticeEl&&(e.key==='Escape'||e.key==='Enter')){closeNotice();return;}
   if(e.key==='Escape'){
     if(flyEl)closeFly();
     else if(ectx.style.display!=='none')closeCtx();

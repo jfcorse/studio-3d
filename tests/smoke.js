@@ -208,15 +208,19 @@ app.whenReady().then(async () => {
       const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
       let txt='';
       for(let i=0;i<150;i++){
-        await new Promise(r=>setTimeout(r,400));txt=document.querySelector('#hOv .side').textContent;
+        await new Promise(r=>setTimeout(r,400));txt=(((document.querySelector('#hOv .hnotice')||{}).textContent||'')+' '+document.querySelector('#hOv .side').textContent);
         const go=[...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs');
-        if(go){const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}go.click();await new Promise(r=>setTimeout(r,500));txt=document.querySelector('#hOv .side').textContent;break;}
+        if(go){const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}go.click();await new Promise(r=>setTimeout(r,500));txt=(((document.querySelector('#hOv .hnotice')||{}).textContent||'')+' '+document.querySelector('#hOv .side').textContent);break;}
         if(/créés d/.test(txt)||/n’ont pas pu/.test(txt))break;
       }
       const names=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent);
-      return{txt:txt.slice(0,420),names:names.join('|')};
+      const pop=document.querySelector('#hOv .hnotice'),hadPop=!!pop&&!!pop.querySelector('[data-a=close]'),inSide=/créés d/.test(document.querySelector('#hOv .side').textContent);
+      if(hadPop)pop.querySelector('[data-a=close]').click();
+      await new Promise(r=>setTimeout(r,200));
+      return{txt:txt.slice(0,420),names:names.join('|'),hadPop,inSide,popGone:!document.querySelector('#hOv .hnotice')};
     })()`);
     check('plan avec cotes : échelle lue automatiquement, murs créés', /Échelle lue/.test(ocr.txt) && /mur\(s\)/.test(ocr.txt), JSON.stringify(ocr));
+    check('les messages d’information s’affichent dans une fenêtre avec un bouton Fermer (plus dans le panneau)', ocr.hadPop === true && ocr.inSide === false && ocr.popGone === true, JSON.stringify(ocr));
     check('plan avec cotes : la pièce prend le nom écrit sur le plan', /Séjour/.test(ocr.names), JSON.stringify(ocr));
     // sans aucune cote : l'échelle se déduit de la surface écrite dans la pièce (plan réel 6 x 4 m, intérieur 21,6 m²) ; étage vide ajouté pour l'occasion
     const sur = await run(`(async()=>{
@@ -229,7 +233,7 @@ app.whenReady().then(async () => {
       g.font='bold 26px sans-serif';g.fillText('Séjour',330,290);g.font='22px sans-serif';g.fillText('21,6 m²',330,325);
       const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan-surfaces.png',{type:'image/png'}));
       const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
-      let txt='';for(let i=0;i<200;i++){await new Promise(r=>setTimeout(r,400));txt=document.querySelector('#hOv .side').textContent;if(/créés d/.test(txt)||/n’ont pas pu/.test(txt))break;}
+      let txt='';for(let i=0;i<200;i++){await new Promise(r=>setTimeout(r,400));txt=(((document.querySelector('#hOv .hnotice')||{}).textContent||'')+' '+document.querySelector('#hOv .side').textContent);if(/créés d/.test(txt)||/n’ont pas pu/.test(txt))break;}
       const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
       return{txt:txt.slice(0,300),areas};
     })()`);

@@ -14,6 +14,8 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:13,date:'14 décembre 2026',t:'Plan 2D : messages dans une fenêtre',l:[
+    'Les messages de l’import (cotes illisibles, erreurs, murs créés…) s’affichent maintenant dans une fenêtre avec un bouton Fermer, au lieu de rester dans le panneau de droite. Entrée ou Échap la ferme.']},
   {id:12,date:'14 décembre 2026',t:'Plan 2D : nouveaux menus',l:[
     'La colonne de gauche devient un rail d’icônes plus étroit (le plan est plus large) : Choisir, Mesurer, Mur, Pièces, Zones, Ouvertures, Meubles et Plan importé. Les groupes s’ouvrent en menu volant.',
     'Les meubles s’ouvrent dans un tiroir avec un champ de recherche (« lit », « table »…) et des vignettes à leurs proportions.',
