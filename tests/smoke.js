@@ -267,6 +267,14 @@ app.whenReady().then(async () => {
     const shot = (await run('studioApp.__calls()')).find(c => c[0] === 'saveImage');
     check('l’export d’image envoie un PNG', shot && shot[2] === 'data:image/png;base64,' && shot[3] > 2000, JSON.stringify(shot && shot.slice(0, 3)));
 
+    // Fichier > Fermer le plan : retour à l'agencement d'origine, sans nom
+    check('avant la fermeture, le plan de test est ouvert (plan vierge nommé)', await run("document.body.classList.contains('custom')"));
+    await run("studioApp.__trigger('closePlan')");
+    await sleep(800);
+    const docs = (await run('studioApp.__calls()')).filter(c => c[0] === 'setDocument');
+    check('Fichier > Fermer le plan : le plan vierge est fermé', await run("!document.body.classList.contains('custom')"));
+    check('Fichier > Fermer le plan : le document n’a plus de nom ni de modifications', docs.length && docs[docs.length - 1][1].name === '' && docs[docs.length - 1][1].dirty === false, JSON.stringify(docs.slice(-1)));
+
     // le titre de la fenêtre est tenu à jour (setDocument)
     check('le titre de la fenêtre est tenu à jour', (await run('studioApp.__calls()')).some(c => c[0] === 'setDocument'));
   } catch (e) {

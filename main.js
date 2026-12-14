@@ -92,6 +92,8 @@ const safeName = n => (String(n || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' 
 const planDir = () => (doc.path ? path.dirname(doc.path) : plansDir);
 
 function newPlan() { log('menu : Nouveau plan'); if (checkPage()) sendMenu('newDialog'); }
+// Fermer le plan : même question que pour quitter s'il y a des modifications non enregistrées, puis retour à l'agencement d'origine sans nom
+async function closePlan() { log('menu : Fermer le plan'); if (checkPage() && await confirmDiscard()) sendMenu('closePlan'); }
 
 // fichier de plan correspondant à un nom, dans le dossier des plans
 ipcMain.handle('plan:target', async (_, name) => {
@@ -245,6 +247,7 @@ function buildMenu() {
         { label: 'Ouvrir…', accelerator: 'CmdOrCtrl+O', click: () => { if (checkPage()) sendMenu('githubOpen'); } },
         { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: () => { if (checkPage()) sendMenu('githubSave'); } },
         { label: 'Enregistrer sous…', accelerator: 'CmdOrCtrl+Shift+S', click: () => { if (checkPage()) sendMenu('githubSaveAs'); } },
+        { label: 'Fermer le plan', accelerator: 'CmdOrCtrl+W', click: closePlan },
         { type: 'separator' },
         { label: 'Exporter une image de la vue 3D', accelerator: 'CmdOrCtrl+Shift+P', click: () => { if (checkPage()) sendMenu('shot'); } },
         { label: 'Ouvrir le dossier GitHub', click: () => { if (checkPage()) sendMenu('githubFolder'); } },

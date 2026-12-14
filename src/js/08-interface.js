@@ -14,6 +14,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:11,date:'14 décembre 2026',t:'Fichier : Fermer le plan',l:[
+    'Nouvelle commande Fichier > Fermer le plan (Ctrl+W) : elle ferme le plan en cours et revient à l’agencement d’origine, sans nom.',
+    'Si le plan a des modifications non enregistrées, l’application demande d’abord de l’enregistrer ou de fermer sans enregistrer.']},
   {id:10,date:'14 décembre 2026',t:'Murs détectés par un modèle appris',l:[
     'Plan 2D : la détection des murs s’appuie maintenant sur un petit réseau de neurones intégré à l’application (hors ligne, sans compte), entraîné sur 3 000 plans d’architecte. Il repère les murs, cloisons, portes et fenêtres même sur des plans peu contrastés ou chargés.',
     'L’application compare ce résultat à la détection classique et garde le meilleur ; le panneau « Détecter les murs » indique laquelle a servi, et une case permet de couper le modèle.',

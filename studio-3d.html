@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 8d84d18a9cec73180bdd40c3d35e1f48728cf156 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : adbc6e807b30665e829a0ee9f4de056efebef85c -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -7684,6 +7684,11 @@ if(desktop){
   // le plan peut être nommé dès sa création : « Enregistrer » (Ctrl+S) l'enregistre alors sous ce nom
   function startPlan(name){setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
   function newPlan(name){applyPlan(DEFAULT_STATE);startPlan(name);showMsg('Nouveau plan'+(name?' « '+name+' »':'')+' (agencement d\u2019origine).');}
+  // Fermer le plan : retour à l'agencement d'origine, sans nom (la confirmation « modifications non enregistrées » est posée par le menu)
+  function closePlan(){
+    if(window.heIsOpen&&heIsOpen())heClose();
+    applyPlan(DEFAULT_STATE);startPlan('');showMsg('Plan fermé.');
+  }
   function newBlank(name){
     applyPlan(Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}}));
     startPlan(name);showMsg('Plan vierge'+(name?' « '+name+' »':'')+' : dessine tes pièces.');
@@ -7727,6 +7732,7 @@ if(desktop){
       else if(cmd==='githubSaveAs')await githubDialog('save');
       else if(cmd==='githubSave')await githubSaveQuick();
       else if(cmd==='githubFolder')await githubFolder();
+      else if(cmd==='closePlan')closePlan();
       else if(cmd==='new')newPlan();
       else if(cmd==='news')showNews(true);
       else if(cmd==='shot')await exportShot();
@@ -7779,6 +7785,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:11,date:'14 décembre 2026',t:'Fichier : Fermer le plan',l:[
+    'Nouvelle commande Fichier > Fermer le plan (Ctrl+W) : elle ferme le plan en cours et revient à l’agencement d’origine, sans nom.',
+    'Si le plan a des modifications non enregistrées, l’application demande d’abord de l’enregistrer ou de fermer sans enregistrer.']},
   {id:10,date:'14 décembre 2026',t:'Murs détectés par un modèle appris',l:[
     'Plan 2D : la détection des murs s’appuie maintenant sur un petit réseau de neurones intégré à l’application (hors ligne, sans compte), entraîné sur 3 000 plans d’architecte. Il repère les murs, cloisons, portes et fenêtres même sur des plans peu contrastés ou chargés.',
     'L’application compare ce résultat à la détection classique et garde le meilleur ; le panneau « Détecter les murs » indique laquelle a servi, et une case permet de couper le modèle.',
