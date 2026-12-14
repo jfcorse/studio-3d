@@ -1,19 +1,22 @@
-// génère entrainement-murs.ipynb : node training/build-notebook.js
+// génère entrainement-murs.ipynb (Colab) et entrainement-murs-kaggle.ipynb : node training/build-notebook.js
 const fs=require('fs');
 const md=t=>({cell_type:'markdown',metadata:{},source:t.split('\n').map((l,i,a)=>i<a.length-1?l+'\n':l)});
 const code=t=>({cell_type:'code',metadata:{},execution_count:null,outputs:[],source:t.split('\n').map((l,i,a)=>i<a.length-1?l+'\n':l)});
-const cells=[
+const build=K=>{ const W=K?'/kaggle/working/':'', T=K?'/kaggle/temp/':''; return [
 md(`# Studio 3D — entraînement du modèle de détection des murs
 
 Ce carnet entraîne un petit réseau (U-Net, ~2 M de paramètres) qui lit l'image d'un plan et dessine 3 masques : **murs**, **portes/fenêtres**, **intérieur des pièces**. Il l'exporte en \`murs.onnx\` (environ 8 Mo), que l'application Studio 3D utilise **hors ligne**.
 
-**Avant de commencer** : menu *Exécution → Modifier le type d'exécution → GPU (T4)*. Puis *Exécution → Tout exécuter*. Compter ~15 min de téléchargement/préparation et ~30 min d'entraînement.
+${K?`**Avant de commencer (Kaggle)** : dans le panneau de droite, *Session options* : **Accelerator = GPU T4 x2**, **Internet = On** (demande un compte validé par téléphone). Puis *Run All*. Compter ~30 min de téléchargement, ~45 min de préparation et ~30 min d'entraînement. Pour que le calcul continue même navigateur fermé : *Save Version → Save & Run All (Commit)*.`:`**Avant de commencer** : menu *Exécution → Modifier le type d'exécution → GPU (T4)*. Puis *Exécution → Tout exécuter*. Compter ~15 min de téléchargement/préparation et ~30 min d'entraînement.`}
 
 Données : CubiCasa5k (5 000 plans annotés, licence CC BY-NC 4.0 : usage non commercial). Le fichier \`murs.onnx\` produit en dérive : usage personnel uniquement.`),
 code(`!nvidia-smi -L
-!pip -q install onnx onnxruntime svgpathtools lmdb shapely opencv-python-headless
-!git clone -q https://github.com/CubiCasa/CubiCasa5k.git
-%cd CubiCasa5k`),
+!pip -q install onnx onnxscript onnxruntime svgpathtools lmdb shapely opencv-python-headless
+${K?`import os; os.makedirs('/kaggle/temp',exist_ok=True)   # gros fichiers : /kaggle/temp (non conservé, sans limite des 20 Go)
+%cd /kaggle/temp
+!git clone -q https://github.com/CubiCasa/CubiCasa5k.git || true
+%cd CubiCasa5k`:`!git clone -q https://github.com/CubiCasa/CubiCasa5k.git
+%cd CubiCasa5k`}`),
 md(`## 1. Données (≈ 5 Go à télécharger)`),
 code(`import os
 if not os.path.exists('data/cubicasa5k/train.txt'):
@@ -53,10 +56,15 @@ def prepare(txt, limit):
         k+=1
         if k%200==0: print(k,'/',n,int(time.time()-t),'s')
     return X[:k],Y[:k]
-Xtr,Ytr=prepare('train.txt',3000)
-Xva,Yva=prepare('val.txt',200)
-print(Xtr.shape,Xva.shape, 'part de murs: %.3f'%Ytr[:,0].mean())
-np.savez('prep.npz',Xtr=Xtr,Ytr=Ytr,Xva=Xva,Yva=Yva); print('sauvegardé dans prep.npz')`),
+import os
+P='${T}prep.npz'
+if os.path.exists(P):
+    d=np.load(P); Xtr,Ytr,Xva,Yva=d['Xtr'],d['Ytr'],d['Xva'],d['Yva']; print('préparation retrouvée dans',P)
+else:
+    Xtr,Ytr=prepare('train.txt',3000)
+    Xva,Yva=prepare('val.txt',200)
+    np.savez(P,Xtr=Xtr,Ytr=Ytr,Xva=Xva,Yva=Yva); print('sauvegardé dans',P)
+print(Xtr.shape,Xva.shape, 'part de murs: %.3f'%Ytr[:,0].mean())`),
 md(`## 3. Modèle et entraînement`),
 code(`import torch, numpy as np, random
 import torch.nn as nn, torch.nn.functional as F
@@ -77,8 +85,8 @@ class UNet(nn.Module):
         return torch.sigmoid(s.out(a))   # 3 masques : murs, ouvertures, intérieur
 dev='cuda' if torch.cuda.is_available() else 'cpu'
 net=UNet().to(dev); print(sum(p.numel() for p in net.parameters())/1e6,'M de paramètres')
-opt=torch.optim.AdamW(net.parameters(),2e-3,weight_decay=1e-4)
-EP=25; sched=torch.optim.lr_scheduler.OneCycleLR(opt,2e-3,total_steps=EP*((len(Xtr)+7)//8))
+opt=torch.optim.AdamW(net.parameters(),5e-4,weight_decay=1e-4)
+EP=25; sched=torch.optim.lr_scheduler.OneCycleLR(opt,5e-4,total_steps=EP*((len(Xtr)+7)//8),pct_start=0.2)
 def dice(p,y): i=(p*y).sum((2,3)); return 1-((2*i+1)/(p.sum((2,3))+y.sum((2,3))+1)).mean()
 def aug(x,y):
     if random.random()<.5: x,y=x.flip(3),y.flip(3)
@@ -87,7 +95,7 @@ def aug(x,y):
     if random.random()<.3: x=255-x                      # plans en négatif / contrastes variés
     if random.random()<.3: g=x.mean(1,keepdim=True); x=g.expand_as(x)   # plans en niveaux de gris
     return x,y
-scaler=torch.cuda.amp.GradScaler(enabled=dev=='cuda'); best=9
+scaler=torch.cuda.amp.GradScaler(enabled=dev=='cuda'); best=-1
 for ep in range(EP):
     net.train(); idx=np.random.permutation(len(Xtr)); tl=0
     for i in range(0,len(idx),8):
@@ -95,7 +103,7 @@ for ep in range(EP):
         with torch.autocast(dev,enabled=dev=='cuda'):
             p=net(x)
         p=p.float(); loss=F.binary_cross_entropy(p,y)+dice(p,y)
-        opt.zero_grad(); scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step(); tl+=loss.item()
+        opt.zero_grad(); scaler.scale(loss).backward(); scaler.unscale_(opt); nn.utils.clip_grad_norm_(net.parameters(),1.0); scaler.step(opt); scaler.update(); sched.step(); tl+=loss.item()
     net.eval(); vl=0; iou=np.zeros(3)
     with torch.no_grad():
         for i in range(0,len(Xva),8):
@@ -104,20 +112,24 @@ for ep in range(EP):
             q=(p>.5).float(); iou+=(((q*y).sum((0,2,3)))/((q+y).clamp(0,1).sum((0,2,3))+1)).cpu().numpy()*len(x)
     vl/=len(Xva); iou/=len(Xva)
     print(f'époque {ep+1}/{EP}  perte {tl/(len(idx)/8):.3f}  validation {vl:.3f}  IoU murs {iou[0]:.2f} ouvertures {iou[1]:.2f} intérieur {iou[2]:.2f}')
-    if vl<best: best=vl; torch.save(net.state_dict(),'best.pt')`),
+    if iou[0]>best: best=iou[0]; torch.save(net.state_dict(),'${W}best.pt')`),
 md(`## 4. Export ONNX et contrôle
 
 Entrée \`input\` : image RVB 512×512, valeurs 0..255 (float32). Sortie \`output\` : 3 masques entre 0 et 1 (murs, ouvertures, intérieur des pièces).`),
-code(`net.load_state_dict(torch.load('best.pt')); net.eval().cpu()
-torch.onnx.export(net,torch.zeros(1,3,S,S),'murs.onnx',input_names=['input'],output_names=['output'],opset_version=12,do_constant_folding=True)
+code(`net.load_state_dict(torch.load('${W}best.pt')); net.eval().cpu()
+torch.onnx.export(net,torch.zeros(1,3,S,S),'${W}murs.onnx',input_names=['input'],output_names=['output'],opset_version=12,do_constant_folding=True)
 import onnxruntime as ort, os
-sess=ort.InferenceSession('murs.onnx'); o=sess.run(None,{'input':Xva[:1].astype(np.float32)})[0]
-print('taille : %.1f Mo'%(os.path.getsize('murs.onnx')/1e6),'| sortie',o.shape,'| écart avec PyTorch',float(np.abs(o-net(torch.from_numpy(Xva[:1]).float()).detach().numpy()).max()))
-from google.colab import files
-files.download('murs.onnx')`),
+sess=ort.InferenceSession('${W}murs.onnx'); o=sess.run(None,{'input':Xva[:1].astype(np.float32)})[0]
+print('taille : %.1f Mo'%(os.path.getsize('${W}murs.onnx')/1e6),'| sortie',o.shape,'| écart avec PyTorch',float(np.abs(o-net(torch.from_numpy(Xva[:1]).float()).detach().numpy()).max()))
+${K?`print('Fichier prêt : ${W}murs.onnx  → à télécharger : panneau de droite, Output (ou onglet Output après un Save Version)')`:`from google.colab import files
+files.download('murs.onnx')`}`),
 md(`## 5. Et ensuite
 
 Le fichier \`murs.onnx\` téléchargé est à déposer dans \`g:\\Logiciel plan 3D\\Plan\\\` : Claude l'intègre à l'application (onnxruntime-web) et le compare à la détection actuelle sur vos plans.`)
-];
-fs.writeFileSync(__dirname+'/entrainement-murs.ipynb',JSON.stringify({cells,metadata:{accelerator:'GPU',colab:{provenance:[]},kernelspec:{name:'python3',display_name:'Python 3'}},nbformat:4,nbformat_minor:0},null,1));
-console.log('ok',cells.length,'cellules');
+]; };
+const meta=K=>K?{kernelspec:{name:'python3',display_name:'Python 3',language:'python'}}:{accelerator:'GPU',colab:{provenance:[]},kernelspec:{name:'python3',display_name:'Python 3'}};
+for(const [K,f] of [[false,'entrainement-murs.ipynb'],[true,'entrainement-murs-kaggle.ipynb']]){
+  const cells=build(K);
+  fs.writeFileSync(__dirname+'/'+f,JSON.stringify({cells,metadata:meta(K),nbformat:4,nbformat_minor:K?5:0},null,1));
+  console.log('ok',f,cells.length,'cellules');
+}
