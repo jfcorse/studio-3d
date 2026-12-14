@@ -14,6 +14,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:12,date:'14 décembre 2026',t:'Plan 2D : nouveaux menus',l:[
+    'La colonne de gauche devient un rail d’icônes plus étroit (le plan est plus large) : Choisir, Mesurer, Mur, Pièces, Zones, Ouvertures, Meubles et Plan importé. Les groupes s’ouvrent en menu volant.',
+    'Les meubles s’ouvrent dans un tiroir avec un champ de recherche (« lit », « table »…) et des vignettes à leurs proportions.',
+    'Le panneau de droite est organisé en trois onglets : Sélection, Plan (image de plan) et Niveaux. Un élément cliqué ramène sur Sélection.',
+    'L’aide de l’outil actif s’affiche en bas du plan, et l’info-bulle d’« Aimantation » explique la grille de 5 cm.']},
   {id:11,date:'14 décembre 2026',t:'Fichier : Fermer le plan',l:[
     'Nouvelle commande Fichier > Fermer le plan (Ctrl+W) : elle ferme le plan en cours et revient à l’agencement d’origine, sans nom.',
     'Si le plan a des modifications non enregistrées, l’application demande d’abord de l’enregistrer ou de fermer sans enregistrer.']},

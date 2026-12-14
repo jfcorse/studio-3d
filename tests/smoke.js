@@ -80,9 +80,18 @@ app.whenReady().then(async () => {
     const bef2 = problems.length;
     await run('heOpen()');
     await sleep(500);
-    check('le plan 2D gère les niveaux dans la colonne de droite', await run("document.querySelectorAll('#hOv .side .lvcard').length") === 2);
-    check('le plan 2D propose les zones sans mur', await run("[...document.querySelectorAll('#hOv .tools .tb')].filter(b=>/sans mur/.test(b.textContent)).length") === 2);
-    await run("[...document.querySelectorAll('#hOv .tools .tb')].find(b=>/Zone rectangulaire/.test(b.textContent)).click()");
+    // assistants de test : outils du rail de gauche (menus volants) et onglets du panneau de droite
+    await run(`window.__ui={
+      tool(k){let b=document.querySelector('#hOv .tools [data-t="'+k+'"]');
+        if(!b){const g=[...document.querySelectorAll('#hOv .tools .rb')].find(x=>(x.dataset.keys||'').split(' ').includes(k));g.click();b=document.querySelector('#hOv .rpop [data-t="'+k+'"]');}
+        b.click();},
+      tab(n){document.querySelector('#hOv .stabs [data-tab="'+n+'"]').click();}};0`);
+    check('le plan 2D a un rail d’outils à gauche et trois onglets à droite (Sélection, Plan, Niveaux)', await run("document.querySelectorAll('#hOv .tools .rb').length>=8&&[...document.querySelectorAll('#hOv .stabs button')].map(b=>b.textContent).join('|')==='Sélection|Plan|Niveaux'"));
+    await run('__ui.tab("niv")');
+    check('le plan 2D gère les niveaux dans l’onglet Niveaux', await run("document.querySelectorAll('#hOv .side .lvcard').length") === 2);
+    await run('__ui.tab("sel")');
+    check('le plan 2D propose les zones sans mur (menu Zones)', await run("(()=>{[...document.querySelectorAll('#hOv .tools .rb')].find(b=>/^Zones/.test(b.textContent)).click();const n=document.querySelectorAll('#hOv .rpop button').length;document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return n})()") === 2);
+    await run('__ui.tool("zrect")');
     // image de plan importée : réduite, affichée, mise à l'échelle, enregistrée avec le plan
     const bg = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=400;c.height=200;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,400,200);g.strokeRect(20,20,360,160);
@@ -104,7 +113,7 @@ app.whenReady().then(async () => {
     const ms = await run(`(()=>{
       const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
       const ev=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(ctm);svg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:q.x,clientY:q.y,button:0,pointerId:1}));};
-      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^Mesurer/.test(b.textContent)).click();
+      __ui.tool('measure');
       ev(0,0);ev(3,0);
       return document.querySelector('#hOv .side').textContent;
     })()`);
@@ -124,15 +133,15 @@ app.whenReady().then(async () => {
       const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(ctm);return[q.x,q.y];};
       const down=(x,z,el)=>{const[cx,cy]=cl(x,z);(el||document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
       const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
-      const tool=t=>[...document.querySelectorAll('#hOv .tools .tb')].find(b=>b.textContent.indexOf(t)===0).click();
+      const tool=t=>__ui.tool(t);
       const poly=(t,pts)=>{tool(t);pts.forEach(p=>down(p[0],p[1],svg));key('Enter');};
-      poly('Pièce (contour libre)',[[0,0],[3,0],[3,3],[0,3]]);
-      poly('Pièce (contour libre)',[[3,0],[6,0],[6,3],[3,3]]);
+      poly('room',[[0,0],[3,0],[3,3],[0,3]]);
+      poly('room',[[3,0],[6,0],[6,3],[3,3]]);
       const rooms=()=>[...svg.querySelectorAll('text')].filter(t=>/m²$/.test(t.textContent)).map(t=>t.textContent);
       const n1=rooms().length;
-      poly('Zone libre',[[1,1],[2,1],[2,2],[1,2]]);
+      poly('zone',[[1,1],[2,1],[2,2],[1,2]]);
       const n2=rooms().length,walls=svg.querySelectorAll('[data-k=w]').length;
-      tool('Sélectionner');down(3,0.8);key('Delete');
+      tool('select');down(3,0.8);key('Delete');
       return{n1,n2,walls,after:rooms()};
     })()`;
     const r2 = await run(sim);
@@ -148,9 +157,9 @@ app.whenReady().then(async () => {
       const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan.png',{type:'image/png'}));
       const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,800));
-      const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
+      __ui.tab('plan');const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,300));
-      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^(Relancer la détection|Détecter les murs)/.test(b.textContent)).click();
+      __ui.tool('detect');
       let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
       const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
       [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
@@ -173,9 +182,9 @@ app.whenReady().then(async () => {
       const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan-couleur.png',{type:'image/png'}));
       const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,800));
-      const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
+      __ui.tab('plan');const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,300));
-      [...document.querySelectorAll('#hOv .tools .tb')].find(b=>/^(Relancer la détection|Détecter les murs)/.test(b.textContent)).click();
+      __ui.tool('detect');
       let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
       const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
       [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
@@ -211,7 +220,7 @@ app.whenReady().then(async () => {
     check('plan avec cotes : la pièce prend le nom écrit sur le plan', /Séjour/.test(ocr.names), JSON.stringify(ocr));
     // sans aucune cote : l'échelle se déduit de la surface écrite dans la pièce (plan réel 6 x 4 m, intérieur 21,6 m²) ; étage vide ajouté pour l'occasion
     const sur = await run(`(async()=>{
-      const add=[...document.querySelectorAll('#hOv .side button')].find(b=>/^Ajouter un étage vide/.test(b.textContent));
+      __ui.tab('niv');const add=[...document.querySelectorAll('#hOv .side button')].find(b=>/^Ajouter un étage vide/.test(b.textContent));
       if(!add)return{err:'bouton étage vide introuvable'};
       add.click();await new Promise(r=>setTimeout(r,400));
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');

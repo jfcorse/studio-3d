@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : adbc6e807b30665e829a0ee9f4de056efebef85c -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 19236817e975076773b67ad3dbf0fba4b1ddc189 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -4971,7 +4971,7 @@ const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',fopen:new Set(['Salon'])};
+const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',tab:'sel',selKey:'',fopen:new Set(['Salon'])};
 const save2=()=>{try{save();}catch(e){}};
 
 const css=document.createElement('style');css.textContent=`
@@ -4980,14 +4980,40 @@ const css=document.createElement('style');css.textContent=`
 #hOv button,#hOv select,#hOv input{font:inherit;color:inherit}
 #hOv .eh{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid #c4cdd1;flex-wrap:wrap}
 #hOv .eh h2{margin:0 12px 0 0;font-size:16px}
-#hOv .eb{display:flex;flex:1;min-height:0}
-#hOv .tools{width:200px;overflow:auto;padding:8px;background:#fff;border-right:1px solid #c4cdd1;display:flex;flex-direction:column;gap:6px}
+#hOv .eb{display:flex;flex:1;min-height:0;position:relative}
+#hOv .tools{width:68px;flex:none;overflow:auto;padding:6px 0;background:#fff;border-right:1px solid #c4cdd1;display:flex;flex-direction:column;align-items:center;gap:3px}
 #hOv .side{width:300px;overflow:auto;padding:10px;background:#fff;border-left:1px solid #c4cdd1}
 #hOv .tb{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;border:1px solid #c4cdd1;background:#f6f8f8;border-radius:8px;cursor:pointer}
 #hOv .tb:hover{background:#eef3f3}
 #hOv .tb[aria-pressed=true]{background:#2f6f73;color:#fff;border-color:#2f6f73}
 #hOv .tb svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #hOv .tools>*{flex:none}
+#hOv .rb{width:56px;min-height:48px;padding:4px 2px 3px;border:1px solid transparent;background:none;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;line-height:1.05;text-align:center;color:#3b4a50;position:relative}
+#hOv .rb:hover{background:#eef3f3}#hOv .rb[aria-pressed=true]{background:#2f6f73;color:#fff}
+#hOv .rb svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#hOv .rb .tri{position:absolute;right:4px;top:3px;font-size:7px;opacity:.65}
+#hOv .tools hr{width:36px;border:0;border-top:1px solid #dde3e5;margin:3px 0}
+#hOv .rpop{position:fixed;z-index:950;min-width:230px;background:#fff;border:1px solid #c4cdd1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px}
+#hOv .rpop .mh{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#56666c;padding:4px 8px}
+#hOv .rpop button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 8px;border:0;background:none;border-radius:6px;cursor:pointer}
+#hOv .rpop button:hover{background:#eef3f3}#hOv .rpop button[aria-pressed=true]{background:#e1eeee;font-weight:600}
+#hOv .rpop button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#hOv .fdrawer{position:absolute;left:68px;top:0;bottom:0;z-index:30;width:310px;background:#fff;border-right:1px solid #c4cdd1;box-shadow:6px 0 18px rgba(0,0,0,.16);display:flex;flex-direction:column}
+#hOv .fdrawer header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #c4cdd1;font-weight:600}
+#hOv .fdrawer header button{margin-left:auto;border:0;background:none;font-size:18px;cursor:pointer;color:#56666c}
+#hOv .fdrawer .srch{padding:10px 12px;border-bottom:1px solid #e3e8ea}
+#hOv .fdrawer .flist{overflow:auto;padding:4px 12px 14px;flex:1}
+#hOv .fdrawer .fg{margin:10px 0 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#56666c}
+#hOv .fdrawer .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#hOv .fdrawer .fitem{border:1px solid #c4cdd1;border-radius:8px;background:#f6f8f8;padding:6px 3px 5px;text-align:center;font-size:11.5px;cursor:pointer;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;min-height:62px}
+#hOv .fdrawer .fitem:hover{background:#eef3f3;border-color:#8fb5b8}#hOv .fdrawer .fitem[aria-pressed=true]{background:#2f6f73;color:#fff;border-color:#2f6f73}
+#hOv .fdrawer .fitem svg{width:34px;height:24px;stroke:currentColor;fill:none;stroke-width:1.3;opacity:.75}
+#hOv .fdrawer .none{color:#56666c;padding:14px 2px;font-size:13px}
+#hOv .hintbar{position:absolute;left:12px;bottom:12px;z-index:5;max-width:min(70%,640px);background:rgba(255,255,255,.94);border:1px solid #c4cdd1;border-radius:8px;padding:6px 10px;font-size:12px;color:#56666c;pointer-events:none}
+#hOv .hintbar:empty{display:none}#hOv .hintbar b{color:#1f2a2e}
+#hOv .stabs{display:flex;margin:-10px -10px 10px;border-bottom:1px solid #c4cdd1;background:#fafbfb;position:sticky;top:-10px;z-index:2}
+#hOv .stabs button{flex:1;padding:9px 4px;border:0;background:none;cursor:pointer;color:#56666c;border-bottom:3px solid transparent}
+#hOv .stabs button[aria-selected=true]{color:#2f6f73;border-bottom-color:#2f6f73;font-weight:600}
 #hOv .tools details{border:1px solid #dde3e5;border-radius:8px;padding:0 6px}
 #hOv .tools summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 2px;color:#3b4a50}
 #hOv .tb.sm{padding:5px 8px;font-size:13px;margin-bottom:4px;width:100%}
@@ -5058,6 +5084,7 @@ const head=he('div',{class:'eh'},ov);
 he('h2',{},head,'Plan 2D');
 const mk=(txt,fn,cls)=>{const b=he('button',{class:'hb '+(cls||''),type:'button'},head,txt);b.addEventListener('click',fn);return b;};
 const snapB=mk('Aimantation : oui',()=>{st.snap=!st.snap;snapB.textContent='Aimantation : '+(st.snap?'oui':'non');});
+snapB.title='Les points se calent sur une grille de 5 cm (et sur les murs et angles existants). Maintenir Alt pendant le geste : positionnement libre.';
 mk('Recentrer',()=>fit());
 const lv2=he('div',{class:'lvbox'},head);lvRegister(lv2);
 he('span',{style:'flex:1'},head);
@@ -5252,6 +5279,7 @@ const tools=he('div',{class:'tools'},body);
 const cv=he('div',{class:'cv'},body);
 const side=he('div',{class:'side'},body);
 const svg=ce('svg',{class:'plan'},cv);
+const hintBar=he('div',{class:'hintbar'},cv);
 const lvTag=he('div',{class:'lvtag'});
 const gGrid=ce('g',{},svg),gMain=ce('g',{},svg),gOver=ce('g',{},svg);
 
@@ -5600,48 +5628,78 @@ function renderOver(){
     const K=FURN_KINDS[st.tool.slice(5)];if(K)ce('rect',{x:m[0]-K.w/2,y:m[1]-K.d/2,width:K.w,height:K.d,fill:'rgba(47,111,115,.25)',stroke:'#2f6f73','stroke-width':sw*2,'stroke-dasharray':`${sw*6} ${sw*4}`},gOver);
   }else if(m&&st.tool!=='select'){ce('circle',{cx:m[0],cy:m[1],r:hr*0.7,fill:'none',stroke:'#2f6f73','stroke-width':sw*2},gOver);}
 }
-function renderTools(){
-  tools.textContent='';
-  const add=(key,label,path)=>{
-    const b=he('button',{class:'tb',type:'button','aria-pressed':String(st.tool===key)},tools);
-    b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';b.appendChild(document.createTextNode(label));
-    b.addEventListener('click',()=>{st.tool=key;st.draft=null;st.calib=null;st.meas=null;st.pdf=null;st.det=null;if(key!=='select')st.sel=null;render();});
-  };
-  he('h3',{},tools,'Choisir');
-  add('select','Sélectionner / modifier','M5 3l12 9-5 1-3 5z');
-  add('measure','Mesurer une distance','M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3');
-  he('h3',{},tools,'Tracer');
-  add('rect','Pièce rectangulaire','M4 6h16v12H4z');
-  add('room','Pièce (contour libre)','M4 18V7l6-3 10 4v10z');
-  add('wall','Mur seul','M3 19L21 5');
-  add('zrect','Zone rectangulaire (sans mur)','M4 6h16v12H4z');
-  add('zone','Zone libre (sans mur)','M4 18V7l6-3 10 4v10z');
-  he('h3',{},tools,'Plan importé');
-  {
-    const bgc=house.levels[house.cur].bg,fb=he('button',{class:'tb',type:'button'},tools);
-    fb.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"/></svg>';fb.appendChild(document.createTextNode(bgc?'Remplacer l\u2019image ou le PDF…':'Importer une image ou un PDF…'));
-    fb.addEventListener('click',()=>bgFile.click());
-    if(bgc){const db=he('button',{class:'tb',type:'button'},tools);db.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h8M12 4v16M16 12h4"/></svg>';db.appendChild(document.createTextNode('Relancer la détection des murs'));db.addEventListener('click',()=>{st.tool='select';st.sel=null;st.calib=null;st.meas=null;st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:''};detRun();});}
-    if(bgc){add('calib','Mettre à l\u2019échelle (2 points)','M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3');add('bgmove','Déplacer l\u2019image','M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3');}
-  }
-  he('h3',{},tools,'Poser sur un mur');
-  add('door','Porte','M6 21V4h12v17M6 4l9 3v14');
-  add('window','Fenêtre','M4 6h16v12H4zM12 6v12M4 12h16');
-  add('french','Porte-fenêtre','M5 21V3h14v18M12 3v18M5 14h14');
-  he('h3',{},tools,'Meubles');
-  FURN_GROUPS.forEach(g=>{
-    const dt=he('details',{},tools);
-    if(st.fopen.has(g))dt.open=true;
-    he('summary',{},dt,g);
-    Object.keys(FURN_KINDS).filter(k=>FURN_KINDS[k].g===g).forEach(k=>{
-      const b=he('button',{class:'tb sm',type:'button','aria-pressed':String(st.tool==='furn:'+k)},dt,FURN_KINDS[k].n);
-      b.addEventListener('click',()=>{st.fopen=new Set([g]);st.tool='furn:'+k;st.draft=null;st.sel=null;render();});
-    });
-    dt.addEventListener('toggle',()=>{   // une seule section ouverte à la fois
-      if(dt.open){st.fopen=new Set([g]);tools.querySelectorAll('details').forEach(o=>{if(o!==dt&&o.open)o.open=false;});}
-      else st.fopen.delete(g);
-    });
+/* ---- colonne de gauche : rail d'icônes, menus volants (pièces, zones, ouvertures, plan importé) et tiroir des meubles ---- */
+let flyEl=null;
+function closeFly(){if(flyEl){flyEl.remove();flyEl=null;}}
+function setTool(key){st.tool=key;st.draft=null;st.calib=null;st.meas=null;st.pdf=null;st.det=null;if(key!=='select')st.sel=null;render();}
+function startDetect(){st.tool='select';st.sel=null;st.calib=null;st.meas=null;st.det={minT:8,hollow:false,ops:true,clear:false,res:null,busy:false,err:''};detRun();}
+const iconSvg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
+const TOOL_ICON={select:'M5 3l12 9-5 1-3 5z',measure:'M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3',rect:'M4 6h16v12H4z',room:'M4 18V7l6-3 10 4v10z',wall:'M3 19L21 5',zrect:'M4 6h16v12H4z',zone:'M4 18V7l6-3 10 4v10z',
+  door:'M6 21V4h12v17M6 4l9 3v14',window:'M4 6h16v12H4zM12 6v12M4 12h16',french:'M5 21V3h14v18M12 3v18M5 14h14',calib:'M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3',
+  bgmove:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',import:'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',detect:'M4 4h16v16H4zM4 12h8M12 4v16M16 12h4',
+  furn:'M4 12v5h16v-5M6 12V9a2 2 0 012-2h8a2 2 0 012 2v3M4 12a2 2 0 014 0M16 12a2 2 0 014 0'};
+const TOOL_NAME={select:'Sélection',measure:'Mesurer',rect:'Pièce rectangulaire',room:'Pièce (contour libre)',wall:'Mur',zrect:'Zone rectangulaire (sans mur)',zone:'Zone libre (sans mur)',calib:'Mise à l\u2019échelle',bgmove:'Déplacer l\u2019image',door:'Porte',window:'Fenêtre',french:'Porte-fenêtre'};
+function openMenu(btn,title,items){
+  const same=flyEl&&flyEl.dataset.owner===title;closeFly();if(same)return;
+  const m=he('div',{class:'rpop','data-owner':title},ov);flyEl=m;
+  he('div',{class:'mh'},m,title);
+  items.forEach(it=>{
+    const b=he('button',{type:'button','data-t':it.k,'aria-pressed':String(!!it.on)},m);b.innerHTML=iconSvg(TOOL_ICON[it.k]);b.appendChild(document.createTextNode(it.l));
+    b.addEventListener('click',()=>{closeFly();if(it.fn)it.fn();else setTool(it.k);});
   });
+  const r=btn.getBoundingClientRect();m.style.left=(r.right+6)+'px';m.style.top=Math.max(4,Math.min(r.top,innerHeight-m.offsetHeight-8))+'px';
+}
+const normTxt=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function openFurn(){
+  const same=flyEl&&flyEl.dataset.owner==='Meubles';closeFly();if(same)return;
+  const d=he('div',{class:'fdrawer','data-owner':'Meubles'},body);flyEl=d;
+  const hd=he('header',{},d);hd.innerHTML=iconSvg(TOOL_ICON.furn).replace('<svg','<svg style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7"');hd.appendChild(document.createTextNode('Meubles'));
+  he('button',{type:'button',title:'Fermer','aria-label':'Fermer'},hd,'✕').addEventListener('click',closeFly);
+  const q=he('input',{type:'text',placeholder:'Rechercher un meuble (lit, table, évier…)','aria-label':'Rechercher un meuble'},he('div',{class:'srch'},d));
+  const list=he('div',{class:'flist'},d);
+  const fill=()=>{
+    list.textContent='';const f=normTxt(q.value.trim());let n=0;
+    FURN_GROUPS.forEach(g=>{
+      const ks=Object.keys(FURN_KINDS).filter(k=>FURN_KINDS[k].g===g&&(!f||normTxt(FURN_KINDS[k].n).includes(f)||normTxt(g).includes(f)));
+      if(!ks.length)return;n+=ks.length;he('div',{class:'fg'},list,g);const gr=he('div',{class:'fgrid'},list);
+      ks.forEach(k=>{
+        const K=FURN_KINDS[k],b=he('button',{class:'fitem',type:'button','aria-pressed':String(st.tool==='furn:'+k),'data-furn':k,title:K.n+' ('+Math.round(K.w*100)+' × '+Math.round(K.d*100)+' cm)'},gr);
+        const sc=Math.min(30/K.w,20/K.d),w=Math.max(6,K.w*sc),h=Math.max(6,K.d*sc);   // vignette : emprise du meuble vue de dessus, à l'échelle
+        b.innerHTML='<svg viewBox="0 0 34 24"><rect x="'+(17-w/2).toFixed(1)+'" y="'+(12-h/2).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2"/></svg>';
+        b.appendChild(document.createTextNode(K.n));
+        b.addEventListener('click',()=>{closeFly();st.tool='furn:'+k;st.draft=null;st.sel=null;render();});
+      });
+    });
+    if(!n)he('div',{class:'none'},list,'Aucun meuble ne correspond.');
+  };
+  q.addEventListener('input',fill);fill();q.focus();
+}
+document.addEventListener('pointerdown',e=>{if(flyEl&&!(e.target.closest&&e.target.closest('.rpop,.fdrawer,#hOv .tools')))closeFly();},true);
+function renderTools(){
+  closeFly();tools.textContent='';
+  const bgc=house.levels[house.cur].bg,T=st.tool;
+  const rb=(label,icon,o)=>{
+    const keys=o.keys||[o.k],on=o.on!==undefined?o.on:keys.includes(T);
+    const b=he('button',{class:'rb',type:'button',title:o.title||label,'aria-pressed':String(!!on),'data-t':o.k||o.m,'data-keys':keys.join(' ')},tools);
+    b.innerHTML=iconSvg(TOOL_ICON[icon]);b.appendChild(document.createTextNode(label));
+    if(o.m){const tri=he('span',{class:'tri'},b,'▶');b.addEventListener('click',()=>o.m(b));}
+    else b.addEventListener('click',()=>setTool(o.k));
+    return b;
+  };
+  const items=(arr)=>arr.map(([k,l])=>({k,l,on:T===k}));
+  rb('Choisir','select',{k:'select',title:'Sélectionner / modifier'});
+  rb('Mesurer','measure',{k:'measure',title:'Mesurer une distance'});
+  he('hr',{},tools);
+  rb('Mur','wall',{k:'wall',title:'Tracer un mur seul'});
+  rb('Pièces','rect',{k:'rooms',keys:['rect','room'],m:b=>openMenu(b,'Pièces',items([['rect','Pièce rectangulaire'],['room','Pièce (contour libre)']])),title:'Tracer une pièce'});
+  rb('Zones','zrect',{k:'zones',keys:['zrect','zone'],m:b=>openMenu(b,'Zones sans mur',items([['zrect','Zone rectangulaire'],['zone','Zone libre']])),title:'Zones sans mur'});
+  he('hr',{},tools);
+  rb('Ouvertures','door',{k:'open',keys:['door','window','french'],m:b=>openMenu(b,'Poser sur un mur',items([['door','Porte'],['window','Fenêtre'],['french','Porte-fenêtre']])),title:'Poser une porte ou une fenêtre sur un mur'});
+  rb('Meubles','furn',{k:'furn',on:T.startsWith('furn:'),m:()=>openFurn(),title:'Catalogue de meubles'});
+  he('hr',{},tools);
+  rb('Plan importé','import',{k:'plan',keys:['calib','bgmove','import','detect'],on:T==='calib'||T==='bgmove'||!!st.det||!!st.pdf,title:'Image ou PDF de plan à décalquer',m:b=>openMenu(b,'Plan importé',[
+    {k:'import',l:bgc?'Remplacer l\u2019image ou le PDF…':'Importer une image ou un PDF…',fn:()=>bgFile.click()}].concat(bgc?[
+    {k:'detect',l:'Détecter les murs',fn:startDetect,on:!!st.det},{k:'calib',l:'Mettre à l\u2019échelle (2 points)',on:T==='calib'},{k:'bgmove',l:'Déplacer l\u2019image',on:T==='bgmove'}]:[]))});
   const hints={select:'Clique un mur, une porte, une pièce ou un meuble pour le modifier ; glisse un meuble pour le déplacer ; glisse les poignées pour changer la forme. Clic droit : menu.',
     rect:'Glisse sur le plan pour dessiner une pièce rectangulaire, puis règle ses dimensions à droite.',
     room:'Clique chaque angle de la pièce. Clique le premier point ou appuie sur Entrée pour fermer ; Retour arrière efface le dernier point ; Échap annule.',
@@ -5652,11 +5710,24 @@ function renderTools(){
     calib:'Clique deux points de l\u2019image dont tu connais la distance réelle (un mur coté, une porte…), puis saisis cette distance à droite.',
     bgmove:'Glisse l\u2019image pour la placer sous le plan (rotation et taille à droite).',
     door:'Clique sur un mur pour poser une porte.',window:'Clique sur un mur pour poser une fenêtre.',french:'Clique sur un mur pour poser une porte-fenêtre.'};
-  he('p',{class:'hint'},tools,hints[st.tool]||(st.tool.startsWith('furn:')?'Clique sur le plan pour poser le meuble (Maj : en poser plusieurs). Il se colle contre les murs ; Alt : sans aimantation.':''));
+  // aide de l'outil actif, en bas à gauche du plan
+  hintBar.textContent='';
+  const K=T.startsWith('furn:')?FURN_KINDS[T.slice(5)]:null,nm=K?K.n:TOOL_NAME[T];
+  if(nm)he('b',{},hintBar,nm);
+  const tx=hints[T]||(K?'Clique sur le plan pour poser le meuble (Maj : en poser plusieurs). Il se colle contre les murs ; Alt : sans aimantation.':'');
+  if(tx)hintBar.appendChild(document.createTextNode((nm?' — ':'')+tx));
 }
 function renderSide(){
   side.textContent='';
   const o=selObj();
+  {const sk=o?JSON.stringify(st.sel):'';if(sk!==st.selKey){st.selKey=sk;if(o)st.tab='sel';}}
+  const sideTabs=()=>{
+    const bar=he('div',{class:'stabs',role:'tablist'},side);
+    [['sel','Sélection'],['plan','Plan'],['niv','Niveaux']].forEach(([k,l])=>{
+      const b=he('button',{type:'button',role:'tab','data-tab':k,'aria-selected':String((st.tab||'sel')===k)},bar,l);
+      b.addEventListener('click',()=>{st.tab=k;renderSide();});
+    });
+  };
   const num=(parent,label,val,min,max,step,set)=>{
     const w=he('div',{},parent);he('label',{class:'l'},w,label);
     const i=he('input',{type:'number',min,max,step,value:val},w);
@@ -5727,11 +5798,21 @@ function renderSide(){
     setTimeout(()=>di.focus(),0);
     return;
   }
-  if(!o){
-    he('h3',{},side,'Plan');
+  sideTabs();
+  const TAB=st.tab||'sel';
+  if(!o||TAB!=='sel'){   // rien de sélectionné, ou onglet Plan / Niveaux demandé
     if(st.msg)he('p',{class:'hint',style:'color:#a63a2e'},side,st.msg);
     if(st.note)he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);
-    he('p',{class:'hint'},side,house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».');
+    const summary=house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».';
+    if(TAB==='sel'){
+      he('h3',{style:'margin-top:2px'},side,'Sélection');
+      he('p',{class:'hint'},side,'Aucun élément sélectionné. Clique un mur, une porte, une pièce ou un meuble pour le modifier.');
+      he('p',{class:'hint'},side,summary);
+      return;
+    }
+    if(TAB==='plan'){
+    he('h3',{style:'margin-top:2px'},side,'Plan');
+    he('p',{class:'hint'},side,summary);
     {
       const b=house.levels[house.cur].bg;
       if(b){
@@ -5753,7 +5834,10 @@ function renderSide(){
         he('p',{class:'hint'},side,'L\u2019image sert de modèle à décalquer : elle n\u2019apparaît pas dans la vue 3D.');
       }
     }
-    he('h3',{style:'margin-top:14px'},side,'Niveaux');
+    if(!house.levels[house.cur].bg)he('p',{class:'hint'},side,'Aucune image de plan. Utilise « Plan importé » dans la colonne de gauche pour en importer une (image ou PDF).');
+    return;
+    }
+    he('h3',{style:'margin-top:2px'},side,'Niveaux');
     house.levels.forEach((L,i)=>{
       const card=he('div',{class:'lvcard'+(i===house.cur?' on':''),style:'border-left:5px solid '+lvCol(i)},side);
       const nm=he('input',{type:'text',maxlength:40,value:L.n,'aria-label':'Nom du niveau'},card);
@@ -6062,9 +6146,10 @@ window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey)return;   // Ctrl+Z, Ctrl+S… : comme d'habitude
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   e.stopImmediatePropagation();
-  if(typing){if(e.key==='Escape')document.activeElement.blur();return;}
+  if(typing){if(e.key==='Escape'){document.activeElement.blur();closeFly();}return;}
   if(e.key==='Escape'){
-    if(ectx.style.display!=='none')closeCtx();
+    if(flyEl)closeFly();
+    else if(ectx.style.display!=='none')closeCtx();
     else if(st.det){st.det=null;render();}
     else if(st.draft){st.draft=null;renderOver();}
     else if(st.tool!=='select'){st.tool='select';render();}
@@ -7785,6 +7870,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:12,date:'14 décembre 2026',t:'Plan 2D : nouveaux menus',l:[
+    'La colonne de gauche devient un rail d’icônes plus étroit (le plan est plus large) : Choisir, Mesurer, Mur, Pièces, Zones, Ouvertures, Meubles et Plan importé. Les groupes s’ouvrent en menu volant.',
+    'Les meubles s’ouvrent dans un tiroir avec un champ de recherche (« lit », « table »…) et des vignettes à leurs proportions.',
+    'Le panneau de droite est organisé en trois onglets : Sélection, Plan (image de plan) et Niveaux. Un élément cliqué ramène sur Sélection.',
+    'L’aide de l’outil actif s’affiche en bas du plan, et l’info-bulle d’« Aimantation » explique la grille de 5 cm.']},
   {id:11,date:'14 décembre 2026',t:'Fichier : Fermer le plan',l:[
     'Nouvelle commande Fichier > Fermer le plan (Ctrl+W) : elle ferme le plan en cours et revient à l’agencement d’origine, sans nom.',
     'Si le plan a des modifications non enregistrées, l’application demande d’abord de l’enregistrer ou de fermer sans enregistrer.']},
