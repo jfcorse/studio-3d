@@ -65,6 +65,25 @@ else:
     Xva,Yva=prepare('val.txt',200)
     np.savez(P,Xtr=Xtr,Ytr=Ytr,Xva=Xva,Yva=Yva); print('sauvegardé dans',P)
 print(Xtr.shape,Xva.shape, 'part de murs: %.3f'%Ytr[:,0].mean())`),
+md(`## 2 bis. Contrôle des masques (à regarder avant de lancer l'entraînement)
+
+Affiche 4 plans d'entraînement : image, puis masques **murs** (rouge), **ouvertures** (bleu) et **intérieur** (vert) superposés. Les murs rouges doivent suivre exactement les traits épais du plan, sans décalage ni rotation. Si ce n'est pas le cas, **arrêter ici** et m'envoyer la capture.`),
+code(`import matplotlib; matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from IPython.display import Image, display
+print('part moyenne par masque (murs, ouvertures, intérieur) :',Ytr.mean((0,2,3)).round(4),'| validation :',Yva.mean((0,2,3)).round(4))
+print('plans sans aucun mur :',int((Ytr[:,0].sum((1,2))==0).sum()),'/',len(Ytr))
+fig,ax=plt.subplots(2,4,figsize=(20,10))
+for j,i in enumerate(np.random.RandomState(0).choice(len(Xtr),4,replace=False)):
+    im=Xtr[i].transpose(1,2,0); ov=im.astype(float)/255*0.5
+    for c,col in enumerate([(1,0,0),(0,0.3,1),(0,0.8,0)]):
+        m=Ytr[i,c][...,None]*np.array(col)[None,None,:]*(0.9 if c<2 else 0.35); ov=np.clip(ov+m,0,1)
+    ax[0,j].imshow(im); ax[0,j].set_title('plan %d'%i); ax[0,j].axis('off')
+    ax[1,j].imshow(ov); ax[1,j].set_title('murs rouge / ouvertures bleu / intérieur vert'); ax[1,j].axis('off')
+plt.tight_layout(); plt.savefig('controle-masques.png',dpi=60); display(Image('controle-masques.png'))
+# contrôle chiffré : les murs doivent être plus sombres que le reste du plan
+g=Xtr[:200].mean(1); w=Ytr[:200,0]>0
+print('luminosité moyenne : sur les murs %.0f | hors murs %.0f (les murs sont en général plus sombres)'%(g[w].mean(),g[~w].mean()))`),
 md(`## 3. Modèle et entraînement`),
 code(`import torch, numpy as np, random
 import torch.nn as nn, torch.nn.functional as F
@@ -78,11 +97,12 @@ class UNet(nn.Module):
         s.u2,s.d2=nn.ConvTranspose2d(4*c,2*c,2,2),blk(4*c,2*c)
         s.u1,s.d1=nn.ConvTranspose2d(2*c,c,2,2),blk(2*c,c)
         s.out=nn.Conv2d(c,3,1); s.p=nn.MaxPool2d(2)
-    def forward(s,x):
+    def forward(s,x,logits=False):
         x=x/127.5-1                      # entrée : pixels 0..255 (RVB), normalisés dans le modèle
         a=s.e1(x); b=s.e2(s.p(a)); c=s.e3(s.p(b)); d=s.e4(s.p(c)); m=s.b(s.p(d))
         d=s.d4(torch.cat([s.u4(m),d],1)); c=s.d3(torch.cat([s.u3(d),c],1)); b=s.d2(torch.cat([s.u2(c),b],1)); a=s.d1(torch.cat([s.u1(b),a],1))
-        return torch.sigmoid(s.out(a))   # 3 masques : murs, ouvertures, intérieur
+        o=s.out(a)
+        return o if logits else torch.sigmoid(o)   # 3 masques : murs, ouvertures, intérieur (logits=True : entraînement stable en fp16)
 dev='cuda' if torch.cuda.is_available() else 'cpu'
 net=UNet().to(dev); print(sum(p.numel() for p in net.parameters())/1e6,'M de paramètres')
 opt=torch.optim.AdamW(net.parameters(),5e-4,weight_decay=1e-4)
@@ -101,14 +121,14 @@ for ep in range(EP):
     for i in range(0,len(idx),8):
         b=idx[i:i+8]; x=torch.from_numpy(Xtr[b]).float().to(dev); y=torch.from_numpy(Ytr[b]).float().to(dev); x,y=aug(x,y)
         with torch.autocast(dev,enabled=dev=='cuda'):
-            p=net(x)
-        p=p.float(); loss=F.binary_cross_entropy(p,y)+dice(p,y)
+            z=net(x,logits=True)
+        z=z.float(); p=torch.sigmoid(z); loss=F.binary_cross_entropy_with_logits(z,y)+dice(p,y)
         opt.zero_grad(); scaler.scale(loss).backward(); scaler.unscale_(opt); nn.utils.clip_grad_norm_(net.parameters(),1.0); scaler.step(opt); scaler.update(); sched.step(); tl+=loss.item()
     net.eval(); vl=0; iou=np.zeros(3)
     with torch.no_grad():
         for i in range(0,len(Xva),8):
-            x=torch.from_numpy(Xva[i:i+8]).float().to(dev); y=torch.from_numpy(Yva[i:i+8]).float().to(dev); p=net(x)
-            vl+=(F.binary_cross_entropy(p,y)+dice(p,y)).item()*len(x)
+            x=torch.from_numpy(Xva[i:i+8]).float().to(dev); y=torch.from_numpy(Yva[i:i+8]).float().to(dev); z=net(x,logits=True); p=torch.sigmoid(z)
+            vl+=(F.binary_cross_entropy_with_logits(z,y)+dice(p,y)).item()*len(x)
             q=(p>.5).float(); iou+=(((q*y).sum((0,2,3)))/((q+y).clamp(0,1).sum((0,2,3))+1)).cpu().numpy()*len(x)
     vl/=len(Xva); iou/=len(Xva)
     print(f'époque {ep+1}/{EP}  perte {tl/(len(idx)/8):.3f}  validation {vl:.3f}  IoU murs {iou[0]:.2f} ouvertures {iou[1]:.2f} intérieur {iou[2]:.2f}')

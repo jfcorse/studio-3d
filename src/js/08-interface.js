@@ -14,6 +14,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:10,date:'14 décembre 2026',t:'Murs détectés par un modèle appris',l:[
+    'Plan 2D : la détection des murs s’appuie maintenant sur un petit réseau de neurones intégré à l’application (hors ligne, sans compte), entraîné sur 3 000 plans d’architecte. Il repère les murs, cloisons, portes et fenêtres même sur des plans peu contrastés ou chargés.',
+    'L’application compare ce résultat à la détection classique et garde le meilleur ; le panneau « Détecter les murs » indique laquelle a servi, et une case permet de couper le modèle.',
+    'Le modèle est réservé à un usage personnel (données d’entraînement CubiCasa5k, licence non commerciale).']},
   {id:9,date:'12 décembre 2026',t:'Plan importé : échelle, noms et surfaces lus automatiquement',l:[
     'Plan 2D : à l’import d’une image ou d’un PDF, l’application lit les cotes écrites sur le plan (ex. « 14,39 ») et met l’image à l’échelle toute seule, puis crée les murs. La mise à l’échelle à 2 points reste disponible si les cotes sont illisibles.',
     'Les pièces reprennent les noms écrits sur le plan (Séjour, Chambre, Entrée…), et la surface imprimée (« 14,6 m² ») est comparée à celle des pièces créées : un écart de plus de 10 % est signalé.',

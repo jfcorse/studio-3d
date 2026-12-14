@@ -1114,6 +1114,9 @@ function renderSide(){
     const nrow=he('div',{},side);he('label',{class:'l'},nrow,'Épaisseur minimale d\u2019un mur sur le plan (cm)');
     const ti=he('input',{type:'number',min:3,max:40,step:1,value:D.minT},nrow);ti.addEventListener('change',()=>{D.minT=Math.min(40,Math.max(3,+ti.value||8));detRun();});
     const chk=(txt,key,onch)=>{const l=he('label',{class:'l',style:'display:flex;gap:8px;align-items:center'},side),c=he('input',{type:'checkbox'},l);c.checked=!!D[key];he('span',{},l,txt);c.addEventListener('change',()=>{D[key]=c.checked;onch();});};
+    {const l=he('label',{class:'l',style:'display:flex;gap:8px;align-items:center'},side),c=he('input',{type:'checkbox'},l);c.checked=mlOn(D);he('span',{},l,'Détection par modèle appris (recommandé)');c.addEventListener('change',()=>{D.ml=c.checked;detRun();});}
+    if(mlOn(D)&&mlErr)he('p',{class:'hint',style:'color:#a63a2e'},side,'Modèle appris indisponible ('+mlErr+') : détection classique utilisée.');
+    if(D.res&&mlOn(D)&&!mlErr)he('p',{class:'hint'},side,D.usedMl?'Lecture du plan par le modèle appris.':'Lecture classique (plus fiable sur ce plan que le modèle appris).');
     chk('Murs dessinés en double trait ou hachurés','hollow',detRun);
     chk('Créer les portes et fenêtres dans les vides','ops',()=>renderOver());
     if(house.walls.length||house.rooms.length)chk('Effacer d\u2019abord les murs et pièces de ce niveau','clear',()=>{});
@@ -1521,16 +1524,56 @@ window.addEventListener('keydown',e=>{
    Principe : seuillage (Otsu), puis on ne garde que les traits assez épais pour être des murs (les cotes, textes et meubles
    sont fins) : un trait épais et long, horizontal ou vertical, devient un mur ; les murs se rejoignent à leurs axes ; deux murs
    alignés séparés par un vide de 30 cm à 3 m ne font qu'un, avec une porte ou une fenêtre dans le vide. L'échelle vient du calque. */
-const wdCache={src:'',W:0,H:0,data:null};
+const wdCache={src:'',W:0,H:0,data:null,ml:null};
 function wdImage(bg){   // pixels de l'image du calque (décodés une fois)
   if(wdCache.src===bg.src&&wdCache.data)return Promise.resolve(wdCache);
   return new Promise((ok,ko)=>{
     const im=new Image();
     im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
-      wdCache.src=bg.src;wdCache.W=c.width;wdCache.H=c.height;wdCache.data=g.getImageData(0,0,c.width,c.height).data;ok(wdCache);};
+      wdCache.src=bg.src;wdCache.ml=null;wdCache.W=c.width;wdCache.H=c.height;wdCache.data=g.getImageData(0,0,c.width,c.height).data;ok(wdCache);};
     im.onerror=()=>ko(new Error('image illisible'));
     im.src=bg.src;
   });
+}
+/* ---- modèle appris (vendor/model/murs.onnx, exécuté hors ligne par onnxruntime-web dans vendor/ort/) ----
+   Réseau U-Net entraîné sur CubiCasa5k : image réduite à 512×512 (déformée, comme à l'entraînement) -> 3 masques (murs, portes/fenêtres, intérieur).
+   Le masque des murs, privé des ouvertures, remplace le seuillage ; le reste de la détection (axes, jonctions, vides) est inchangé.
+   Si le modèle ne se charge pas (page ouverte dans un navigateur, fichier absent), la détection classique prend le relais. */
+let mlLoading=null,mlErr='';
+// interrupteur de secours : localStorage['studio3d-ml']='0' désactive le modèle appris (détection classique seule)
+function mlOn(D){let off=false;try{off=localStorage.getItem('studio3d-ml')==='0';}catch(e){}return D.ml!==false&&!off;}
+const ML={wall:0.3,open:0.5,close:0.1,minT:4,cnt:0.4};   // réglages du masque : seuils de probabilité, fermeture (m), épaisseur minimale (cm), remplissage minimal d'un trait
+function mlSession(){
+  if(!mlLoading)mlLoading=(async()=>{
+    if(!window.ort)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/ort/ort.wasm.min.js';s.onload=ok;s.onerror=()=>ko(new Error('onnxruntime introuvable'));document.head.appendChild(s);});
+    ort.env.wasm.wasmPaths=new URL('vendor/ort/',location.href).href;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+    const r=await fetch('vendor/model/murs.onnx');if(!r.ok)throw new Error('modèle introuvable');
+    return ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()),{executionProviders:['wasm']});
+  })().catch(e=>{mlLoading=null;throw e;});
+  return mlLoading;
+}
+// retourne le masque binaire des murs (Uint8Array W*H) ou null si le modèle est indisponible
+async function mlWalls(img){
+  if(img.ml!==null&&img.ml!==undefined)return img.ml||null;
+  try{
+    const sess=await mlSession(),S=512,W=img.W,H=img.H;
+    const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data),W,H),0,0);
+    const c=document.createElement('canvas');c.width=S;c.height=S;const g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,S,S);g.imageSmoothingQuality='high';g.drawImage(src,0,0,S,S);   // fond blanc sous les zones transparentes
+    const px=g.getImageData(0,0,S,S).data,n=S*S,inp=new Float32Array(3*n);
+    for(let i=0;i<n;i++){inp[i]=px[i*4];inp[n+i]=px[i*4+1];inp[2*n+i]=px[i*4+2];}
+    const out=(await sess.run({input:new ort.Tensor('float32',inp,[1,3,S,S])})).output.data;
+    const b=new Uint8Array(W*H),sx=S/W,sy=S/H;
+    for(let y=0;y<H;y++){
+      const fy=Math.min(S-1,Math.max(0,(y+0.5)*sy-0.5)),y0=Math.floor(fy),y1=Math.min(S-1,y0+1),ty=fy-y0;
+      for(let x=0;x<W;x++){
+        const fx=Math.min(S-1,Math.max(0,(x+0.5)*sx-0.5)),x0=Math.floor(fx),x1=Math.min(S-1,x0+1),tx=fx-x0;
+        const bl=ch=>{const o=ch*n;return(out[o+y0*S+x0]*(1-tx)+out[o+y0*S+x1]*tx)*(1-ty)+(out[o+y1*S+x0]*(1-tx)+out[o+y1*S+x1]*tx)*ty;};
+        b[y*W+x]=bl(0)>ML.wall&&bl(1)<=ML.open?1:0;   // mur, sauf là où le modèle voit une porte ou une fenêtre
+      }
+    }
+    img.ml=b;mlErr='';return b;
+  }catch(e){mlErr=String(e&&e.message||e);img.ml=false;return null;}
 }
 function wdBinary(data,W,H){
   const n=W*H,g=new Uint8Array(n),hist=new Float64Array(256);
@@ -1674,18 +1717,19 @@ function wdColorRects(data,W,H,mpp){
 function wdDetect(img,bg,P){
   const W=img.W,H=img.H,mpp=bg.w/W;
   let hs=[],vs=[];
-  if(!P.hollow){const C=wdColorRects(img.data,W,H,mpp);if(C){hs=C.hs;vs=C.vs;}}
+  if(!P.hollow&&!img.ml){const C=wdColorRects(img.data,W,H,mpp);if(C){hs=C.hs;vs=C.vs;}}
   if(!hs.length&&!vs.length){   // plan noir et blanc : traits noirs épais
-    let b=wdBinary(img.data,W,H);
+    let b=img.ml||wdBinary(img.data,W,H);
     if(P.hollow)b=wdClose(b,W,H,Math.max(1,Math.round(0.15/mpp)));
-    const tmin=Math.max(2,Math.round(P.minT/100/mpp)),lmin=Math.max(tmin*2,Math.round(0.45/mpp)),tmax=Math.round(0.6/mpp);
+    else if(img.ml&&ML.close)b=wdClose(b,W,H,Math.max(1,Math.round(ML.close/mpp)));
+    const tmin=Math.max(2,Math.round((img.ml?Math.min(P.minT,ML.minT):P.minT)/100/mpp)),lmin=Math.max(tmin*2,Math.round(0.45/mpp)),tmax=Math.round(0.6/mpp);
     wdBoxes(wdKeep(wdKeep(b,W,H,true,tmin),W,H,false,lmin),W,H).forEach(c=>{
       const w=c.x1-c.x0,h=c.y1-c.y0;
-      if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=0.6*w*h)hs.push({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:h});
+      if(w>=lmin&&w>=1.6*h&&h<=tmax&&c.cnt>=(img.ml?ML.cnt:0.6)*w*h)hs.push({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:h});
     });
     wdBoxes(wdKeep(wdKeep(b,W,H,false,tmin),W,H,true,lmin),W,H).forEach(c=>{
       const w=c.x1-c.x0,h=c.y1-c.y0;
-      if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=0.6*w*h)vs.push({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:w});
+      if(h>=lmin&&h>=1.6*w&&w<=tmax&&c.cnt>=(img.ml?ML.cnt:0.6)*w*h)vs.push({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:w});
     });
   }
   // extrémités : un mur qui bute sur un autre s'arrête sur l'axe de celui-ci (les angles se referment)
@@ -1757,7 +1801,15 @@ function detRun(){
   setTimeout(async()=>{
     try{
       const img=await wdImage(bg);if(tok!==detTok||st.det!==D)return;
-      D.res=wdDetect(img,bg,D);D.busy=false;
+      if(mlOn(D))await mlWalls(img);if(tok!==detTok||st.det!==D)return;
+      // les deux détections sont calculées ; la classique l'emporte quand elle trouve nettement plus de murs (plan net, que le modèle lit mal) ou autant de murs et plus d'ouvertures
+      const useMl=mlOn(D)&&!!img.ml;
+      D.res=wdDetect(Object.assign({},img,{ml:useMl?img.ml:null}),bg,D);D.usedMl=useMl;
+      if(useMl){
+        const c=wdDetect(Object.assign({},img,{ml:null}),bg,D),m=D.res;
+        if(c.walls.length>=1.5*m.walls.length||(c.walls.length>=m.walls.length&&c.ops.length>m.ops.length)){D.res=c;D.usedMl=false;}
+      }
+      D.busy=false;
       if(D.auto&&D.res.walls.length&&!house.walls.length&&!house.rooms.length){detCreate();return;}   // niveau vide : les murs sont créés directement
     }catch(e){D.res=null;D.busy=false;D.err='Analyse impossible : '+(e&&e.message||e);}
     if(st.det===D)render();

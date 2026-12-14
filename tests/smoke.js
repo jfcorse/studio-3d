@@ -156,9 +156,11 @@ app.whenReady().then(async () => {
       [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
       await new Promise(r=>setTimeout(r,500));
       const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
-      return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas,doors:document.querySelectorAll('#hOv svg.plan [data-k=o]').length,walls:document.querySelectorAll('#hOv svg.plan [data-k=w]').length};
+      return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas,mlOff:/Modèle appris indisponible/.test(txt),how:(txt.match(/(Lecture [^.]*)\\./)||[''])[1],doors:document.querySelectorAll('#hOv svg.plan [data-k=o]').length,walls:document.querySelectorAll('#hOv svg.plan [data-k=w]').length};
     })()`);
     check('la détection trouve les 5 murs et la porte du plan de test', /5 mur\(s\)/.test(det.txt) && /1 ouverture/.test(det.txt), JSON.stringify(det));
+    check('le modèle appris (onnxruntime + murs.onnx) se charge dans l’application', det.mlOff === false && /^Lecture/.test(det.how), JSON.stringify(det));
+    check('le modèle et son moteur sont embarqués dans vendor/', await run(`(async()=>{const a=await fetch('vendor/model/murs.onnx'),b=await fetch('vendor/ort/ort-wasm-simd-threaded.wasm');return a.ok&&b.ok&&(await a.arrayBuffer()).byteLength>5e6&&(await b.arrayBuffer()).byteLength>5e6})()`));
     check('les murs créés respectent les cotes : 2 pièces, 22 m² au total (axes des murs)', det.areas.length === 2 && Math.abs(det.areas[0] + det.areas[1] - 22.04) < 0.8 && det.doors === 1, JSON.stringify(det));
     // plan en couleur (comme les plans d'agence) : murs gris, pièces en aplats, cloison en double trait ; 6 x 4 m, 1 pixel = 1 cm
     const col = await run(`(async()=>{
@@ -183,6 +185,8 @@ app.whenReady().then(async () => {
     })()`);
     check('plan en couleur : 5 murs détectés (enveloppe grise + cloison en double trait)', /5 mur\(s\)/.test(col.txt), JSON.stringify(col));
     check('plan en couleur : 2 pièces, 22 m² au total', col.areas.length === 2 && Math.abs(col.areas[0] + col.areas[1] - 22.04) < 0.8, JSON.stringify(col));
+    // les tests de lecture des cotes et des surfaces qui suivent portent sur l'échelle et les noms, pas sur le modèle : détection classique seule
+    await run("localStorage.setItem('studio3d-ml','0')");
     // import sans aucune mise à l'échelle manuelle : les cotes écrites sur le plan sont lues, l'échelle est posée seule, les murs créés, la pièce nommée
     const ocr = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
@@ -221,6 +225,7 @@ app.whenReady().then(async () => {
       return{txt:txt.slice(0,300),areas};
     })()`);
     check('sans cote : échelle estimée d’après la surface écrite, pièce de la bonne taille', /Échelle estimée/.test(sur.txt) && sur.areas.length === 1 && Math.abs(sur.areas[0] - 21.6) < 2.5, JSON.stringify(sur));
+    await run("localStorage.removeItem('studio3d-ml')");
     await run('heClose()');
     await sleep(300);
     // clic droit sur un sol ou un mur de la vue 3D : la fenêtre d'apparence s'ouvre et change la couleur
