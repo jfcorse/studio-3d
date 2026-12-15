@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 74defd1efa8087799cc72bf88eb03a29e7b04a48 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 920f72a9b493f0a9a019ebf91ec2a22b780ba59c -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5007,7 +5007,7 @@ const css=document.createElement('style');css.textContent=`
 #hOv .fdrawer .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #hOv .fdrawer .fitem{border:1px solid #c4cdd1;border-radius:8px;background:#f6f8f8;padding:6px 3px 5px;text-align:center;font-size:11.5px;cursor:pointer;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;min-height:62px}
 #hOv .fdrawer .fitem:hover{background:#eef3f3;border-color:#8fb5b8}#hOv .fdrawer .fitem[aria-pressed=true]{background:#2f6f73;color:#fff;border-color:#2f6f73}
-#hOv .fdrawer .fitem svg{width:34px;height:24px;stroke:currentColor;fill:none;stroke-width:1.3;opacity:.75}
+#hOv .fdrawer .fitem svg{width:44px;height:32px;fill:none;opacity:.8}#hOv .fdrawer .fitem svg [fill=currentColor]{fill-opacity:.25}
 #hOv .fdrawer .none{color:#56666c;padding:14px 2px;font-size:13px}
 #hOv .hnotice{position:absolute;inset:0;z-index:960;background:rgba(20,30,34,.35);display:flex;align-items:center;justify-content:center;padding:20px}
 #hOv .hnotice .card{background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:460px;width:100%;padding:18px 20px 16px;border-top:5px solid #2f6f73}
@@ -5604,7 +5604,129 @@ function renderMain(){
     }
   });
 }
-// meuble vu de dessus : contour, dos en trait épais, quelques détails (coussins, oreillers)
+// symbole d'un meuble vu de dessus, comme sur un plan d'architecte (repère local : centre au milieu, dos côté -z).
+// S : {s couleur du trait, u épaisseur d'un trait fin, f remplissage du corps, d remplissage des parties sombres}
+function furnSym(k,w,d,O,g,S){
+  const u=S.u,X=-w/2,Y=-d/2,np={'pointer-events':'none'};
+  const ln={stroke:S.s,'stroke-width':u,fill:'none'};
+  const R=(x,y,ww,hh,a)=>ce('rect',Object.assign({x,y,width:Math.max(0,ww),height:Math.max(0,hh)},ln,np,a||{}),g);
+  const E=(cx,cy,rx,ry,a)=>ce('ellipse',Object.assign({cx,cy,rx:Math.max(0,rx),ry:Math.max(0,ry)},ln,np,a||{}),g);
+  const Ln=(x1,y1,x2,y2,a)=>ce('line',Object.assign({x1,y1,x2,y2},ln,np,a||{}),g);
+  const P=(pts,a)=>ce('polygon',Object.assign({points:pts.map(p=>p.join(',')).join(' ')},ln,np,a||{}),g);
+  const dark={fill:S.d,stroke:S.s};
+  const body=(a)=>ce('rect',Object.assign({x:X,y:Y,width:w,height:d,rx:Math.min(0.03,w/6,d/6),fill:S.f,stroke:S.s,'stroke-width':u*1.2},a||{}),g);
+  const oval=()=>ce('ellipse',{cx:0,cy:0,rx:w/2,ry:d/2,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);
+  const backLine=()=>Ln(X,Y,X+w,Y,{'stroke-width':u*2.6});
+  const inset=m=>R(X+m,Y+m,w-2*m,d-2*m,{rx:Math.min(0.02,w/8)});
+  const vdiv=(n,y0,y1)=>{for(let i=1;i<n;i++)Ln(X+i*w/n,y0,X+i*w/n,y1);};
+  const sofaPart=(x0,y0,ww,dd,n,arms)=>{   // dossier au fond, accoudoirs, coussins d'assise
+    const bk=Math.min(0.24,dd*0.28),aw=arms?Math.min(0.15,ww*0.14):0;
+    R(x0,y0,ww,bk,dark);
+    if(arms){R(x0,y0,aw,dd,dark);R(x0+ww-aw,y0,aw,dd,dark);}
+    const iw=ww-2*aw,k=n||Math.max(1,Math.round(iw/0.65)),cw=iw/k;
+    for(let i=0;i<k;i++)R(x0+aw+i*cw+0.01,y0+bk+0.01,cw-0.02,dd-bk-0.03,{rx:0.04});
+  };
+  switch(k){
+    case 'sofa':body();sofaPart(X,Y,w,d,0,true);break;
+    case 'armchair':body();sofaPart(X,Y,w,d,1,true);break;
+    case 'sofal':{   // canapé d'angle : assise le long du fond et méridienne à gauche
+      const sd=Math.min(0.95,d*0.6,w*0.5);
+      ce('polygon',{points:[[X,Y],[X+w,Y],[X+w,Y+sd],[X+sd,Y+sd],[X+sd,Y+d],[X,Y+d]].map(p=>p.join(',')).join(' '),fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);
+      const bk=Math.min(0.24,sd*0.28);
+      R(X,Y,w,bk,dark);R(X,Y,bk,d,dark);R(X+w-0.14,Y,0.14,sd,dark);
+      const iw=w-bk-0.14,k=Math.max(1,Math.round(iw/0.65)),cw=iw/k;
+      for(let i=0;i<k;i++)R(X+bk+i*cw+0.01,Y+bk+0.01,cw-0.02,sd-bk-0.03,{rx:0.04});
+      R(X+bk+0.01,Y+sd+0.01,sd-bk-0.02,d-sd-0.03,{rx:0.04});
+      break;}
+    case 'pouf':ce('rect',{x:X,y:Y,width:w,height:d,rx:Math.min(w,d)*0.3,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);E(0,0,w*0.12,d*0.12);break;
+    case 'coffee':case 'table':case 'bar':case 'island':body();inset(Math.min(0.05,w*0.08,d*0.08));break;
+    case 'sidetable':case 'bedside':body();E(0,0,Math.min(w,d)*0.22,Math.min(w,d)*0.22);if(k==='bedside')backLine();break;
+    case 'rtable':oval();E(0,0,w/2-Math.min(0.05,w*0.08),d/2-Math.min(0.05,d*0.08));break;
+    case 'stool':oval();E(0,0,w*0.3,d*0.3);break;
+    case 'tvunit':body();backLine();vdiv(Math.max(2,Math.round(w/0.5)),Y,Y+d);break;
+    case 'shelf':case 'showcase':body();backLine();vdiv(Math.max(2,Math.round(w/0.4)),Y,Y+d);if(k==='showcase')Ln(X,Y+d-0.03,X+w,Y+d-0.03);break;
+    case 'rug':{ce('rect',{x:X,y:Y,width:w,height:d,fill:S.f,'fill-opacity':S.f==='none'?1:0.6,stroke:S.s,'stroke-width':u*1.2},g);const m=Math.min(0.12,w*0.08,d*0.08);inset(m);
+      const n=Math.max(3,Math.round(d/0.08));for(let i=0;i<=n;i++){const y=Y+i*d/n;Ln(X-0.05,y,X,y);Ln(X+w,y,X+w+0.05,y);}break;}
+    case 'bed1':case 'bed2':{
+      body();R(X,Y,w,0.08,dark);
+      const n=w>1.1?2:1,pw=(w-0.12)/n;
+      for(let i=0;i<n;i++)R(X+0.06+i*pw+0.04,Y+0.12,pw-0.08,0.3,{rx:0.05,fill:S.f==='none'?'none':'#fff'});
+      const fy=Y+0.5;Ln(X+0.03,fy,X+w-0.03,fy);   // bord du drap rabattu
+      P([[X+w-0.03,Y+d-0.4],[X+w-0.03,Y+d-0.03],[X+w-0.4,Y+d-0.03]],{fill:S.d});   // coin du drap
+      break;}
+    case 'wardrobe':body();backLine();Ln(X+0.04,0,X+w-0.04,0);   // tringle
+      for(let i=1;i<6;i++){const x=X+i*w/6;Ln(x,-Math.min(0.1,d*0.2),x,Math.min(0.1,d*0.2));}
+      vdiv(Math.max(2,Math.round(w/0.5)),Y+d-0.04,Y+d);break;
+    case 'dresser':case 'buffet':case 'console':case 'shoes':case 'vanity':
+      body();backLine();vdiv(Math.max(2,Math.round(w/0.45)),Y+d*0.55,Y+d);
+      if(k==='vanity')E(0,Y+0.07,w*0.25,0.04);break;
+    case 'bench':body();for(let i=1;i<4;i++)Ln(X+0.03,Y+i*d/4,X+w-0.03,Y+i*d/4);break;
+    case 'chair':{const bk=Math.min(0.08,d*0.18);ce('rect',{x:X,y:Y+bk*0.6,width:w,height:d-bk*0.6,rx:0.04,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);R(X,Y,w,bk,Object.assign({rx:0.02},dark));break;}
+    case 'offchair':{const r=Math.min(w,d)/2;
+      for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;Ln(0,0,Math.cos(a)*r,Math.sin(a)*r);E(Math.cos(a)*r,Math.sin(a)*r,0.025,0.025);}
+      ce('rect',{x:-r*0.7,y:-r*0.55,width:r*1.4,height:r*1.3,rx:r*0.3,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);
+      R(-r*0.75,-r,r*1.5,r*0.35,Object.assign({rx:r*0.15},dark));break;}
+    case 'desk':body();backLine();R(X+w-Math.min(0.45,w*0.35),Y,Math.min(0.45,w*0.35),d);break;
+    case 'counter':case 'upper':case 'tallcab':body();backLine();Ln(X,Y+d-0.04,X+w,Y+d-0.04);
+      if(k==='upper')body({fill:'none','stroke-dasharray':u*4+' '+u*3});
+      if(k==='tallcab')R(X+w*0.15,Y+d*0.25,w*0.7,d*0.5);break;
+    case 'sink':case 'kitchen':{
+      body();backLine();Ln(X,Y+d-0.04,X+w,Y+d-0.04);
+      const skx=k==='sink'?0:X+w*(O.sk!=null?O.sk:25)/100,bw=Math.min(0.5,w*(k==='sink'?0.45:0.2)),bd=Math.min(0.4,d*0.65);
+      const sx=Math.max(X+bw/2+0.02,Math.min(X+w-bw/2-0.02,skx));
+      R(sx-bw/2,-bd/2,bw,bd,{rx:0.05});E(sx,0,0.025,0.025);
+      if(k==='kitchen'){const hx=Math.max(X+0.32,Math.min(X+w-0.32,X+w*(O.hb!=null?O.hb:75)/100)),r=Math.min(0.09,d*0.14);
+        [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>E(hx+a*0.13,b*0.12,r,r));}
+      break;}
+    case 'cooker':{body();backLine();const r=Math.min(0.09,w*0.15,d*0.15);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>E(a*w*0.22,b*d*0.2,r,r));break;}
+    case 'hood':body({fill:'none','stroke-dasharray':u*4+' '+u*3});Ln(X,Y,X+w,Y+d);Ln(X+w,Y,X,Y+d);break;
+    case 'fridge':body();backLine();Ln(X,Y+d-0.04,X+w,Y+d-0.04);Ln(X+0.04,Y+0.04,X+w-0.04,Y+d-0.08);break;
+    case 'washer':body();backLine();E(0,0.03,Math.min(w,d)*0.32,Math.min(w,d)*0.32);break;
+    case 'dishw':body();backLine();inset(Math.min(0.06,w*0.1));Ln(X+0.06,Y+d*0.5,X+w-0.06,Y+d*0.5);break;
+    case 'bathtub':{body();const m=Math.min(0.07,w*0.08,d*0.12);ce('rect',{x:X+m,y:Y+m,width:w-2*m,height:d-2*m,rx:Math.min(d,w)*0.3,fill:'none',stroke:S.s,'stroke-width':u,'pointer-events':'none'},g);E(X+w-m-0.12,0,0.025,0.025);break;}
+    case 'shower':body();Ln(X,Y,X+w,Y+d);Ln(X+w,Y,X,Y+d);E(0,0,0.03,0.03,{fill:S.f==='none'?'none':'#fff'});break;
+    case 'basin':body();backLine();E(0,0.02,w*0.3,d*0.3);E(0,0.02,0.02,0.02);break;
+    case 'sink2':body();backLine();[-1,1].forEach(s=>{E(s*w/4,0.02,w*0.17,d*0.3);E(s*w/4,0.02,0.02,0.02);});break;
+    case 'wc':case 'bidet':{
+      const tk=k==='wc'?Math.min(0.2,d*0.3):0;
+      if(tk)ce('rect',{x:X,y:Y,width:w,height:tk,rx:0.02,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);
+      const by=Y+tk,bd=d-tk;ce('ellipse',{cx:0,cy:by+bd/2,rx:w/2*0.92,ry:bd/2,fill:S.f,stroke:S.s,'stroke-width':u*1.2},g);
+      E(0,by+bd*0.55,w*0.28,bd*0.3);if(!tk)E(0,Y+0.07,0.02,0.02);break;}
+    case 'towelr':case 'radiator':body();for(let i=1;i<Math.max(3,Math.round(w/0.06));i++){const x=X+i*w/Math.max(3,Math.round(w/0.06));Ln(x,Y,x,Y+d,{'stroke-width':u*0.7});}break;
+    case 'tv':case 'mirror':case 'painting':body({fill:k==='tv'?(S.f==='none'?S.s:'#1b1b1b'):S.f});break;
+    case 'plant':{const r=Math.min(w,d)/2;for(let i=0;i<7;i++){const a=i*2*Math.PI/7,cx=Math.cos(a)*r*0.55,cy=Math.sin(a)*r*0.55;
+        ce('ellipse',{cx,cy,rx:r*0.42,ry:r*0.22,transform:`rotate(${a*180/Math.PI} ${cx} ${cy})`,fill:S.f,stroke:S.s,'stroke-width':u},g);}
+      E(0,0,r*0.22,r*0.22,{fill:S.d});break;}
+    case 'stairs':case 'stairsl':case 'stairsu':case 'stairsh':stairSym(w,d,O,g,S,{R,Ln,E,P});break;
+    default:body();backLine();
+  }
+}
+// escalier vu de dessus : marches, palier, flèche de montée (forme selon l'option « Forme »)
+function stairSym(w,d,O,g,S,F){
+  const X=-w/2,Y=-d/2,sh=O.sh||0,left=O.dr!==1,fw=Math.min((O.sw||90)/100,w/2,d/2),arrow={stroke:S.s,'stroke-width':S.u*1.1};
+  ce('rect',{x:X,y:Y,width:w,height:d,fill:S.f,stroke:S.s,'stroke-width':S.u*1.2},g);
+  const steps=(x0,y0,x1,y1,n,vert)=>{for(let i=1;i<n;i++){const t=i/n;if(vert){const y=y0+(y1-y0)*t;F.Ln(x0,y,x1,y);}else{const x=x0+(x1-x0)*t;F.Ln(x,y0,x,y1);}}};
+  if(sh===3){   // hélicoïdal : marches rayonnantes autour du noyau
+    const r=Math.min(w,d)/2;ce('circle',{cx:0,cy:0,r,fill:S.f,stroke:S.s,'stroke-width':S.u*1.2},g);F.E(0,0,r*0.12,r*0.12,{fill:S.d});
+    for(let i=0;i<14;i++){const a=i*2*Math.PI/16-Math.PI/2;F.Ln(Math.cos(a)*r*0.12,Math.sin(a)*r*0.12,Math.cos(a)*r,Math.sin(a)*r);}
+    return;
+  }
+  if(sh===0){steps(X,Y+d,X+w,Y,Math.max(3,Math.round(d/0.25)),true);F.Ln(0,Y+d-0.1,0,Y+0.15,arrow);F.P([[0,Y+0.08],[-0.06,Y+0.2],[0.06,Y+0.2]],{fill:S.s});return;}
+  // quart tournant : volée le long d'un côté puis palier et volée au fond ; demi-tournant : deux volées côte à côte
+  const xa=left?X:X+w-fw;
+  if(sh===1){
+    F.R(xa,Y,fw,fw);   // palier
+    steps(xa,Y+d,xa+fw,Y+fw,Math.max(3,Math.round((d-fw)/0.25)),true);
+    const xb0=left?X+fw:X,xb1=left?X+w:X+w-fw;F.R(xb0,Y,xb1-xb0,fw,{fill:'none'});steps(xb0,Y,xb1,Y+fw,Math.max(2,Math.round((w-fw)/0.25)),false);
+    const cx=xa+fw/2;F.Ln(cx,Y+d-0.1,cx,Y+fw/2,arrow);F.Ln(cx,Y+fw/2,left?X+w-0.15:X+0.15,Y+fw/2,arrow);
+  }else{
+    F.R(X,Y,w,fw);   // palier au fond
+    const xb=left?X+w-fw:X;
+    steps(xa,Y+d,xa+fw,Y+fw,Math.max(3,Math.round((d-fw)/0.25)),true);steps(xb,Y+fw,xb+fw,Y+d,Math.max(3,Math.round((d-fw)/0.25)),true);
+    const c1=xa+fw/2,c2=xb+fw/2;F.Ln(c1,Y+d-0.1,c1,Y+fw/2,arrow);F.Ln(c1,Y+fw/2,c2,Y+fw/2,arrow);F.Ln(c2,Y+fw/2,c2,Y+d-0.2,arrow);
+  }
+}
+// meuble vu de dessus : symbole du meuble et nom
 function furnDraw(q){
   const sel=st.sel&&st.sel.k==='f'&&st.sel.id===q.id,pm=pxm(),K=FURN_KINDS[q.k];
   const g=ce('g',{transform:`translate(${q.x} ${q.z}) rotate(${-q.r*180/Math.PI})`,'data-k':'f','data-id':q.id,style:'cursor:'+(lockedIds.has(q.id)?'not-allowed':'move')},gMain);
@@ -5621,15 +5743,7 @@ function furnDraw(q){
       const r=Math.min(q.w,q.d)/2;
       for(let a=0;a<4;a++){const t=a*Math.PI/2+Math.PI/4;ce('line',{x1:Math.cos(t)*r*0.35,y1:Math.sin(t)*r*0.35,x2:Math.cos(t)*r*0.85,y2:Math.sin(t)*r*0.85,stroke:att.stroke,'stroke-width':pm*1,'pointer-events':'none'},g);}
     }
-  }else if(q.k==='rtable'||q.k==='plant')ce('ellipse',Object.assign({cx:0,cy:0,rx:q.w/2,ry:q.d/2},att),g);
-  else ce('rect',Object.assign({x:-q.w/2,y:-q.d/2,width:q.w,height:q.d,rx:0.02},att),g);
-  const dk={fill:'#000','fill-opacity':0.16,'pointer-events':'none'};
-  if(q.k==='sofa'||q.k==='armchair')ce('rect',Object.assign({x:-q.w/2,y:-q.d/2,width:q.w,height:q.d*0.24},dk),g);
-  else if(q.k==='bed1'||q.k==='bed2'){
-    ce('rect',Object.assign({x:-q.w/2,y:-q.d/2,width:q.w,height:0.08},dk),g);
-    const n=q.w>1.1?2:1,pw=(q.w-0.12)/n;
-    for(let i=0;i<n;i++)ce('rect',{x:-q.w/2+0.06+i*pw+0.04,y:-q.d/2+0.12,width:pw-0.08,height:0.3,rx:0.04,fill:'#fff','fill-opacity':0.85,stroke:'#59656a','stroke-width':pm*0.8,'pointer-events':'none'},g);
-  }else if(!K.li&&q.k!=='rug'&&q.k!=='rtable'&&q.k!=='plant')ce('line',{x1:-q.w/2,y1:-q.d/2,x2:q.w/2,y2:-q.d/2,stroke:'#3b4a50','stroke-width':pm*3.2,'pointer-events':'none'},g);
+  }else furnSym(q.k,q.w,q.d,furnOpts(q),g,{s:att.stroke,u:pm*(sel?1.6:1),f:q.c,d:'rgba(0,0,0,.16)'});
   const fs=pm*11,nm=furnName(q),ext=Math.abs(Math.cos(q.r))*q.w+Math.abs(Math.sin(q.r))*q.d;
   if(nm.length*fs*0.55<ext*0.95)ce('text',{x:q.x,y:q.z,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,fill:'#222','pointer-events':'none',stroke:'#fff','stroke-width':fs*0.25,'paint-order':'stroke'},gMain,nm);
 }
@@ -5713,6 +5827,16 @@ function openMenu(btn,title,items){
   const r=btn.getBoundingClientRect();m.style.left=(r.right+6)+'px';m.style.top=Math.max(4,Math.min(r.top,innerHeight-m.offsetHeight-8))+'px';
 }
 const normTxt=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// vignette d'un meuble : son symbole vu de dessus, en traits
+function furnThumb(k){
+  const K=FURN_KINDS[k],w=Math.max(K.w,0.12),d=Math.max(K.d,0.12),m=Math.max(w,d)*0.08+0.06,vw=w+2*m,vh=d+2*m;
+  const sv=ce('svg',{viewBox:`${-vw/2} ${-vh/2} ${vw} ${vh}`}),px=Math.max(vw/44,vh/32);   // px : taille d'un pixel de la vignette
+  const O={};(K.opts||[]).forEach(o=>{O[o.k]=o.def;});
+  if(K.li){const r=Math.min(w,d)/2;ce('circle',{cx:0,cy:0,r,fill:'none',stroke:'currentColor','stroke-width':px*1.3},sv);
+    if(k!=='spots')for(let a=0;a<4;a++){const t=a*Math.PI/2+Math.PI/4;ce('line',{x1:Math.cos(t)*r*0.35,y1:Math.sin(t)*r*0.35,x2:Math.cos(t)*r*0.85,y2:Math.sin(t)*r*0.85,stroke:'currentColor','stroke-width':px},sv);}}
+  else furnSym(k,w,d,O,sv,{s:'currentColor',u:px,f:'none',d:'currentColor'});
+  return sv;
+}
 function openFurn(){
   const same=flyEl&&flyEl.dataset.owner==='Meubles';closeFly();if(same)return;
   const d=he('div',{class:'fdrawer','data-owner':'Meubles'},body);flyEl=d;
@@ -5727,8 +5851,7 @@ function openFurn(){
       if(!ks.length)return;n+=ks.length;he('div',{class:'fg'},list,g);const gr=he('div',{class:'fgrid'},list);
       ks.forEach(k=>{
         const K=FURN_KINDS[k],b=he('button',{class:'fitem',type:'button','aria-pressed':String(st.tool==='furn:'+k),'data-furn':k,title:K.n+' ('+Math.round(K.w*100)+' × '+Math.round(K.d*100)+' cm)'},gr);
-        const sc=Math.min(30/K.w,20/K.d),w=Math.max(6,K.w*sc),h=Math.max(6,K.d*sc);   // vignette : emprise du meuble vue de dessus, à l'échelle
-        b.innerHTML='<svg viewBox="0 0 34 24"><rect x="'+(17-w/2).toFixed(1)+'" y="'+(12-h/2).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2"/></svg>';
+        b.appendChild(furnThumb(k));
         b.appendChild(document.createTextNode(K.n));
         b.addEventListener('click',()=>{closeFly();st.tool='furn:'+k;st.draft=null;st.sel=null;render();});
       });
