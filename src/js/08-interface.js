@@ -933,6 +933,18 @@ window.addEventListener('keydown',e=>{
   const chips=(sel,out)=>house.rooms.length?'<div class="rchips" role="group" aria-label="Pièce">'+house.rooms.map(r=>'<button type="button" data-rsel="'+esc(r.id)+'" aria-pressed="'+(r.id===sel)+'">'+esc(r.n)+'</button>').join('')+(out?'<button type="button" data-rsel="" aria-pressed="'+(sel==='')+'">Hors des pièces</button>':'')+'</div>':'';
   const finRoom=()=>house.rooms.find(r=>r.id===curRoom)||house.rooms[0];
   let lightSel='';
+  // clic gauche (sans glisser) sur un sol ou un mur en 3D, panneau Finitions ou Éclairage ouvert : la pièce visée est choisie
+  let lDown=null;
+  canvas.addEventListener('pointerdown',e=>{lDown=e.button===0?{x:e.clientX,y:e.clientY}:null;},true);
+  canvas.addEventListener('pointerup',e=>{
+    const d=lDown;lDown=null;
+    if(!d||e.button!==0||Math.hypot(e.clientX-d.x,e.clientY-d.y)>4||walk.on||drag||!house.on||!window.surfPick)return;
+    const tab=document.querySelector('#rail [data-tab][aria-selected="true"]'),t=tab&&tab.dataset.tab;
+    if(t!=='finish'&&t!=='lights')return;
+    setRay(e);if(pickItem(true))return;   // un meuble sous le curseur garde son rôle habituel
+    const sp=surfPick(e);if(!sp||!house.rooms.some(r=>r.id===sp.room))return;
+    curRoom=sp.room;renderCLights();renderCFinish();
+  });
   const pickRoomChip=e=>{const b=e.target.closest('[data-rsel]');if(!b)return false;curRoom=b.dataset.rsel;renderCLights();renderCFinish();return true;};
   function renderCLights(){
     const all=furnItems.filter(it=>it.lv===house.cur&&FURN_KINDS[it.f.k].li),out=all.some(it=>!furnRoomOf(it));
