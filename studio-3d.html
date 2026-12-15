@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 6ad425eb2649e5fbf6603ce5311b7914a8a8f41d -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 8cbaf72c42328a99198168b3af57ae409f4fb48f -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -8115,6 +8115,15 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:15,date:'15 décembre 2026',t:'Plan 2D : grille, règles, meubles et barre du haut',l:[
+    'La grille s’affine avec le zoom (de 5 cm à quelques mètres) et des règles graduées en mètres bordent le plan en haut et à gauche.',
+    'Les meubles sont dessinés vus de dessus, comme sur un plan d’architecte (coussins, oreillers, cuvette, feux, marches d’escalier…), sur le plan comme dans le tiroir des meubles.',
+    'La barre du haut prend le style de la vue 3D : Aimantation et Recentrer en icônes, les niveaux au centre avec un petit dessin d’immeuble par étage, et « Vue 3D » pour revenir.',
+    'Les sous-menus (Ouvertures, Pièces…) sont alignés à gauche.']},
+  {id:14,date:'15 décembre 2026',t:'Plan 2D : murs droits et pièces reconnues',l:[
+    'Un mur sélectionné indique s’il est droit (« horizontal ✓ ») ou penché, et le bouton « Redresser le mur » le rend droit en un clic, en restant accroché au mur voisin.',
+    'En déplaçant le bout d’un mur, il se cale à l’horizontale (ou à la verticale) de l’autre bout, même posé sur un mur voisin.',
+    'Une pièce est reconnue même quand une cloison s’arrête un peu avant le mur d’en face (jusqu’à 40 cm), ce qui arrive souvent sur les plans importés.']},
   {id:13,date:'14 décembre 2026',t:'Plan 2D : messages dans une fenêtre',l:[
     'Les messages de l’import (cotes illisibles, erreurs, murs créés…) s’affichent maintenant dans une fenêtre avec un bouton Fermer, au lieu de rester dans le panneau de droite. Entrée ou Échap la ferme.']},
   {id:12,date:'14 décembre 2026',t:'Plan 2D : nouveaux menus',l:[
