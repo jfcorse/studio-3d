@@ -2384,8 +2384,8 @@ function wdColorRects(data,W,H,mpp){
 // porte ou fenêtre ? d'après le dessin de l'image : une porte a son arc de battant (et son vantail), une fenêtre des traits fins dans l'épaisseur du mur
 function gapKind(img,w,g){
   const W=img.W,H=img.H,d=img.data,R=g.to-g.from;if(R<4)return null;
-  const ink=(x,y,r)=>{x=Math.round(x);y=Math.round(y);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H){const i=(Y*W+X)*4;if(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11<170)return true;}}return false;};
-  const at=(u,v,r)=>w.h?ink(u,w.c+v,r):ink(w.c+v,u,r);
+  const ink=(x,y,r,th)=>{th=th||170;x=Math.round(x);y=Math.round(y);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H){const i=(Y*W+X)*4;if(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11<th)return true;}}return false;};
+  const at=(u,v,r,th)=>w.h?ink(u,w.c+v,r,th):ink(w.c+v,u,r,th);
   let best=0;
   [R,R*0.9,R/2,R*1.15,R*1.3,R*1.4].forEach(rad=>[g.from,g.to].forEach((hu,hi)=>{
     const dir=hi===0?1:-1;
@@ -2402,7 +2402,14 @@ function gapKind(img,w,g){
     let n=0,m=0;for(let u=g.from+2;u<=g.to-2;u+=2){m++;if(at(u,v,0))n++;}
     const on=m>0&&n/m>=0.85;if(on&&!prev)lines++;prev=on;
   }
-  return lines>=1?'window':null;
+  if(lines>=1)return'window';
+  // traits fins et clairs (vitrage gris pâle, fenêtre à 2 vantaux dessinée sans arc) : on baisse le seuil d'encre
+  let l2=0;prev=false;
+  for(let v=-band;v<=band;v++){
+    let n=0,m=0;for(let u=g.from+2;u<=g.to-2;u+=2){m++;if(at(u,v,0,225))n++;}
+    const on=m>0&&n/m>=0.85;if(on&&!prev)l2++;prev=on;
+  }
+  return l2>=1?'window':null;
 }
 function wdDetect(img,bg,P){
   const W=img.W,H=img.H,mpp=bg.w/W;
