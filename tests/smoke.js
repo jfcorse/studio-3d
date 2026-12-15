@@ -162,6 +162,10 @@ app.whenReady().then(async () => {
       poly('wall',[[13,0],[13,2.65]]);poly('wall',[[23,0],[23,2.4]]);
       const r=rooms();return{a0,eighteen:r.filter(t=>/^18 /.test(t)).length,nine:r.filter(t=>/^(8|9)[ ,]/.test(t)).length,r};
     })()`);
+    const dims = await run(`(()=>{const b=[...document.querySelectorAll('#hOv .eh button')].find(b=>b.textContent==='Cotes');if(!b)return{b:false};
+      const n0=document.querySelectorAll('#hOv svg.plan text.dim').length;b.click();const n1=document.querySelectorAll('#hOv svg.plan text.dim').length;b.click();
+      return{b:true,n0,n1,n2:document.querySelectorAll('#hOv svg.plan text.dim').length};})()`);
+    check('le bouton « Cotes » affiche puis masque la longueur de tous les murs', dims.b && dims.n0 === 0 && dims.n1 >= 8 && dims.n2 === 0, JSON.stringify(dims));
     check('une cloison trop courte de 35 cm est prolongée : deux pièces reconnues', gap.a0 === 3 && gap.nine === 2 && gap.eighteen === 2, JSON.stringify(gap));
     // un mur presque horizontal se redresse d'un clic (bouton du panneau)
     const straight = await run(`(()=>{
@@ -174,9 +178,18 @@ app.whenReady().then(async () => {
       const btn=()=>[...document.querySelectorAll('#hOv .side button')].find(b=>/^Redresser le mur/.test(b.textContent));
       const had=!!btn();if(had)btn().click();
       const len=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Longueur (cm)');
-      return{had,after:!!btn(),len:len&&len.nextSibling.value};
+      const ori=()=>{const p=[...document.querySelectorAll('#hOv .side p')].find(p=>/^Orientation/.test(p.textContent));return p&&p.textContent;};
+      const o1=ori();
+      // poignée tirée vers un sommet décalé de 8 mm : le mur reste horizontal au lieu de s'y accrocher
+      __ui.tool('wall');down(33.5,6.008);down(33.5,7);key('Enter');__ui.tool('select');down(31.5,6);
+      const h=document.querySelector('#hOv svg.plan [data-h="2"]'),[hx,hy]=cl(33,6),[tx,ty]=cl(33.5,6.008);
+      h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:hx,clientY:hy,button:0,pointerId:1}));
+      svg.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:tx,clientY:ty,button:0,pointerId:1}));
+      svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:tx,clientY:ty,button:0,pointerId:1}));
+      return{had,after:!!btn(),len:len&&len.nextSibling.value,o1,o2:ori()};
     })()`);
-    check('un mur presque horizontal se redresse avec « Redresser le mur »', straight.had && !straight.after, JSON.stringify(straight));
+    check('un mur presque horizontal se redresse avec « Redresser le mur »', straight.had && !straight.after && /horizontal ✓/.test(straight.o1||''), JSON.stringify(straight));
+    check('en tirant le bout d’un mur droit, il reste horizontal (sommet presque aligné ignoré)', /horizontal ✓/.test(straight.o2||''), JSON.stringify(straight));
     // détection des murs d'une image : plan de 6 x 4 m (1 pixel = 1 cm), murs de 20 cm, cloison de 10 cm avec une porte de 90 cm, une cote et du texte
     const det = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
