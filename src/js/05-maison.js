@@ -92,12 +92,20 @@ function lvSetCeil(i,nw){
 function lvVis(v){house.vis=!!v;houseApply(false);if(window.lvRefresh)window.lvRefresh();}
 // pastilles de choix du niveau (barre 3D et en-tête du plan 2D)
 const lvBoxes=[];
+// petit dessin d'immeuble : n niveaux empilés, le niveau i (0 = rez-de-chaussée) est plein
+function lvIcon(i,n){
+  const rows=Math.max(1,n),h=12/rows;let r='';
+  for(let k=0;k<rows;k++){const y=21-(k+1)*h;r+='<rect x="5" y="'+y.toFixed(2)+'" width="14" height="'+h.toFixed(2)+'"'+(k===i?' fill="currentColor" fill-opacity=".85"':'')+'/>';}
+  return '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 9.5 12 3.5l8.5 6"/>'+r+'</svg>';
+}
+const PLUS_ICON='<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const EYE_ICON='<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 function lvChips(box){
   box.innerHTML='';
-  const mkb=(txt,cls,fn,title)=>{const b=document.createElement('button');b.type='button';b.className='lvchip '+(cls||'');b.textContent=txt;if(title)b.title=title;b.addEventListener('click',fn);box.appendChild(b);return b;};
-  house.levels.forEach((L,i)=>{const b=mkb(L.n,'',()=>lvGo(i));b.style.borderBottom='3px solid '+lvCol(i);b.setAttribute('aria-pressed',String(i===house.cur));});
-  if(house.levels.length<6)mkb('+ Étage','add',()=>lvAdd(true),'Ajouter un étage au-dessus : murs, pièces (dalle) et ouvertures copiés du niveau actif');
-  if(house.levels.length>1){const b=mkb(house.vis?'Tout voir':'Niveau actif','vis',()=>lvVis(!house.vis),'Afficher ou masquer les niveaux au-dessus du niveau actif');b.setAttribute('aria-pressed',String(house.vis));}
+  const mkb=(txt,cls,fn,title,ic)=>{const b=document.createElement('button');b.type='button';b.className='lvchip '+(cls||'');if(ic)b.innerHTML=ic;const sp=document.createElement('span');sp.textContent=txt;b.appendChild(sp);if(title)b.title=title;b.addEventListener('click',fn);box.appendChild(b);return b;};
+  house.levels.forEach((L,i)=>{const b=mkb(L.n,'',()=>lvGo(i),null,lvIcon(i,house.levels.length));b.style.setProperty('--lvc',lvCol(i));b.style.borderBottom='3px solid '+lvCol(i);b.setAttribute('aria-pressed',String(i===house.cur));});
+  if(house.levels.length<6)mkb('Étage','add',()=>lvAdd(true),'Ajouter un étage au-dessus : murs, pièces (dalle) et ouvertures copiés du niveau actif',PLUS_ICON);
+  if(house.levels.length>1){const b=mkb(house.vis?'Tout voir':'Niveau actif','vis',()=>lvVis(!house.vis),'Afficher ou masquer les niveaux au-dessus du niveau actif',EYE_ICON);b.setAttribute('aria-pressed',String(house.vis));}
 }
 window.lvRegister=box=>{lvBoxes.push(box);lvChips(box);};
 window.lvRefresh=()=>lvBoxes.forEach(lvChips);
@@ -423,6 +431,17 @@ const css=document.createElement('style');css.textContent=`
 #hOv button,#hOv select,#hOv input{font:inherit;color:inherit}
 #hOv .eh{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid #c4cdd1;flex-wrap:wrap}
 #hOv .eh h2{margin:0 12px 0 0;font-size:16px}
+#hOv .eh .ehg button{display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;cursor:pointer}
+#hOv .eh .ehg button svg.i{width:18px;height:18px}
+#hOv .eh .ehg button[aria-pressed=false]{color:var(--muted)}
+#hOv .eh .lvbox.modes{gap:2px;flex-wrap:nowrap}
+#hOv .eh .lvbox.modes .lvchip{border:0;border-radius:6px;background:transparent;color:var(--muted);min-height:30px;padding:4px 12px;border-bottom:0!important}
+#hOv .eh .lvbox.modes .lvchip svg.i{color:var(--lvc,currentColor)}
+#hOv .eh .lvbox.modes .lvchip[aria-pressed=true]:not(.vis){background:var(--surface);color:var(--ink);border:0;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#hOv .eh .lvbox.modes .lvchip.add,#hOv .eh .lvbox.modes .lvchip.vis{border:0;color:var(--muted)}
+#hOv .eh .lvbox.modes .lvchip.vis[aria-pressed=true]{color:var(--accent)}
+#hOv .eh .ehback{display:flex;align-items:center;gap:6px}#hOv .eh .ehback svg.i{width:18px;height:18px}
+.lvchip{display:inline-flex;align-items:center;gap:6px}.lvchip svg.i{width:16px;height:16px}
 #hOv .eb{display:flex;flex:1;min-height:0;position:relative}
 #hOv .tools{width:68px;flex:none;overflow:auto;padding:6px 0;background:#fff;border-right:1px solid #c4cdd1;display:flex;flex-direction:column;align-items:center;gap:3px}
 #hOv .side{width:300px;overflow:auto;padding:10px;background:#fff;border-left:1px solid #c4cdd1}
@@ -529,13 +548,17 @@ document.head.appendChild(css);
 const ov=he('div',{id:'hOv',role:'dialog','aria-label':'Plan 2D'},document.body);
 const head=he('div',{class:'eh'},ov);
 he('h2',{},head,'Plan 2D');
-const mk=(txt,fn,cls)=>{const b=he('button',{class:'hb '+(cls||''),type:'button'},head,txt);b.addEventListener('click',fn);return b;};
-const snapB=mk('Aimantation : oui',()=>{st.snap=!st.snap;snapB.textContent='Aimantation : '+(st.snap?'oui':'non');});
-snapB.title='Les points se calent sur une grille de 5 cm (et sur les murs et angles existants). Maintenir Alt pendant le geste : positionnement libre.';
-mk('Recentrer',()=>fit());
-const lv2=he('div',{class:'lvbox'},head);lvRegister(lv2);
+// barre du haut, dans le style des modes de la vue 3D : groupes de boutons à icône
+const ehBtn=(parent,txt,ic,fn,title)=>{const b=he('button',{type:'button',title:title||txt},parent);b.innerHTML=ic;he('span',{},b,txt);b.addEventListener('click',fn);return b;};
+const tools2=he('div',{class:'modes ehg',role:'group','aria-label':'Outils du plan'},head);
+const snapB=ehBtn(tools2,'Aimantation','<svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/><path d="M10 4v8a2 2 0 0 0 4 0V4"/></svg>',()=>{st.snap=!st.snap;snapB.setAttribute('aria-pressed',String(st.snap));},
+  'Aimantation : les points se calent sur une grille de 5 cm (et sur les murs et angles existants). Maintenir Alt pendant le geste : positionnement libre.');
+snapB.setAttribute('aria-pressed','true');
+ehBtn(tools2,'Recentrer','<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>',()=>fit(),'Recentrer la vue sur le plan');
 he('span',{style:'flex:1'},head);
-mk('Plan 3D',()=>close(),'pri');
+const lv2=he('div',{class:'lvbox modes ehg',role:'group','aria-label':'Niveaux'},head);lvRegister(lv2);
+he('span',{style:'flex:1'},head);
+const back3=ehBtn(head,'Vue 3D','<svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>',()=>close(),'Revenir à la vue 3D');back3.className='hb pri ehback';
 const body=he('div',{class:'eb'},ov);
 const bgFile=he('input',{type:'file',id:'bgFile',accept:'image/png,image/jpeg,image/webp,application/pdf,.pdf',style:'display:none'},ov);
 // image (ou page de PDF déjà dessinée) -> calque du niveau affiché, réduit pour rester léger dans le fichier du plan
