@@ -34,7 +34,7 @@ const withTimeout = (p, ms, what) => Promise.race([
 const PLANS_DIR = path.join(USER_DIR, 'Plans');
 const FALLBACK_DIR = path.join(app.getPath('userData'), 'Plans');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'reglages.json');
-let settings = { store: 'pc', dir: '' };   // store : 'pc' (un dossier) ou 'github' ; dir vide = dossier par défaut
+let settings = { store: 'pc', dir: '', autoUpdate: true };   // store : 'pc' (un dossier) ou 'github' ; dir vide = dossier par défaut
 let plansDir = PLANS_DIR;
 async function loadSettings() {
   try {
@@ -42,6 +42,7 @@ async function loadSettings() {
     if (s && typeof s === 'object') {
       settings.store = s.store === 'github' ? 'github' : 'pc';
       settings.dir = typeof s.dir === 'string' && path.isAbsolute(s.dir) ? s.dir : '';
+      settings.autoUpdate = s.autoUpdate !== false;
     }
   } catch (e) { /* pas encore de réglages */ }
   plansDir = settings.dir || PLANS_DIR;
@@ -204,7 +205,7 @@ ipcMain.handle('store:set', async (_, s) => {
     try { await withTimeout(fsp.mkdir(target, { recursive: true }), 8000, 'Création du dossier ' + target); }
     catch (e) { log('store:set', e.message); return { error: 'impossible d’utiliser ce dossier (' + e.message + ')' }; }
   }
-  settings = { store, dir };
+  settings = { store, dir, autoUpdate: settings.autoUpdate };
   plansDir = dir || PLANS_DIR;
   try { await writeAtomic(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { log('réglages', e.message); return { error: 'réglages non enregistrés (' + e.message + ')' }; }
   log('réglages', settings);
@@ -221,9 +222,21 @@ ipcMain.handle('plan:list', async () => {
 });
 ipcMain.handle('plan:read', async (_, file) => withTimeout(fsp.readFile(planFile(file), 'utf8'), 10000, 'Lecture de ' + file));
 ipcMain.handle('plan:exists', async (_, name) => { await ensurePlansDir(); return exists(path.join(plansDir, safeName(name) + '.json')); });
-ipcMain.handle('plan:save', async (_, { name, data }) => {
+// garde les n dernières versions d'un plan (dossier Versions/<nom>/) avant de l'écraser
+async function keepVersion(dir, file, base, n) {
+  const vdir = path.join(dir, 'Versions', base);
+  await fsp.mkdir(vdir, { recursive: true });
+  const d = new Date(), p = x => String(x).padStart(2, '0');
+  const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + 'h' + p(d.getMinutes()) + 'm' + p(d.getSeconds());
+  await fsp.copyFile(file, path.join(vdir, base + ' ' + stamp + '.json'));
+  const all = (await fsp.readdir(vdir)).filter(f => /\.json$/i.test(f)).sort();
+  for (const f of all.slice(0, Math.max(0, all.length - n))) await fsp.unlink(path.join(vdir, f)).catch(() => {});
+}
+ipcMain.handle('plan:save', async (_, { name, data, keep }) => {
   const dir = await ensurePlansDir(), file = path.join(dir, safeName(name) + '.json');
   log('enregistrement', file);
+  const n = Math.max(0, Math.min(50, parseInt(keep, 10) || 0));
+  if (n && await exists(file)) { try { await keepVersion(dir, file, safeName(name), n); } catch (e) { log('versions', e.message); } }
   await withTimeout(writeAtomic(file, String(data)), 10000, 'Écriture de ' + file);
   return { path: file, file: path.basename(file) };
 });
@@ -300,9 +313,16 @@ function setupUpdater() {
     });
     if (r.response === 0 && await confirmDiscard()) { forceClose = true; autoUpdater.quitAndInstall(); }
   });
-  autoUpdater.checkForUpdates().catch(() => {});
-  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
+  if (settings.autoUpdate) autoUpdater.checkForUpdates().catch(() => {});
+  setInterval(() => { if (settings.autoUpdate) autoUpdater.checkForUpdates().catch(() => {}); }, 4 * 60 * 60 * 1000);
 }
+ipcMain.handle('app:info', () => ({ version: app.getVersion(), canUpdate: canUpdate(), autoUpdate: settings.autoUpdate }));
+ipcMain.handle('app:auto-update', async (_, on) => {
+  settings.autoUpdate = !!on;
+  try { await writeAtomic(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { log('réglages', e.message); return { error: e.message }; }
+  return { autoUpdate: settings.autoUpdate };
+});
+ipcMain.on('app:check-updates', () => checkUpdatesNow());
 
 function checkUpdatesNow() {
   if (!canUpdate()) {

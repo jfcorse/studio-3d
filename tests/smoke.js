@@ -413,6 +413,18 @@ app.whenReady().then(async () => {
     check('Enregistrer sous : le plan est écrit sous le nouveau nom, qui devient le titre', pc.s2 && pc.s2.includes('Copie test') && pc.title === 'Copie test', JSON.stringify(pc));
     check('Ouvrir : la liste montre les plans du dossier et en ouvre un', pc.listed && pc.listed.includes('Copie test') && pc.opened, JSON.stringify(pc));
     check('Paramètres : unité, sensibilité et sauvegarde automatique sont retenues ; plus de roue dentée', pc.prefs && pc.prefs.unit === 'cm' && pc.prefs.detect === 'sensible' && pc.prefs.auto === 5 && !pc.hasGear, JSON.stringify(pc));
+    // thème, langue, qualité 3D, valeurs par défaut, retour aux réglages d'origine
+    const pf2 = await run(`(async()=>{
+      const wait=ms=>new Promise(r=>setTimeout(r,ms)),P=window.studioPrefs,de=document.documentElement;
+      P.set({theme:'dark',quality:'basse',wallT:20,snapCm:10,lang:'en'});await wait(300);
+      const dark=de.getAttribute('data-theme'),en=[...document.querySelectorAll('.menu button')].map(b=>b.textContent).join('|');
+      const enAria=document.getElementById('undoBtn').getAttribute('title');
+      P.set({lang:'fr'});await wait(300);
+      const fr=[...document.querySelectorAll('.menu button')].map(b=>b.textContent).join('|'),frAria=document.getElementById('undoBtn').getAttribute('title');
+      P.reset();await wait(200);
+      return{dark,en,enAria,fr,frAria,after:de.getAttribute('data-theme'),p:JSON.stringify(P.get())};
+    })()`).catch(e => ({ err: String(e) }));
+    check('Réglages : thème sombre, anglais puis retour au français, réinitialisation', pf2.dark === 'dark' && /Settings/.test(pf2.en) && /Save as/.test(pf2.en) && pf2.enAria === 'Undo (Ctrl+Z)' && /Paramètres/.test(pf2.fr) && pf2.frAria === 'Annuler (Ctrl+Z)' && pf2.after === null && /"wallT":10/.test(pf2.p), JSON.stringify(pf2));
     check('Paramètres : choisir OneDrive comme dossier des plans', pc.opts && pc.opts.includes('OneDrive') && pc.opts.includes('GitHub (dépôt privé)') && pc.set && /OneDrive/.test(pc.set[1].dir) && pc.closed, JSON.stringify(pc));
 
     // Fichier > Fermer le plan : retour à l'agencement d'origine, sans nom

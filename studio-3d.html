@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : dcf30abbd1f0266a05e6a1714e6fd1a980d05554 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 951aa6a58fd32c11b0bd4c90d9ad2cf4af8fd5cc -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -284,6 +284,8 @@ body.walking .navhud{display:none}
 .appdlg .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}
 .appdlg .setrow small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
 .appdlg .setrow select{flex:none;max-width:210px}
+.appdlg .setctl{flex:none;display:flex;align-items:center;gap:4px}
+.appdlg .setrow>button{flex:none}
 .appdlg .setlist{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
 .appdlg .setopt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .appdlg .setopt:has(input[type=radio]:checked){border-color:var(--accent);background:var(--accent-soft)}
@@ -857,6 +859,13 @@ const W=3.73, D=4.04, H=2.94, T=0.12;
 const TL=0.60, FX=-0.375, OH=2.40, LH=1.95;   // face intérieure du dormant à 34 cm du nu intérieur du mur   // épaisseur, position du dormant, hauteur de baie, hauteur des vantaux
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY='studio3d-layout-v4';
+/* ---------- Préférences (fenêtre Paramètres) ---------- */
+const PREFS_KEY='studio3d-prefs';
+const PREFS_DEF={unit:'m',cotes:'axe',text:1,theme:'auto',lang:'fr',snap:true,snapCm:5,grid:true,gridCm:0,wallT:10,wallH:0,doorW:90,doorH:204,winW:120,winH:120,winSill:90,detect:'normale',scale:'auto',auto:0,keep:0,nameDate:false,quality:'haute',walk:1,mouse:1};
+const PREFS=Object.assign({},PREFS_DEF,(()=>{try{return JSON.parse(localStorage.getItem(PREFS_KEY))||{};}catch(e){return{};}})());
+const PREFS_HOOKS=[];   // fonctions rappelées quand un réglage change
+function prefsSet(o){Object.assign(PREFS,o);try{localStorage.setItem(PREFS_KEY,JSON.stringify(PREFS));}catch(e){}PREFS_HOOKS.forEach(f=>{try{f();}catch(e){}});}
+window.studioPrefs={get:()=>PREFS,set:prefsSet,reset:()=>prefsSet(PREFS_DEF)};
 
 /* ---------- Renderer / scène ---------- */
 const host=document.getElementById('scene');
@@ -951,7 +960,7 @@ canvas.addEventListener('pointerdown',e=>{
   e.stopImmediatePropagation();e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
-  if(walk.on&&walk.look){walk.yaw-=(e.clientX-walk.look.x)*0.005;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-(e.clientY-walk.look.y)*0.005));walk.look={x:e.clientX,y:e.clientY};return;}
+  if(walk.on&&walk.look){walk.yaw-=(e.clientX-walk.look.x)*0.005*PREFS.mouse;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-(e.clientY-walk.look.y)*0.005*PREFS.mouse));walk.look={x:e.clientX,y:e.clientY};return;}
   if(!drag)return;
   setRay(e);
   if(!ray.ray.intersectPlane(drag.plane,hitP))return;
@@ -1028,6 +1037,20 @@ controls.enableDamping=true;
 controls.maxPolarAngle=Math.PI/2-0.04;
 controls.minDistance=1.2;
 controls.maxDistance=16;
+// thème, qualité 3D, sensibilité de la souris
+function prefsApply3D(){
+  const de=document.documentElement;
+  if(PREFS.theme==='dark'||PREFS.theme==='light')de.setAttribute('data-theme',PREFS.theme);else de.removeAttribute('data-theme');
+  try{syncBg();}catch(e){}
+  const q=PREFS.quality,dpr=window.devicePixelRatio||1,sh=q!=='basse',ty=q==='haute'?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
+  renderer.setPixelRatio(Math.min(dpr,q==='haute'?2:q==='moyenne'?1.5:1));
+  if(renderer.shadowMap.enabled!==sh||renderer.shadowMap.type!==ty){
+    renderer.shadowMap.enabled=sh;renderer.shadowMap.type=ty;
+    scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{m.needsUpdate=true;});});
+  }
+  controls.rotateSpeed=PREFS.mouse;
+}
+PREFS_HOOKS.push(prefsApply3D);prefsApply3D();
 function resetView(){
   camera.position.set(W+2.4,5.0,D+4.4);
   controls.target.set(W/2,0.8,D/2);
@@ -1078,7 +1101,7 @@ function alignDoor(p,mx,mz,step){
   return false;
 }
 function stepWalk(dt){
-  const k=walk.keys,speed=1.3,turn=1.6;
+  const k=walk.keys,speed=1.3*PREFS.walk,turn=1.6;
   let fwd=(k.ArrowUp?1:0)-(k.ArrowDown?1:0),side=0;
   if(k.shift)side=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0);
   else walk.yaw+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*turn*dt;
@@ -5004,12 +5027,9 @@ const fm=v=>String(Math.round(v*100)/100).replace('.',',');
 const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
-const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-/* ---- préférences (fenêtre Paramètres) ---- */
-const PREFS_KEY='studio3d-prefs';
-const PREFS=Object.assign({unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0},(()=>{try{return JSON.parse(localStorage.getItem(PREFS_KEY))||{};}catch(e){return{};}})());
-function prefsSet(o){Object.assign(PREFS,o);try{localStorage.setItem(PREFS_KEY,JSON.stringify(PREFS));}catch(e){}st.snap=PREFS.snap!==false;mlApply();try{render();}catch(e){}}
-window.studioPrefs={get:()=>PREFS,set:prefsSet};
+const KINDS={door:{n:'Porte',get ow(){return PREFS.doorW/100;},get oh(){return PREFS.doorH/100;},sill:0},window:{n:'Fenêtre',get ow(){return PREFS.winW/100;},get oh(){return PREFS.winH/100;},get sill(){return PREFS.winSill/100;}},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
+/* ---- préférences : voir 01-base.js ---- */
+const SN=()=>(PREFS.snapCm||5)/100;   // pas de l'aimantation
 // longueur affichée selon l'unité choisie : m, cm ou pieds-pouces
 function fmu(v){
   if(PREFS.unit==='cm')return Math.round(v*100)+' cm';
@@ -5366,6 +5386,7 @@ async function ocrAuto(){
   if(tok!==ocrTok||house.levels[house.cur].bg!==bg)return;
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';render();return;}   // mise à l'échelle déjà faite à la main
+  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';render();return;}
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
@@ -5510,7 +5531,7 @@ function snapPt(e,from,skip){
     wd=s;wb=q;
   });
   if(wb)return[r3(wb[0]),r3(wb[1])];
-  if(st.snap){x=Math.round(x/0.05)*0.05;z=Math.round(z/0.05)*0.05;}
+  if(st.snap){x=Math.round(x/SN())*SN();z=Math.round(z/SN())*SN();}
   if(ax==='h')z=from[1];else if(ax==='v')x=from[0];
   return[r3(x),r3(z)];
 }
@@ -5537,7 +5558,7 @@ function addRoom(pts,name,zone){
     const b=clean[(i+1)%clean.length];
     const w=house.walls.find(q=>(near([q.x1,q.z1],a)&&near([q.x2,q.z2],b))||(near([q.x1,q.z1],b)&&near([q.x2,q.z2],a)));
     if(w){if(!w.rm.includes(r.id))w.rm.push(r.id);}
-    else house.walls.push({id:houseId(),x1:a[0],z1:a[1],x2:b[0],z2:b[1],t:0.1,h:house.ceil,rm:[r.id]});
+    else house.walls.push({id:houseId(),x1:a[0],z1:a[1],x2:b[0],z2:b[1],t:PREFS.wallT/100,h:PREFS.wallH>0?PREFS.wallH/100:house.ceil,rm:[r.id]});
   });
   return r;
 }
@@ -5711,7 +5732,7 @@ function render(){
 const GRID_STEPS=[0.05,0.1,0.25,0.5,1,2,5,10,25,50];
 const isMul=(a,b)=>Math.abs(a/b-Math.round(a/b))<1e-6;
 function gridSteps(){
-  const ppm=1/pxm(),minor=GRID_STEPS.find(s=>s*ppm>=12)||50;
+  const ppm=1/pxm(),g=PREFS.gridCm/100,minor=g>0&&g*ppm>=4?g:GRID_STEPS.find(s=>s*ppm>=12)||50;   // pas choisi dans Paramètres, sinon automatique
   const major=GRID_STEPS.find(s=>s>minor&&s*ppm>=64&&isMul(s,minor))||minor*10;
   return[minor,major];
 }
@@ -5721,8 +5742,8 @@ function drawGrid(){
   const v=st.view,sw=pxm(),[mi,ma]=gridSteps(),X1=v.x+v.w,Z1=v.y+v.h;
   const at=(a,b,f)=>{for(let i=Math.ceil(a/mi);i*mi<=b;i++){const t=Math.round(i*mi*1000)/1000;f(t,isMul(t,ma),isMul(t,1));}};
   const col=(M,m)=>M?'#b9c4c9':m?'#d3dbde':'#e3e8ea';
-  at(v.x,X1,(x,M,m)=>ce('line',{x1:x,y1:v.y,x2:x,y2:Z1,stroke:col(M,m),'stroke-width':sw*(M?1.2:1)},gGrid));
-  at(v.y,Z1,(z,M,m)=>ce('line',{x1:v.x,y1:z,x2:X1,y2:z,stroke:col(M,m),'stroke-width':sw*(M?1.2:1)},gGrid));
+  if(PREFS.grid!==false)at(v.x,X1,(x,M,m)=>ce('line',{x1:x,y1:v.y,x2:x,y2:Z1,stroke:col(M,m),'stroke-width':sw*(M?1.2:1)},gGrid));
+  if(PREFS.grid!==false)at(v.y,Z1,(z,M,m)=>ce('line',{x1:v.x,y1:z,x2:X1,y2:z,stroke:col(M,m),'stroke-width':sw*(M?1.2:1)},gGrid));
   // règles : bandeau clair, petites graduations, chiffres aux traits principaux
   const H=18*sw,W=34*sw,fs=11*sw,lab=t=>fm(t);
   ce('rect',{x:v.x,y:v.y,width:v.w,height:H,fill:'rgba(255,255,255,.88)'},gRule);
@@ -5805,7 +5826,7 @@ function txtDraw(q){
 }
 // cotes : longueur de chaque mur écrite le long du mur, côté extérieur de la pièce quand on le connaît
 function drawDims(){
-  const fs=pxm()*11,cx=[0,0];let n=0;house.walls.forEach(w=>{cx[0]+=w.x1+w.x2;cx[1]+=w.z1+w.z2;n+=2;});if(n){cx[0]/=n;cx[1]/=n;}
+  const fs=pxm()*11*PREFS.text,cx=[0,0];let n=0;house.walls.forEach(w=>{cx[0]+=w.x1+w.x2;cx[1]+=w.z1+w.z2;n+=2;});if(n){cx[0]/=n;cx[1]/=n;}
   house.walls.forEach(w=>{
     const L=wallLen(w);if(L<0.2)return;
     const ux=(w.x2-w.x1)/L,uz=(w.z2-w.z1)/L,mx=(w.x1+w.x2)/2,mz=(w.z1+w.z2)/2;
@@ -5960,19 +5981,19 @@ function furnDraw(q){
 }
 function lenLabel(g,x1,z1,x2,z2){
   const L=Math.hypot(x2-x1,z2-z1);if(L<0.02)return;
-  const fs=pxm()*13,mx=(x1+x2)/2,mz=(z1+z2)/2;
+  const fs=pxm()*13*PREFS.text,mx=(x1+x2)/2,mz=(z1+z2)/2;
   const t=ce('text',{x:mx,y:mz-fs*0.7,'text-anchor':'middle','font-size':fs,fill:'#b0261e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},g,fmu(L));
 }
 // sous la longueur d'un segment : droit (vert) ou penché de combien (orange), mis à jour pendant le geste
 function tiltLabel(x1,z1,x2,z2){
-  const L=Math.hypot(x2-x1,z2-z1);if(L<0.05)return;const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*11.5;if(t.dev>=20)return;
+  const L=Math.hypot(x2-x1,z2-z1);if(L<0.05)return;const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*11.5*PREFS.text;if(t.dev>=20)return;
   ce('text',{x:(x1+x2)/2,y:(z1+z2)/2+fs*1.5,'text-anchor':'middle','font-size':fs,fill:t.dev<0.01?'#2c7a3f':'#c25a00','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},gOver,tiltTxt(t,L));
 }
 // étiquette écrite le long d'un mur, côté intérieur du plan (les cotes générales sont de l'autre côté) : longueur et droiture
 function planCenter(){const c=[0,0];let n=0;house.walls.forEach(w=>{c[0]+=w.x1+w.x2;c[1]+=w.z1+w.z2;n+=2;});return n?[c[0]/n,c[1]/n]:c;}
 function wallBadge(x1,z1,x2,z2,o){
   const L=Math.hypot(x2-x1,z2-z1);if(L<0.05)return;
-  const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*(o.len?12:11),ux=(x2-x1)/L,uz=(z2-z1)/L,mx=(x1+x2)/2,mz=(z1+z2)/2,c=planCenter();
+  const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*(o.len?12:11)*PREFS.text,ux=(x2-x1)/L,uz=(z2-z1)/L,mx=(x1+x2)/2,mz=(z1+z2)/2,c=planCenter();
   let nx=-uz,nz=ux;if((mx-c[0])*nx+(mz-c[1])*nz>0){nx=-nx;nz=-nz;}
   const off=(o.t||0.1)/2+fs*0.95;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
   const tx=ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,'font-weight':600,stroke:'#fff','stroke-width':fs*0.32,'paint-order':'stroke','pointer-events':'none'},gOver);
@@ -6534,13 +6555,13 @@ svg.addEventListener('pointerdown',e=>{
     st.sel=null;render();startPan();return;
   }
   if(tool.startsWith('furn:')){   // pose d'un meuble
-    let[x,z]=pt(e);const grid=st.snap&&!e.altKey;if(grid){x=Math.round(x/0.05)*0.05;z=Math.round(z/0.05)*0.05;}
+    let[x,z]=pt(e);const grid=st.snap&&!e.altKey;if(grid){x=Math.round(x/SN())*SN();z=Math.round(z/SN())*SN();}
     const it=furnAdd(tool.slice(5),{x,z});
     if(it){furnClamp(it);if(grid){furnSnap(it);furnClamp(it);}furnPull();st.sel={k:'f',id:it.id};if(!e.shiftKey)st.tool='select';commit();}
     return;
   }
   if(tool==='text'){   // nouveau texte, à écrire tout de suite dans la colonne de droite
-    let[x,z]=pt(e);if(st.snap&&!e.altKey){x=Math.round(x/0.05)*0.05;z=Math.round(z/0.05)*0.05;}
+    let[x,z]=pt(e);if(st.snap&&!e.altKey){x=Math.round(x/SN())*SN();z=Math.round(z/SN())*SN();}
     const q={id:houseId(),s:'Texte',x:r3(x),z:r3(z),h:0.15,c:'#1f2a2e',r:0,b:false};house.tx.push(q);
     st.sel={k:'x',id:q.id};st.tool='select';st.focus=true;commit();return;
   }
@@ -6556,7 +6577,7 @@ svg.addEventListener('pointerdown',e=>{
     if(d.pts.length&&near(p,d.pts[d.pts.length-1],0.01)){if(tool==='wall'){finishPoly();}return;}
     const jn=st.join;if(jn&&d.pts.length&&near(p,jn.q))moveVertex(jn.v[0],jn.v[1],jn.q[0],jn.q[1]);   // coin visé presque aligné : il glisse jusqu'à l'axe
     if(tool==='wall'&&d.pts.length){
-      const a=d.pts[d.pts.length-1];house.walls.push({id:houseId(),x1:a[0],z1:a[1],x2:p[0],z2:p[1],t:0.1,h:house.ceil,rm:[]});
+      const a=d.pts[d.pts.length-1];house.walls.push({id:houseId(),x1:a[0],z1:a[1],x2:p[0],z2:p[1],t:PREFS.wallT/100,h:PREFS.wallH>0?PREFS.wallH/100:house.ceil,rm:[]});
       if(autoRooms()){st.draft=null;render();save2();return;}   // contour fermé : la pièce est créée, le tracé s'arrête
       save2();
     }
@@ -6582,7 +6603,7 @@ svg.addEventListener('pointermove',e=>{
     }
     else if(d.mode==='furn'){
       const[x,z]=pt(e),grid=st.snap&&!e.altKey;let nx=x+d.dx,nz=z+d.dz;
-      if(grid){nx=Math.round(nx/0.05)*0.05;nz=Math.round(nz/0.05)*0.05;}
+      if(grid){nx=Math.round(nx/SN())*SN();nz=Math.round(nz/SN())*SN();}
       const o=d.it.obj.position;o.x=nx;o.z=nz;furnClamp(d.it);if(grid){furnSnap(d.it);furnClamp(d.it);}
       d.it.f.x=o.x;d.it.f.z=o.z;d.it.f.r=d.it.obj.rotation.y;d.moved=true;renderMain();renderOver();
     }
@@ -6592,12 +6613,12 @@ svg.addEventListener('pointermove',e=>{
       d.it.obj.rotation.y=r;q.r=r;furnClamp(d.it);d.moved=true;renderMain();renderOver();
     }
     else if(d.mode==='rect'){st.mouse=snapPt(e,null);renderOver();}
-    else if(d.mode==='txt'){const[x,z]=pt(e);let nx=x+d.dx,nz=z+d.dz;if(st.snap&&!e.altKey){nx=Math.round(nx/0.05)*0.05;nz=Math.round(nz/0.05)*0.05;}d.o.x=r3(nx);d.o.z=r3(nz);d.moved=true;renderMain();renderOver();}
+    else if(d.mode==='txt'){const[x,z]=pt(e);let nx=x+d.dx,nz=z+d.dz;if(st.snap&&!e.altKey){nx=Math.round(nx/SN())*SN();nz=Math.round(nz/SN())*SN();}d.o.x=r3(nx);d.o.z=r3(nz);d.moved=true;renderMain();renderOver();}
     else if(d.mode==='bg'){const q=pt(e);d.b.cx=d.cx+q[0]-d.px;d.b.cz=d.cz+q[1]-d.pz;d.moved=true;renderMain();renderOver();}
     return;
   }
   st.mouse=snapPt(e,st.draft&&st.draft.type==='poly'?st.draft.pts[st.draft.pts.length-1]:null);
-  if(st.tool.startsWith('furn:')){let[x,z]=pt(e);if(st.snap&&!e.altKey){x=Math.round(x/0.05)*0.05;z=Math.round(z/0.05)*0.05;}st.mouse=[x,z];}
+  if(st.tool.startsWith('furn:')){let[x,z]=pt(e);if(st.snap&&!e.altKey){x=Math.round(x/SN())*SN();z=Math.round(z/SN())*SN();}st.mouse=[x,z];}
   if(st.tool==='measure'||st.tool==='calib')st.mouse=pt(e);   // ces deux outils prennent le point exact, sans aimantation
   if(st.tool!=='select')renderOver();
 });
@@ -6717,6 +6738,7 @@ const ML={S:640,wall:0.4,open:0.6,close:0.1,minT:4,cnt:0.4};
 const ML_SENS={prudente:[0.5,0.7],normale:[0.4,0.6],sensible:[0.3,0.45]};   // seuils murs / ouvertures
 function mlApply(){const v=ML_SENS[PREFS.detect]||ML_SENS.normale;ML.wall=v[0];ML.open=v[1];}
 mlApply();
+PREFS_HOOKS.push(()=>{st.snap=PREFS.snap!==false;mlApply();try{render();}catch(e){}});
 function mlSession(){
   if(!mlLoading)mlLoading=(async()=>{
     if(!window.ort)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/ort/ort.wasm.min.js';s.onload=ok;s.onerror=()=>ko(new Error('onnxruntime introuvable'));document.head.appendChild(s);});
@@ -8198,7 +8220,7 @@ async function githubDialog(mode,known){   // known : liste déjà connue (aprè
     '<div class="dlgbtns"><button class="ghost left" data-a="setup">Changer de dépôt ou de jeton</button><button class="ghost" data-a="cancel">Fermer</button></div>';
   const note=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
   if(mode==='save'){
-    const def=ghPlanName()||'Plan du studio';
+    const def=planDefName();
     ghShow('<h3>'+title+'</h3>'+
       '<input type="text" id="ghName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'">'+
       '<p class="warn" id="ghWarn" hidden></p>'+
@@ -8324,9 +8346,15 @@ function pickPlanFile(){
     rd.readAsText(f);};
   inp.click();
 }
+// nom proposé à « Enregistrer sous » (avec la date du jour si le réglage est activé)
+function planDefName(){
+  const b=ghPlanName()||'Plan du studio';if(!PREFS.nameDate)return b;
+  const d=new Date(),p=n=>String(n).padStart(2,'0'),t=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  return/\d{4}-\d{2}-\d{2}$/.test(b)?b.replace(/\d{4}-\d{2}-\d{2}$/,t):b+' '+t;
+}
 async function pcSave(name){
   if(!APP){dlPlan(name);planOpened(name,'Plan « '+name+' » téléchargé (dossier Téléchargements).');return;}
-  const r=await APP.planSave(name,planJson(name));
+  const r=await APP.planSave(name,planJson(name),PREFS.keep);
   planOpened(name,'Plan « '+name+' » enregistré dans '+r.path+'.');
 }
 async function pcSaveQuick(){
@@ -8340,7 +8368,7 @@ async function pcOpen(f){
 }
 // fenêtre « Ouvrir » (liste des plans du dossier) ou « Enregistrer sous » (nom du plan)
 async function pcDialog(mode,err){
-  if(!APP){if(mode==='save'){const def=ghPlanName()||'Plan du studio';
+  if(!APP){if(mode==='save'){const def=planDefName();
       ghShow('<h3>Enregistrer le plan sous</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'"><p class="note" style="margin:0">Dans le navigateur, le plan est téléchargé en fichier .json : pour le rouvrir, Ouvrir › choisis ce fichier.</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Télécharger</button></div>');
       const inp=ghDlg.querySelector('#pcName'),go=ghDlg.querySelector('#pcGo');inp.focus();inp.select();
       inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
@@ -8355,7 +8383,7 @@ async function pcDialog(mode,err){
   const foot='<p class="note" style="margin:10px 0 0">Dossier des plans : '+ghEsc(L.dir)+'</p>'+
     '<div class="dlgbtns"><button class="ghost left" data-a="folder">Ouvrir le dossier</button><button class="ghost" data-a="set">Paramètres…</button>'+(mode==='save'?'<button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Enregistrer</button>':'<button class="ghost" data-a="cancel">Fermer</button>')+'</div>';
   if(mode==='save'){
-    const def=ghPlanName()||'Plan du studio';
+    const def=planDefName();
     ghShow('<h3>'+title+'</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'">'+
       '<p class="warn" id="pcWarn"'+(err?'':' hidden')+'>'+ghEsc(err?'Problème : '+err:'')+'</p>'+
       (files.length?'<p class="note" style="margin:0 0 4px">Plans existants : '+files.map(f=>ghEsc(f.name)).join(' · ')+'</p>':'')+foot);
@@ -8435,9 +8463,7 @@ async function ghCopyToFolder(cfg,report){
   return{n,kept,total:list.length};
 }
 /* ---- fenêtre Paramètres ---- */
-const SP={get:()=>(window.studioPrefs?window.studioPrefs.get():{unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0}),set:o=>window.studioPrefs&&window.studioPrefs.set(o)};
 async function openSettings(){
-  const PREFS=SP.get();
   ghShow('<h3>Paramètres</h3><p>Lecture des réglages…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
   const cur=await storeGet(),gh=await ghStore.get(),ghOk=!!(gh&&gh.repo&&gh.token);
   if(!ghDlg.open)return;
@@ -8452,18 +8478,44 @@ async function openSettings(){
     sel=cur.store==='github'?'github':'pc';
   }
   opts.push({v:'github',t:'GitHub (dépôt privé)',d:ghOk?'connecté : '+gh.repo+' ; chaque enregistrement garde une version':'pas encore connecté'});
+  const info=APP&&APP.appInfo?await APP.appInfo().catch(()=>null):null;
   const SEL=(id,v,L)=>'<select id="'+id+'">'+L.map(o=>'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span>'+c+'</div>';
+  const NUM=(id,v,lo,hi)=>'<input type="number" id="'+id+'" min="'+lo+'" max="'+hi+'" value="'+v+'" style="width:64px">';
+  const CHK=(id,on)=>'<input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>';
+  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span><span class="setctl">'+c+'</span></div>';
   const SEC=t=>'<p class="setsec">'+t+'</p>';
   const prefsHtml=SEC('Affichage et cotes')+
+    ROW('Langue','Les textes connus passent en anglais ; les autres restent en français.',SEL('pfLang',PREFS.lang,[['fr','français'],['en','anglais']]))+
+    ROW('Thème','Apparence de l’interface',SEL('pfTheme',PREFS.theme,[['auto','automatique (comme Windows)'],['light','clair'],['dark','sombre']]))+
     ROW('Unité des longueurs','Cotes et longueurs écrites sur le plan 2D.',SEL('pfUnit',PREFS.unit,[['m','mètres (3,45 m)'],['cm','centimètres (345 cm)'],['ft','pieds et pouces (11\'-4")']]))+
     ROW('Cotes des murs (bouton Cotes)','Ce que mesure la cote écrite à l’extérieur de chaque mur.',SEL('pfCotes',PREFS.cotes,[['axe','sur l’axe du mur'],['int','nu intérieur'],['hors','hors tout']]))+
-    SEC('Plan 2D')+
-    ROW('Aimantation au démarrage','Les éléments se calent sur une grille de 5 cm (Alt la désactive pendant un geste).','<input type="checkbox" id="pfSnap"'+(PREFS.snap!==false?' checked':'')+'>')+
+    ROW('Taille du texte des cotes','Cotes, longueurs et étiquettes du plan 2D.',SEL('pfText',PREFS.text,[[0.8,'petit'],[1,'normal'],[1.3,'grand'],[1.6,'très grand']]))+
+    SEC('Plan 2D (nouveaux éléments)')+
+    ROW('Aimantation au démarrage','',CHK('pfSnap',PREFS.snap!==false))+
+    ROW('Pas de l’aimantation','Les éléments se calent sur ce pas (Alt la désactive pendant un geste).',SEL('pfSnapCm',PREFS.snapCm,[[1,'1 cm'],[2,'2 cm'],[5,'5 cm'],[10,'10 cm'],[25,'25 cm']]))+
+    ROW('Afficher la grille','',CHK('pfGrid',PREFS.grid!==false))+
+    ROW('Pas de la grille','',SEL('pfGridCm',PREFS.gridCm,[[0,'automatique selon le zoom'],[5,'5 cm'],[10,'10 cm'],[25,'25 cm'],[50,'50 cm']]))+
+    ROW('Épaisseur des nouveaux murs (cm)','',NUM('pfWallT',PREFS.wallT,3,60))+
+    ROW('Hauteur des nouveaux murs (cm)','0 = hauteur du plafond du niveau.',NUM('pfWallH',PREFS.wallH,0,600))+
+    ROW('Porte : largeur × hauteur (cm)','Valeurs proposées à la pose ; chaque élément se règle ensuite.',NUM('pfDoorW',PREFS.doorW,50,300)+' × '+NUM('pfDoorH',PREFS.doorH,150,300))+
+    ROW('Fenêtre : largeur × hauteur × allège (cm)','',NUM('pfWinW',PREFS.winW,30,400)+' × '+NUM('pfWinH',PREFS.winH,30,300)+' × '+NUM('pfWinSill',PREFS.winSill,0,200))+
     SEC('Détection des murs')+
     ROW('Sensibilité','« Prudente » évite les faux murs, « sensible » retrouve plus de cloisons fines.',SEL('pfDetect',PREFS.detect,[['prudente','prudente'],['normale','normale'],['sensible','sensible']]))+
-    SEC('Sauvegarde automatique')+
-    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]));
+    ROW('Échelle du plan importé','',SEL('pfScale',PREFS.scale,[['auto','lue automatiquement sur les cotes'],['ask','demandée à chaque fois']]))+
+    SEC('Sauvegarde et versions')+
+    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]))+
+    (APP?ROW('Garder les anciennes versions','Avant chaque enregistrement, l’ancienne version est mise de côté (dossier Versions).',SEL('pfKeep',PREFS.keep,[[0,'aucune'],[5,'les 5 dernières'],[10,'les 10 dernières']])):'')+
+    ROW('Ajouter la date au nom proposé','Pour « Enregistrer sous » : « Plan du studio 2026-12-15 ».',CHK('pfNameDate',!!PREFS.nameDate))+
+    SEC('Vue 3D et performances')+
+    ROW('Qualité','Ombres, résolution : à baisser sur un PC modeste.',SEL('pfQuality',PREFS.quality,[['haute','haute'],['moyenne','moyenne'],['basse','basse (sans ombres)']]))+
+    ROW('Vitesse de déplacement (promenade)','',SEL('pfWalk',PREFS.walk,[[0.6,'lente'],[1,'normale'],[1.5,'rapide'],[2,'très rapide']]))+
+    ROW('Sensibilité de la souris','Rotation de la vue et regard en promenade.',SEL('pfMouse',PREFS.mouse,[[0.5,'faible'],[1,'normale'],[1.5,'forte'],[2,'très forte']]))+
+    SEC('Mises à jour et version')+
+    ROW('Version installée',info?'':'Dans un navigateur : pas de mise à jour automatique.',info?'<b>'+ghEsc(info.version)+'</b>':'')+
+    (info&&info.canUpdate?ROW('Mises à jour automatiques','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.',CHK('pfUpd',info.autoUpdate!==false))+
+      '<div class="setrow"><button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button><button type="button" class="ghost" data-a="news">Voir les nouveautés</button></div>':
+      '<div class="setrow"><button type="button" class="ghost" data-a="news">Voir les nouveautés</button>'+(info?'<button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button>':'')+'</div>')+
+    '<div class="setrow"><span><b>Réinitialiser les réglages</b><small>Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).</small></span><button type="button" class="ghost" data-a="reset">Réinitialiser les réglages</button></div>';
   ghShow('<h3>Paramètres</h3><div class="setscroll"><p class="setsec" style="margin-top:0">Enregistrement des plans</p>'+
     '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
     '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
@@ -8488,13 +8540,24 @@ async function openSettings(){
     const c=choice();
     if(c.store==='pc'&&APP&&!c.dir){say('Indique le chemin du dossier.',true);if(dirIn)dirIn.focus();return;}
     const q=id=>ghDlg.querySelector('#'+id);
-    SP.set({unit:q('pfUnit').value,cotes:q('pfCotes').value,snap:q('pfSnap').checked,detect:q('pfDetect').value,auto:+q('pfAuto').value});
+    const nv=(id,d,lo,hi)=>{const v=parseFloat(q(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
+    const keepEl=q('pfKeep');
+    prefsSet({lang:q('pfLang').value,theme:q('pfTheme').value,unit:q('pfUnit').value,cotes:q('pfCotes').value,text:+q('pfText').value,
+      snap:q('pfSnap').checked,snapCm:+q('pfSnapCm').value,grid:q('pfGrid').checked,gridCm:+q('pfGridCm').value,
+      wallT:nv('pfWallT',10,3,60),wallH:nv('pfWallH',0,0,600),doorW:nv('pfDoorW',90,50,300),doorH:nv('pfDoorH',204,150,300),winW:nv('pfWinW',120,30,400),winH:nv('pfWinH',120,30,300),winSill:nv('pfWinSill',90,0,200),
+      detect:q('pfDetect').value,scale:q('pfScale').value,auto:+q('pfAuto').value,keep:keepEl?+keepEl.value:PREFS.keep,nameDate:q('pfNameDate').checked,
+      quality:q('pfQuality').value,walk:+q('pfWalk').value,mouse:+q('pfMouse').value});
+    const upd=q('pfUpd');if(upd&&info&&upd.checked!==(info.autoUpdate!==false))APP.setAutoUpdate(upd.checked).catch(()=>{});
     autoSaveStart();
     if(c.store==='github'&&!ghOk){ghSetup(gh,'','open');await storeSet(c).catch(()=>{});return;}
     ok.disabled=true;
     try{const r=await storeSet(c);ghDlg.close();autoNote(r.store==='github'?'Les plans s’enregistrent maintenant sur GitHub.':'Les plans s’enregistrent maintenant '+(r.dir?'dans '+r.dir:'sur ce PC')+'.');}
     catch(e){say('Problème : '+(e&&e.message||e),true);ok.disabled=false;}
   };
+  const bt=a=>ghDlg.querySelector('[data-a='+a+']');
+  if(bt('upd'))bt('upd').onclick=()=>{APP.checkUpdates();say('Recherche d’une mise à jour… (une fenêtre indiquera le résultat)');};
+  if(bt('news'))bt('news').onclick=()=>{ghDlg.close();showNews(true);};
+  if(bt('reset'))bt('reset').onclick=()=>{prefsSet(PREFS_DEF);autoSaveStart();openSettings();};
   const cp=ghDlg.querySelector('[data-a=ghcopy]');
   if(cp)cp.onclick=async()=>{
     const c=choice();if(c.store!=='pc'||!c.dir){say('Choisis d’abord un dossier (pas GitHub).',true);return;}
@@ -8506,11 +8569,12 @@ async function openSettings(){
   };
 }
 window.openSettings=openSettings;
+PREFS_HOOKS.push(()=>autoSaveStart());
 // sauvegarde automatique : toutes les N minutes, si le plan a un nom et des modifications non enregistrées
 let autoSaveT=null,autoSaveLast=Date.now();
 function autoSaveStart(){
   clearInterval(autoSaveT);autoSaveT=null;autoSaveLast=Date.now();
-  const mins=SP.get().auto;if(!(mins>0))return;
+  const mins=PREFS.auto;if(!(mins>0))return;
   autoSaveT=setInterval(()=>{
     if(Date.now()-autoSaveLast<mins*60000-1000)return;
     const ds=document.getElementById('docState');
@@ -8624,6 +8688,92 @@ if(desktop){
   desktop.ready();
 }
 
+/* ---------- Langue : français (par défaut) ou anglais ----------
+   L'interface est écrite en français. En anglais, les textes connus (barres, menus, outils du plan 2D,
+   fenêtres Paramètres et Aide) sont remplacés d'après ce dictionnaire ; ce qui n'y figure pas reste en français.
+   Pour traduire un texte de plus : ajouter une ligne « 'texte français':'English text' ».
+   Chaque texte anglais doit être unique (le retour au français se fait par la table inverse). */
+const EN={
+  /* barres du haut */
+  'Fichier':'File','Nouveau plan':'New plan','Nouveau plan (Ctrl+N)':'New plan (Ctrl+N)','Ouvrir un plan':'Open a plan','Ouvrir un plan (Ctrl+O)':'Open a plan (Ctrl+O)',
+  'Enregistrer':'Save','Enregistrer (Ctrl+S)':'Save (Ctrl+S)','Enregistrer sous…':'Save as…','Ouvrir le dossier des plans':'Open the plans folder','Paramètres…':'Settings…','Paramètres':'Settings',
+  'Plus d\'options de fichier':'More file options','Annuler':'Cancel','Annuler (Ctrl+Z)':'Undo (Ctrl+Z)','Rétablir':'Redo','Rétablir (Ctrl+Y)':'Redo (Ctrl+Y)',
+  'Vue 3D':'3D view','Plan 2D':'2D plan','Plan':'Plan','Promenade':'Walk','Se promener à hauteur d\'yeux':'Walk at eye level','Mode d\'affichage':'Display mode',
+  'Aide':'Help','Aide et raccourcis clavier':'Help and keyboard shortcuts','Aide et raccourcis clavier (F1)':'Help and keyboard shortcuts (F1)','Fermer':'Close','Quitter':'Quit',
+  'Plan sans titre':'Untitled plan','· modifié':'· modified','Affichage':'Display','Vue':'View','Navigation':'Navigation','Actions':'Actions','Historique':'History',
+  'Masquer les cotes (distances aux murs)':'Hide dimensions (distances to walls)','Vue de dessus':'Top view','Vue de dessus (T)':'Top view (T)','Vue en coupe':'Section view',
+  'Zoomer':'Zoom in','Zoomer (+)':'Zoom in (+)','Dézoomer':'Zoom out','Dézoomer (−)':'Zoom out (−)','Tout l\'appartement':'Whole flat','Tout':'All',
+  'Panneaux':'Panels','Objets':'Objects','Éclairage':'Lighting','Finitions':'Finishes','Structure':'Structure','Propriétés':'Properties',
+  'Rechercher un objet':'Search for an object','Aucun élément sélectionné':'Nothing selected','Supprimer':'Delete','Supprimer (Suppr)':'Delete (Del)','Verrouiller':'Lock','Désélectionner':'Deselect',
+  'Couleur':'Colour','Dimensions':'Dimensions','Nom':'Name','Taille':'Size','Disposition':'Layout','Luminaires':'Light fittings','Lumière du jour':'Daylight','Intensité':'Intensity',
+  'Jour':'Day','Soir':'Evening','Nuit':'Night','Chaude':'Warm','Neutre':'Neutral','Froide':'Cool','Sol':'Floor','Murs':'Walls','Salle de bain':'Bathroom','Cuisine':'Kitchen','Entrée':'Entrance',
+  'Terminer':'Finish','Terminer (Échap)':'Finish (Esc)','Valider la taille':'Confirm size','Recul':'Pull-back',
+  /* plan 2D */
+  'Sélection':'Select','Mesurer':'Measure','Pièce rectangulaire':'Rectangular room','Pièce (contour libre)':'Room (free outline)','Mur':'Wall','Zone rectangulaire (sans mur)':'Rectangular zone (no wall)',
+  'Zone libre (sans mur)':'Free zone (no wall)','Mise à l’échelle':'Set scale','Déplacer l’image':'Move the image','Porte':'Door','Fenêtre':'Window','Porte-fenêtre':'French window','Texte':'Text',
+  'Aimantation':'Snapping','Cotes':'Dimensions','Recentrer':'Re-centre','Niveaux':'Levels',
+  /* fenêtre Paramètres */
+  'Enregistrement des plans':'Saving plans','Affichage et cotes':'Display and dimensions','Plan 2D (nouveaux éléments)':'2D plan (new elements)','Détection des murs':'Wall detection','Sauvegarde et versions':'Saving and versions',
+  'Vue 3D et performances':'3D view and performance','Mises à jour et version':'Updates and version','Langue':'Language','Thème':'Theme','Unité des longueurs':'Length unit',
+  'Cotes et longueurs écrites sur le plan 2D.':'Dimensions and lengths written on the 2D plan.','Cotes des murs (bouton Cotes)':'Wall dimensions (Dimensions button)',
+  'Ce que mesure la cote écrite à l’extérieur de chaque mur.':'What the dimension written outside each wall measures.','Taille du texte des cotes':'Size of dimension text',
+  'Cotes, longueurs et étiquettes du plan 2D.':'Dimensions, lengths and labels on the 2D plan.','Apparence de l’interface':'Look of the interface',
+  'automatique (comme Windows)':'automatic (like Windows)','clair':'light','sombre':'dark','français':'French','anglais':'English',
+  'Les textes connus passent en anglais ; les autres restent en français.':'Known texts switch to English; the others stay in French.',
+  'mètres (3,45 m)':'metres (3.45 m)','centimètres (345 cm)':'centimetres (345 cm)','pieds et pouces (11\'-4")':'feet and inches (11\'-4")',
+  'sur l’axe du mur':'on the wall axis','nu intérieur':'inside face','hors tout':'overall','petit':'small','normal':'regular','grand':'large','très grand':'very large',
+  'Aimantation au démarrage':'Snapping on start-up','Pas de l’aimantation':'Snapping step','Les éléments se calent sur ce pas (Alt la désactive pendant un geste).':'Elements snap to this step (Alt turns it off during a gesture).',
+  'Afficher la grille':'Show the grid','Pas de la grille':'Grid step','automatique selon le zoom':'automatic, depending on zoom','Épaisseur des nouveaux murs (cm)':'Thickness of new walls (cm)',
+  'Hauteur des nouveaux murs (cm)':'Height of new walls (cm)','0 = hauteur du plafond du niveau.':'0 = the level\'s ceiling height.','Porte : largeur × hauteur (cm)':'Door: width × height (cm)',
+  'Fenêtre : largeur × hauteur × allège (cm)':'Window: width × height × sill (cm)','Valeurs proposées à la pose ; chaque élément se règle ensuite.':'Suggested when placing; each element can be adjusted afterwards.',
+  'Sensibilité':'Sensitivity','prudente':'cautious','normale':'standard','sensible':'sensitive','Échelle du plan importé':'Scale of an imported plan','lue automatiquement sur les cotes':'read automatically from dimensions','demandée à chaque fois':'asked every time',
+  'Enregistrer le plan tout seul':'Save the plan automatically','Seulement pour un plan déjà enregistré et modifié.':'Only for a plan that already has a name and unsaved changes.',
+  'jamais':'never','toutes les 2 minutes':'every 2 minutes','toutes les 5 minutes':'every 5 minutes','toutes les 10 minutes':'every 10 minutes',
+  'Garder les anciennes versions':'Keep earlier versions','Avant chaque enregistrement, l’ancienne version est mise de côté (dossier Versions).':'Before each save, the previous version is set aside (Versions folder).',
+  'aucune':'none','les 5 dernières':'the last 5','les 10 dernières':'the last 10','Ajouter la date au nom proposé':'Add the date to the suggested name','Pour « Enregistrer sous » : « Plan du studio 2026-12-15 ».':'For “Save as”: “Plan du studio 2026-12-15”.',
+  'Qualité':'Quality','Ombres, résolution : à baisser sur un PC modeste.':'Shadows, resolution: lower it on a modest PC.','haute':'high','moyenne':'medium','basse (sans ombres)':'low (no shadows)',
+  'Vitesse de déplacement (promenade)':'Walking speed','lente':'slow','rapide':'fast','très rapide':'very fast','Sensibilité de la souris':'Mouse sensitivity','Rotation de la vue et regard en promenade.':'View rotation and looking around when walking.','faible':'low','forte':'strong','très forte':'very strong',
+  'Mises à jour automatiques':'Automatic updates','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.':'Checks for new versions at start-up and every 4 hours.',
+  'Rechercher une mise à jour':'Check for updates','Voir les nouveautés':'See what\'s new','Version installée':'Installed version','Réinitialiser les réglages':'Reset settings',
+  'Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).':'Puts this window\'s settings back to their original values (the plans folder is unchanged).',
+  'Nouveautés':'What\'s new','Ouvrir':'Open','Renommer':'Rename'
+};
+const EN_REV={};Object.keys(EN).forEach(k=>{EN_REV[EN[k]]=k;});
+const EN_ATTR={'Annuler':'Undo'},EN_ATTR_REV={'Undo':'Annuler'};   // dans une infobulle, « Annuler » est le bouton d'annulation
+function trStr(s,en,attr){
+  const t=s.trim();if(!t)return s;
+  const r=((attr&&(en?EN_ATTR:EN_ATTR_REV))||{})[t]||(en?EN:EN_REV)[t];
+  return r===undefined?s:s.replace(t,r);
+}
+function trAttrs(n,en){
+  ['title','aria-label','placeholder'].forEach(a=>{const v=n.getAttribute(a);if(v){const w=trStr(v,en,true);if(w!==v)n.setAttribute(a,w);}});
+}
+function trNode(n,en){
+  if(n.nodeType===3){const v=trStr(n.nodeValue,en);if(v!==n.nodeValue)n.nodeValue=v;return;}
+  if(n.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.tagName))return;
+  trAttrs(n,en);
+  for(let c=n.firstChild;c;c=c.nextSibling)trNode(c,en);
+}
+let langObs=null;
+function langApply(){
+  const en=PREFS.lang==='en';
+  document.documentElement.lang=en?'en':'fr';
+  if(langObs){langObs.disconnect();langObs=null;}
+  trNode(document.body,en);
+  if(!en)return;
+  langObs=new MutationObserver(ms=>{
+    langObs.disconnect();
+    ms.forEach(m=>{
+      if(m.type==='childList')m.addedNodes.forEach(x=>trNode(x,true));
+      else if(m.type==='characterData')trNode(m.target,true);
+      else if(m.type==='attributes')trAttrs(m.target,true);
+    });
+    langObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});
+  });
+  langObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});
+}
+PREFS_HOOKS.push(langApply);
+if(PREFS.lang==='en')langApply();
 /* ---------- Image de la vue 3D (Fichier > Exporter une image, Ctrl+Maj+P) ---------- */
 async function exportShot(){
   const el=document.getElementById('autosave'),say=t=>{if(el)el.textContent=t;};
@@ -8640,6 +8790,13 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:22,date:'15 décembre 2026',t:'Paramètres complets',l:[
+    'Affichage : thème clair, sombre ou automatique ; taille du texte des cotes ; langue (français ou anglais pour les textes principaux).',
+    'Plan 2D : pas de l’aimantation, grille (affichage et pas), épaisseur et hauteur des nouveaux murs, dimensions proposées des portes et des fenêtres.',
+    'Détection : échelle lue automatiquement ou demandée à chaque fois.',
+    'Enregistrement : garder les 5 ou 10 dernières versions de chaque plan (dossier Versions), date dans le nom proposé.',
+    'Vue 3D : qualité (ombres, résolution), vitesse de promenade, sensibilité de la souris.',
+    'Mises à jour automatiques activables ou non, bouton « Rechercher une mise à jour », version installée, réinitialisation des réglages.']},
   {id:21,date:'15 décembre 2026',t:'Paramètres : unités, cotes, détection, sauvegarde automatique',l:[
     'La fenêtre Paramètres (menu Fichier › Paramètres…) regroupe maintenant plusieurs réglages : unité des longueurs (m, cm, pieds-pouces), ce que mesurent les cotes des murs (axe, nu intérieur, hors tout), aimantation au démarrage, sensibilité de la détection des murs et sauvegarde automatique du plan.',
     'La roue dentée de la barre du haut est retirée : les Paramètres se trouvent dans le menu Fichier.']},

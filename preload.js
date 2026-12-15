@@ -17,7 +17,11 @@ contextBridge.exposeInMainWorld('studioApp', {
   planList: () => ipcRenderer.invoke('plan:list'),
   planRead: file => ipcRenderer.invoke('plan:read', file),
   planExists: name => ipcRenderer.invoke('plan:exists', name),
-  planSave: (name, data) => ipcRenderer.invoke('plan:save', { name, data }),
+  planSave: (name, data, keep) => ipcRenderer.invoke('plan:save', { name, data, keep }),
+  // version installée, mises à jour automatiques (activées ou non), recherche manuelle
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  setAutoUpdate: on => ipcRenderer.invoke('app:auto-update', !!on),
+  checkUpdates: () => ipcRenderer.send('app:check-updates'),
   planDelete: file => ipcRenderer.invoke('plan:delete', file),
   planRename: (file, name) => ipcRenderer.invoke('plan:rename', { file, name }),
   planFolder: () => ipcRenderer.invoke('plan:folder'),

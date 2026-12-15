@@ -7,6 +7,13 @@ const W=3.73, D=4.04, H=2.94, T=0.12;
 const TL=0.60, FX=-0.375, OH=2.40, LH=1.95;   // face intérieure du dormant à 34 cm du nu intérieur du mur   // épaisseur, position du dormant, hauteur de baie, hauteur des vantaux
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY='studio3d-layout-v4';
+/* ---------- Préférences (fenêtre Paramètres) ---------- */
+const PREFS_KEY='studio3d-prefs';
+const PREFS_DEF={unit:'m',cotes:'axe',text:1,theme:'auto',lang:'fr',snap:true,snapCm:5,grid:true,gridCm:0,wallT:10,wallH:0,doorW:90,doorH:204,winW:120,winH:120,winSill:90,detect:'normale',scale:'auto',auto:0,keep:0,nameDate:false,quality:'haute',walk:1,mouse:1};
+const PREFS=Object.assign({},PREFS_DEF,(()=>{try{return JSON.parse(localStorage.getItem(PREFS_KEY))||{};}catch(e){return{};}})());
+const PREFS_HOOKS=[];   // fonctions rappelées quand un réglage change
+function prefsSet(o){Object.assign(PREFS,o);try{localStorage.setItem(PREFS_KEY,JSON.stringify(PREFS));}catch(e){}PREFS_HOOKS.forEach(f=>{try{f();}catch(e){}});}
+window.studioPrefs={get:()=>PREFS,set:prefsSet,reset:()=>prefsSet(PREFS_DEF)};
 
 /* ---------- Renderer / scène ---------- */
 const host=document.getElementById('scene');
@@ -101,7 +108,7 @@ canvas.addEventListener('pointerdown',e=>{
   e.stopImmediatePropagation();e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
-  if(walk.on&&walk.look){walk.yaw-=(e.clientX-walk.look.x)*0.005;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-(e.clientY-walk.look.y)*0.005));walk.look={x:e.clientX,y:e.clientY};return;}
+  if(walk.on&&walk.look){walk.yaw-=(e.clientX-walk.look.x)*0.005*PREFS.mouse;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-(e.clientY-walk.look.y)*0.005*PREFS.mouse));walk.look={x:e.clientX,y:e.clientY};return;}
   if(!drag)return;
   setRay(e);
   if(!ray.ray.intersectPlane(drag.plane,hitP))return;
@@ -178,6 +185,20 @@ controls.enableDamping=true;
 controls.maxPolarAngle=Math.PI/2-0.04;
 controls.minDistance=1.2;
 controls.maxDistance=16;
+// thème, qualité 3D, sensibilité de la souris
+function prefsApply3D(){
+  const de=document.documentElement;
+  if(PREFS.theme==='dark'||PREFS.theme==='light')de.setAttribute('data-theme',PREFS.theme);else de.removeAttribute('data-theme');
+  try{syncBg();}catch(e){}
+  const q=PREFS.quality,dpr=window.devicePixelRatio||1,sh=q!=='basse',ty=q==='haute'?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
+  renderer.setPixelRatio(Math.min(dpr,q==='haute'?2:q==='moyenne'?1.5:1));
+  if(renderer.shadowMap.enabled!==sh||renderer.shadowMap.type!==ty){
+    renderer.shadowMap.enabled=sh;renderer.shadowMap.type=ty;
+    scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{m.needsUpdate=true;});});
+  }
+  controls.rotateSpeed=PREFS.mouse;
+}
+PREFS_HOOKS.push(prefsApply3D);prefsApply3D();
 function resetView(){
   camera.position.set(W+2.4,5.0,D+4.4);
   controls.target.set(W/2,0.8,D/2);
@@ -228,7 +249,7 @@ function alignDoor(p,mx,mz,step){
   return false;
 }
 function stepWalk(dt){
-  const k=walk.keys,speed=1.3,turn=1.6;
+  const k=walk.keys,speed=1.3*PREFS.walk,turn=1.6;
   let fwd=(k.ArrowUp?1:0)-(k.ArrowDown?1:0),side=0;
   if(k.shift)side=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0);
   else walk.yaw+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*turn*dt;

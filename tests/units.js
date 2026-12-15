@@ -66,5 +66,15 @@ test('les surfaces en pieds carrés sont converties en m²', () => {
   eq(OCR.ocrLabels([W('174', 100, 140)]).areas.length, 0, 'nombre seul');
 });
 
+// dictionnaire anglais : pas deux textes français pour le même texte anglais (le retour au français serait faux)
+test('le dictionnaire anglais n’a pas de doublon', () => {
+  const l1 = src.indexOf('const EN={'), l2 = src.indexOf('const EN_REV');
+  const EN = new Function(src.slice(l1, l2) + '; return EN;')();
+  const seen = {}; const dup = [];
+  Object.keys(EN).forEach(k => { const v = EN[k].trim(); if (k.trim() === v) return; if (seen[v]) dup.push(seen[v] + ' / ' + k + ' → ' + v); seen[v] = k; });
+  if (dup.length) throw new Error(dup.join(' ; '));
+  if (Object.keys(EN).length < 100) throw new Error('dictionnaire trop court');
+});
+
 if (failures.length) { console.error('\n' + failures.length + ' échec(s) sur ' + count + '.'); process.exit(1); }
 console.log('\nTests unitaires : ' + count + ' réussis.');

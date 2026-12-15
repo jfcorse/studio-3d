@@ -14,6 +14,13 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:22,date:'15 décembre 2026',t:'Paramètres complets',l:[
+    'Affichage : thème clair, sombre ou automatique ; taille du texte des cotes ; langue (français ou anglais pour les textes principaux).',
+    'Plan 2D : pas de l’aimantation, grille (affichage et pas), épaisseur et hauteur des nouveaux murs, dimensions proposées des portes et des fenêtres.',
+    'Détection : échelle lue automatiquement ou demandée à chaque fois.',
+    'Enregistrement : garder les 5 ou 10 dernières versions de chaque plan (dossier Versions), date dans le nom proposé.',
+    'Vue 3D : qualité (ombres, résolution), vitesse de promenade, sensibilité de la souris.',
+    'Mises à jour automatiques activables ou non, bouton « Rechercher une mise à jour », version installée, réinitialisation des réglages.']},
   {id:21,date:'15 décembre 2026',t:'Paramètres : unités, cotes, détection, sauvegarde automatique',l:[
     'La fenêtre Paramètres (menu Fichier › Paramètres…) regroupe maintenant plusieurs réglages : unité des longueurs (m, cm, pieds-pouces), ce que mesurent les cotes des murs (axe, nu intérieur, hors tout), aimantation au démarrage, sensibilité de la détection des murs et sauvegarde automatique du plan.',
     'La roue dentée de la barre du haut est retirée : les Paramètres se trouvent dans le menu Fichier.']},

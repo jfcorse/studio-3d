@@ -166,7 +166,7 @@ async function githubDialog(mode,known){   // known : liste déjà connue (aprè
     '<div class="dlgbtns"><button class="ghost left" data-a="setup">Changer de dépôt ou de jeton</button><button class="ghost" data-a="cancel">Fermer</button></div>';
   const note=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
   if(mode==='save'){
-    const def=ghPlanName()||'Plan du studio';
+    const def=planDefName();
     ghShow('<h3>'+title+'</h3>'+
       '<input type="text" id="ghName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'">'+
       '<p class="warn" id="ghWarn" hidden></p>'+
@@ -292,9 +292,15 @@ function pickPlanFile(){
     rd.readAsText(f);};
   inp.click();
 }
+// nom proposé à « Enregistrer sous » (avec la date du jour si le réglage est activé)
+function planDefName(){
+  const b=ghPlanName()||'Plan du studio';if(!PREFS.nameDate)return b;
+  const d=new Date(),p=n=>String(n).padStart(2,'0'),t=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  return/\d{4}-\d{2}-\d{2}$/.test(b)?b.replace(/\d{4}-\d{2}-\d{2}$/,t):b+' '+t;
+}
 async function pcSave(name){
   if(!APP){dlPlan(name);planOpened(name,'Plan « '+name+' » téléchargé (dossier Téléchargements).');return;}
-  const r=await APP.planSave(name,planJson(name));
+  const r=await APP.planSave(name,planJson(name),PREFS.keep);
   planOpened(name,'Plan « '+name+' » enregistré dans '+r.path+'.');
 }
 async function pcSaveQuick(){
@@ -308,7 +314,7 @@ async function pcOpen(f){
 }
 // fenêtre « Ouvrir » (liste des plans du dossier) ou « Enregistrer sous » (nom du plan)
 async function pcDialog(mode,err){
-  if(!APP){if(mode==='save'){const def=ghPlanName()||'Plan du studio';
+  if(!APP){if(mode==='save'){const def=planDefName();
       ghShow('<h3>Enregistrer le plan sous</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'"><p class="note" style="margin:0">Dans le navigateur, le plan est téléchargé en fichier .json : pour le rouvrir, Ouvrir › choisis ce fichier.</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Télécharger</button></div>');
       const inp=ghDlg.querySelector('#pcName'),go=ghDlg.querySelector('#pcGo');inp.focus();inp.select();
       inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
@@ -323,7 +329,7 @@ async function pcDialog(mode,err){
   const foot='<p class="note" style="margin:10px 0 0">Dossier des plans : '+ghEsc(L.dir)+'</p>'+
     '<div class="dlgbtns"><button class="ghost left" data-a="folder">Ouvrir le dossier</button><button class="ghost" data-a="set">Paramètres…</button>'+(mode==='save'?'<button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Enregistrer</button>':'<button class="ghost" data-a="cancel">Fermer</button>')+'</div>';
   if(mode==='save'){
-    const def=ghPlanName()||'Plan du studio';
+    const def=planDefName();
     ghShow('<h3>'+title+'</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'">'+
       '<p class="warn" id="pcWarn"'+(err?'':' hidden')+'>'+ghEsc(err?'Problème : '+err:'')+'</p>'+
       (files.length?'<p class="note" style="margin:0 0 4px">Plans existants : '+files.map(f=>ghEsc(f.name)).join(' · ')+'</p>':'')+foot);
@@ -403,9 +409,7 @@ async function ghCopyToFolder(cfg,report){
   return{n,kept,total:list.length};
 }
 /* ---- fenêtre Paramètres ---- */
-const SP={get:()=>(window.studioPrefs?window.studioPrefs.get():{unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0}),set:o=>window.studioPrefs&&window.studioPrefs.set(o)};
 async function openSettings(){
-  const PREFS=SP.get();
   ghShow('<h3>Paramètres</h3><p>Lecture des réglages…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
   const cur=await storeGet(),gh=await ghStore.get(),ghOk=!!(gh&&gh.repo&&gh.token);
   if(!ghDlg.open)return;
@@ -420,18 +424,44 @@ async function openSettings(){
     sel=cur.store==='github'?'github':'pc';
   }
   opts.push({v:'github',t:'GitHub (dépôt privé)',d:ghOk?'connecté : '+gh.repo+' ; chaque enregistrement garde une version':'pas encore connecté'});
+  const info=APP&&APP.appInfo?await APP.appInfo().catch(()=>null):null;
   const SEL=(id,v,L)=>'<select id="'+id+'">'+L.map(o=>'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span>'+c+'</div>';
+  const NUM=(id,v,lo,hi)=>'<input type="number" id="'+id+'" min="'+lo+'" max="'+hi+'" value="'+v+'" style="width:64px">';
+  const CHK=(id,on)=>'<input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>';
+  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span><span class="setctl">'+c+'</span></div>';
   const SEC=t=>'<p class="setsec">'+t+'</p>';
   const prefsHtml=SEC('Affichage et cotes')+
+    ROW('Langue','Les textes connus passent en anglais ; les autres restent en français.',SEL('pfLang',PREFS.lang,[['fr','français'],['en','anglais']]))+
+    ROW('Thème','Apparence de l’interface',SEL('pfTheme',PREFS.theme,[['auto','automatique (comme Windows)'],['light','clair'],['dark','sombre']]))+
     ROW('Unité des longueurs','Cotes et longueurs écrites sur le plan 2D.',SEL('pfUnit',PREFS.unit,[['m','mètres (3,45 m)'],['cm','centimètres (345 cm)'],['ft','pieds et pouces (11\'-4")']]))+
     ROW('Cotes des murs (bouton Cotes)','Ce que mesure la cote écrite à l’extérieur de chaque mur.',SEL('pfCotes',PREFS.cotes,[['axe','sur l’axe du mur'],['int','nu intérieur'],['hors','hors tout']]))+
-    SEC('Plan 2D')+
-    ROW('Aimantation au démarrage','Les éléments se calent sur une grille de 5 cm (Alt la désactive pendant un geste).','<input type="checkbox" id="pfSnap"'+(PREFS.snap!==false?' checked':'')+'>')+
+    ROW('Taille du texte des cotes','Cotes, longueurs et étiquettes du plan 2D.',SEL('pfText',PREFS.text,[[0.8,'petit'],[1,'normal'],[1.3,'grand'],[1.6,'très grand']]))+
+    SEC('Plan 2D (nouveaux éléments)')+
+    ROW('Aimantation au démarrage','',CHK('pfSnap',PREFS.snap!==false))+
+    ROW('Pas de l’aimantation','Les éléments se calent sur ce pas (Alt la désactive pendant un geste).',SEL('pfSnapCm',PREFS.snapCm,[[1,'1 cm'],[2,'2 cm'],[5,'5 cm'],[10,'10 cm'],[25,'25 cm']]))+
+    ROW('Afficher la grille','',CHK('pfGrid',PREFS.grid!==false))+
+    ROW('Pas de la grille','',SEL('pfGridCm',PREFS.gridCm,[[0,'automatique selon le zoom'],[5,'5 cm'],[10,'10 cm'],[25,'25 cm'],[50,'50 cm']]))+
+    ROW('Épaisseur des nouveaux murs (cm)','',NUM('pfWallT',PREFS.wallT,3,60))+
+    ROW('Hauteur des nouveaux murs (cm)','0 = hauteur du plafond du niveau.',NUM('pfWallH',PREFS.wallH,0,600))+
+    ROW('Porte : largeur × hauteur (cm)','Valeurs proposées à la pose ; chaque élément se règle ensuite.',NUM('pfDoorW',PREFS.doorW,50,300)+' × '+NUM('pfDoorH',PREFS.doorH,150,300))+
+    ROW('Fenêtre : largeur × hauteur × allège (cm)','',NUM('pfWinW',PREFS.winW,30,400)+' × '+NUM('pfWinH',PREFS.winH,30,300)+' × '+NUM('pfWinSill',PREFS.winSill,0,200))+
     SEC('Détection des murs')+
     ROW('Sensibilité','« Prudente » évite les faux murs, « sensible » retrouve plus de cloisons fines.',SEL('pfDetect',PREFS.detect,[['prudente','prudente'],['normale','normale'],['sensible','sensible']]))+
-    SEC('Sauvegarde automatique')+
-    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]));
+    ROW('Échelle du plan importé','',SEL('pfScale',PREFS.scale,[['auto','lue automatiquement sur les cotes'],['ask','demandée à chaque fois']]))+
+    SEC('Sauvegarde et versions')+
+    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]))+
+    (APP?ROW('Garder les anciennes versions','Avant chaque enregistrement, l’ancienne version est mise de côté (dossier Versions).',SEL('pfKeep',PREFS.keep,[[0,'aucune'],[5,'les 5 dernières'],[10,'les 10 dernières']])):'')+
+    ROW('Ajouter la date au nom proposé','Pour « Enregistrer sous » : « Plan du studio 2026-12-15 ».',CHK('pfNameDate',!!PREFS.nameDate))+
+    SEC('Vue 3D et performances')+
+    ROW('Qualité','Ombres, résolution : à baisser sur un PC modeste.',SEL('pfQuality',PREFS.quality,[['haute','haute'],['moyenne','moyenne'],['basse','basse (sans ombres)']]))+
+    ROW('Vitesse de déplacement (promenade)','',SEL('pfWalk',PREFS.walk,[[0.6,'lente'],[1,'normale'],[1.5,'rapide'],[2,'très rapide']]))+
+    ROW('Sensibilité de la souris','Rotation de la vue et regard en promenade.',SEL('pfMouse',PREFS.mouse,[[0.5,'faible'],[1,'normale'],[1.5,'forte'],[2,'très forte']]))+
+    SEC('Mises à jour et version')+
+    ROW('Version installée',info?'':'Dans un navigateur : pas de mise à jour automatique.',info?'<b>'+ghEsc(info.version)+'</b>':'')+
+    (info&&info.canUpdate?ROW('Mises à jour automatiques','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.',CHK('pfUpd',info.autoUpdate!==false))+
+      '<div class="setrow"><button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button><button type="button" class="ghost" data-a="news">Voir les nouveautés</button></div>':
+      '<div class="setrow"><button type="button" class="ghost" data-a="news">Voir les nouveautés</button>'+(info?'<button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button>':'')+'</div>')+
+    '<div class="setrow"><span><b>Réinitialiser les réglages</b><small>Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).</small></span><button type="button" class="ghost" data-a="reset">Réinitialiser les réglages</button></div>';
   ghShow('<h3>Paramètres</h3><div class="setscroll"><p class="setsec" style="margin-top:0">Enregistrement des plans</p>'+
     '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
     '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
@@ -456,13 +486,24 @@ async function openSettings(){
     const c=choice();
     if(c.store==='pc'&&APP&&!c.dir){say('Indique le chemin du dossier.',true);if(dirIn)dirIn.focus();return;}
     const q=id=>ghDlg.querySelector('#'+id);
-    SP.set({unit:q('pfUnit').value,cotes:q('pfCotes').value,snap:q('pfSnap').checked,detect:q('pfDetect').value,auto:+q('pfAuto').value});
+    const nv=(id,d,lo,hi)=>{const v=parseFloat(q(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
+    const keepEl=q('pfKeep');
+    prefsSet({lang:q('pfLang').value,theme:q('pfTheme').value,unit:q('pfUnit').value,cotes:q('pfCotes').value,text:+q('pfText').value,
+      snap:q('pfSnap').checked,snapCm:+q('pfSnapCm').value,grid:q('pfGrid').checked,gridCm:+q('pfGridCm').value,
+      wallT:nv('pfWallT',10,3,60),wallH:nv('pfWallH',0,0,600),doorW:nv('pfDoorW',90,50,300),doorH:nv('pfDoorH',204,150,300),winW:nv('pfWinW',120,30,400),winH:nv('pfWinH',120,30,300),winSill:nv('pfWinSill',90,0,200),
+      detect:q('pfDetect').value,scale:q('pfScale').value,auto:+q('pfAuto').value,keep:keepEl?+keepEl.value:PREFS.keep,nameDate:q('pfNameDate').checked,
+      quality:q('pfQuality').value,walk:+q('pfWalk').value,mouse:+q('pfMouse').value});
+    const upd=q('pfUpd');if(upd&&info&&upd.checked!==(info.autoUpdate!==false))APP.setAutoUpdate(upd.checked).catch(()=>{});
     autoSaveStart();
     if(c.store==='github'&&!ghOk){ghSetup(gh,'','open');await storeSet(c).catch(()=>{});return;}
     ok.disabled=true;
     try{const r=await storeSet(c);ghDlg.close();autoNote(r.store==='github'?'Les plans s’enregistrent maintenant sur GitHub.':'Les plans s’enregistrent maintenant '+(r.dir?'dans '+r.dir:'sur ce PC')+'.');}
     catch(e){say('Problème : '+(e&&e.message||e),true);ok.disabled=false;}
   };
+  const bt=a=>ghDlg.querySelector('[data-a='+a+']');
+  if(bt('upd'))bt('upd').onclick=()=>{APP.checkUpdates();say('Recherche d’une mise à jour… (une fenêtre indiquera le résultat)');};
+  if(bt('news'))bt('news').onclick=()=>{ghDlg.close();showNews(true);};
+  if(bt('reset'))bt('reset').onclick=()=>{prefsSet(PREFS_DEF);autoSaveStart();openSettings();};
   const cp=ghDlg.querySelector('[data-a=ghcopy]');
   if(cp)cp.onclick=async()=>{
     const c=choice();if(c.store!=='pc'||!c.dir){say('Choisis d’abord un dossier (pas GitHub).',true);return;}
@@ -474,11 +515,12 @@ async function openSettings(){
   };
 }
 window.openSettings=openSettings;
+PREFS_HOOKS.push(()=>autoSaveStart());
 // sauvegarde automatique : toutes les N minutes, si le plan a un nom et des modifications non enregistrées
 let autoSaveT=null,autoSaveLast=Date.now();
 function autoSaveStart(){
   clearInterval(autoSaveT);autoSaveT=null;autoSaveLast=Date.now();
-  const mins=SP.get().auto;if(!(mins>0))return;
+  const mins=PREFS.auto;if(!(mins>0))return;
   autoSaveT=setInterval(()=>{
     if(Date.now()-autoSaveLast<mins*60000-1000)return;
     const ds=document.getElementById('docState');
