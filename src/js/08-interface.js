@@ -14,6 +14,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:17,date:'15 décembre 2026',t:'Plan 2D : cotes de l’élément choisi et textes sur le plan',l:[
+    'En sélectionnant un élément, la colonne de droite donne ses cotes : pour un mur, sa longueur sur l’axe, entre les murs voisins et hors tout ; pour une porte ou une fenêtre, l’écart jusqu’au mur de chaque côté ; pour un meuble, la distance aux murs autour.',
+    'Ces écarts se modifient directement : tape 50 cm et la porte (ou le meuble) se place à 50 cm du mur.',
+    'Le nouvel outil « Texte » (rail de gauche) écrit un texte sur le plan : sur une ou plusieurs lignes, avec sa taille, sa couleur, sa rotation et le gras. Il se déplace à la souris.']},
   {id:16,date:'15 décembre 2026',t:'Barres du haut harmonisées, cotes et murs droits',l:[
     'La barre du plan 2D est rangée comme celle de la vue 3D : nom du plan, Enregistrer et Annuler à gauche, le sélecteur « Vue 3D | Plan 2D » au milieu, puis les niveaux, les outils et l’aide.',
     'On passe de la vue 3D au plan 2D (et inversement) avec ce sélecteur, au même endroit dans les deux barres ; on peut enregistrer sans quitter le plan 2D.',

@@ -190,6 +190,51 @@ app.whenReady().then(async () => {
     })()`);
     check('un mur presque horizontal se redresse avec « Redresser le mur »', straight.had && !straight.after && /horizontal ✓/.test(straight.o1||''), JSON.stringify(straight));
     check('en tirant le bout d’un mur droit, il reste horizontal (sommet presque aligné ignoré)', /horizontal ✓/.test(straight.o2||''), JSON.stringify(straight));
+    // cotes de l'élément sélectionné : pièce de 4 x 3 m (murs de 10 cm), une porte, un meuble
+    const cotes = await run(`(async()=>{
+      const svg=document.querySelector('#hOv svg.plan'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(svg.getScreenCTM());return[q.x,q.y];};
+      const down=(x,z)=>{const[cx,cy]=cl(x,z);(document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      const field=re=>{const l=[...document.querySelectorAll('#hOv .side label')].find(l=>re.test(l.textContent));return l&&l.nextSibling;};
+      const val=re=>{const i=field(re);return i?+i.value:null;};
+      __ui.tool('wall');down(60,20);down(64,20);down(64,23);down(60,23);down(60,20);key('Escape');
+      __ui.tool('select');[...document.querySelectorAll('#hOv button')].find(b=>b.getAttribute('aria-label')==='Recentrer').click();await wait(100);
+      down(62,20);await wait(100);
+      const wall=[...document.querySelectorAll('#hOv .side .cotes b')].map(b=>b.textContent);
+      const pb=[...document.querySelectorAll('#hOv .side button')].find(b=>/^\\+ Porte$/.test(b.textContent));
+      if(!pb){key('Escape');return{wall,side:document.querySelector('#hOv .side').textContent.slice(0,300)};}
+      pb.click();await wait(100);
+      const g0=[val(/^Jusqu.au mur de gauche/),val(/^Jusqu.au mur de droite/)];
+      const gi=field(/^Jusqu.au mur de gauche/);gi.value='50';gi.dispatchEvent(new Event('change'));await wait(100);
+      const door={g0,g1:[val(/^Jusqu.au mur de gauche/),val(/^Jusqu.au mur de droite/)],pos:val(/^Position \\(cm du début/)};
+      // meuble posé dans la pièce : distance aux quatre murs ; la somme gauche + largeur + droite fait le nu intérieur
+      [...document.querySelectorAll('#hOv .tools .rb')].find(b=>/^Meubles/.test(b.textContent)).click();
+      document.querySelector('#hOv .fdrawer [data-furn="sofa"]').click();down(61.5,21.5);await wait(100);
+      __ui.tool('select');down(61.5,21.5);await wait(100);
+      const furn={g:[val(/^Au mur de gauche/),val(/^Au mur de droite/),val(/^Au mur du haut/),val(/^Au mur du bas/)],w:val(/^Largeur/),d:val(/^Profondeur/),r:val(/^Rotation/)};
+      const fi=field(/^Au mur de gauche/);if(fi){fi.value='20';fi.dispatchEvent(new Event('change'));await wait(100);}
+      furn.g1=val(/^Au mur de gauche/);
+      return{wall,door,furn};
+    })()`).catch(e => ({ err: String(e) }));
+    check('cotes d’un mur sélectionné : axe, nu intérieur et hors tout', JSON.stringify(cotes.wall) === JSON.stringify(['400 cm', '390 cm', '410 cm', '10 × 250 cm']), JSON.stringify(cotes));
+    check('cotes d’une porte : écart à chaque mur voisin, modifiable', cotes.door && cotes.door.g0[0] + cotes.door.g0[1] === 300 && cotes.door.g1[0] === 50 && cotes.door.g1[1] === 250 && cotes.door.pos === 100, JSON.stringify(cotes));
+    { const f = cotes.furn || {}, g = f.g || [], sw = f.r % 180 ? f.d : f.w, sd = f.r % 180 ? f.w : f.d;
+      check('cotes d’un meuble : distance aux quatre murs, modifiable', g.every(v => v !== null) && Math.abs(g[0] + sw + g[1] - 390) <= 1 && Math.abs(g[2] + sd + g[3] - 290) <= 1 && f.g1 === 20, JSON.stringify(cotes)); }
+    // texte libre sur le plan : posé, écrit sur deux lignes, gardé dans le plan, supprimé
+    const txt = await run(`(async()=>{
+      const svg=document.querySelector('#hOv svg.plan'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(svg.getScreenCTM());return[q.x,q.y];};
+      const down=(x,z)=>{const[cx,cy]=cl(x,z);(document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      __ui.tool('text');down(62,22);await wait(100);
+      const ta=document.querySelector('#hOv .side textarea');const foc=document.activeElement===ta;
+      ta.value='Séjour\\nparquet';ta.dispatchEvent(new Event('change'));await wait(100);
+      const lines=[...document.querySelectorAll('#hOv svg.plan [data-k=x] tspan')].map(e=>e.textContent);
+      const kept=Object.keys(localStorage).some(k=>/^studio3d-/.test(k)&&(localStorage.getItem(k)||'').includes('Séjour\\\\nparquet'));   // sauvegarde automatique du plan
+      [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Supprimer').click();await wait(100);
+      return{foc,lines,kept,left:document.querySelectorAll('#hOv svg.plan [data-k=x]').length};
+    })()`).catch(e => ({ err: String(e) }));
+    check('le plan 2D accepte un texte libre (deux lignes, enregistré, supprimable)', txt.foc && JSON.stringify(txt.lines) === '["Séjour","parquet"]' && txt.kept && txt.left === 0, JSON.stringify(txt));
     // détection des murs d'une image : plan de 6 x 4 m (1 pixel = 1 cm), murs de 20 cm, cloison de 10 cm avec une porte de 90 cm, une cote et du texte
     const det = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');

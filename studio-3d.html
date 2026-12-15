@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : da97ac3ae3eabad0dcfa33d6b686d5cc5d8ce074 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 18f553523e5693ed0450d9583e6deac2030bc0b1 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -4579,7 +4579,7 @@ function cleanBg(b){
   const cl=(v,a,c,d)=>isFinite(v)?Math.min(c,Math.max(a,+v)):d;
   return{src:b.src,cx:cl(b.cx,-500,500,0),cz:cl(b.cz,-500,500,0),w:cl(b.w,0.5,300,10),ar:cl(b.ar,0.05,20,1),rot:cl(b.rot,-360,360,0),op:cl(b.op,0.05,1,0.5),top:b.top!==false,on:b.on!==false,cal:b.cal?1:0};
 }
-const mkLevel=(n,ceil)=>({n,ceil:ceil||2.5,walls:[],ops:[],rooms:[],furn:[]});
+const mkLevel=(n,ceil)=>({n,ceil:ceil||2.5,walls:[],ops:[],rooms:[],furn:[],tx:[]});
 // Un plan a un ou plusieurs niveaux (étages). house.walls, .ops, .rooms, .furn et .ceil désignent toujours ceux du niveau actif (house.cur) :
 // tout le code d'édition reste donc inchangé. house.vis : afficher aussi les niveaux au-dessus du niveau actif.
 const house={on:false,seq:1,levels:[mkLevel('Rez-de-chaussée')],cur:0,vis:false,
@@ -4587,6 +4587,7 @@ const house={on:false,seq:1,levels:[mkLevel('Rez-de-chaussée')],cur:0,vis:false
   get ops(){return this.levels[this.cur].ops;},set ops(v){this.levels[this.cur].ops=v;},
   get rooms(){return this.levels[this.cur].rooms;},set rooms(v){this.levels[this.cur].rooms=v;},
   get furn(){return this.levels[this.cur].furn;},set furn(v){this.levels[this.cur].furn=v;},
+  get tx(){const L=this.levels[this.cur];return L.tx||(L.tx=[]);},set tx(v){this.levels[this.cur].tx=v;},
   get ceil(){return this.levels[this.cur].ceil;},set ceil(v){this.levels[this.cur].ceil=v;},
   toJSON(){return{on:this.on,seq:this.seq,cur:this.cur,levels:this.levels};}};
 const elevOf=i=>{let e=0;for(let j=0;j<i&&j<house.levels.length;j++)e+=house.levels[j].ceil+SLAB;return e;};   // altitude du sol du niveau i
@@ -4603,6 +4604,9 @@ function houseLoad(h){
     if(!s||typeof s!=='object')s={};
     house.levels.push(mkLevel(String(s.n||(li?'Étage '+li:'Rez-de-chaussée')).slice(0,40),cl(s.ceil,2,5,2.5)));house.cur=li;
     {const bgc=cleanBg(s.bg);if(bgc)house.levels[li].bg=bgc;}
+    (Array.isArray(s.tx)?s.tx:[]).forEach(q=>{   // textes posés sur le plan
+      if(q&&typeof q.s==='string'&&q.s.trim()&&[q.x,q.z].every(isFinite))house.levels[li].tx.push({id:String(q.id),s:q.s.slice(0,300),x:+q.x,z:+q.z,h:cl(q.h,0.05,2,0.25),c:/^#[0-9a-f]{6}$/i.test(q.c)?q.c:'#1f2a2e',r:cl(q.r,0,359,0),b:!!q.b});
+    });
     (s.walls||[]).forEach(w=>{if(w&&[w.x1,w.z1,w.x2,w.z2].every(isFinite))house.walls.push({id:String(w.id),x1:+w.x1,z1:+w.z1,x2:+w.x2,z2:+w.z2,t:cl(w.t,0.03,0.6,0.1),h:cl(w.h,0.5,6,2.5),rm:Array.isArray(w.rm)?w.rm.map(String):[]});});
     (s.ops||[]).forEach(o=>{if(o&&house.walls.some(w=>w.id===String(o.w)))house.ops.push({id:String(o.id),w:String(o.w),d:cl(o.d,0,50,1),ow:cl(o.ow,0.3,5,0.9),oh:cl(o.oh,0.3,3,2.04),sill:cl(o.sill,0,2.5,0),k:['door','window','french'].includes(o.k)?o.k:'door',n:String(o.n||'').slice(0,40),fl:o.fl?1:0,hg:o.hg?1:0});});
     (s.furn||[]).forEach(q=>{
@@ -5371,6 +5375,36 @@ const gGrid=ce('g',{},svg),gMain=ce('g',{},svg),gOver=ce('g',{},svg),gRule=ce('g
 /* ---- géométrie ---- */
 const wallLen=w=>Math.hypot(w.x2-w.x1,w.z2-w.z1);
 const wallById=id=>house.walls.find(w=>w.id===id);
+/* ---- cotes de l'élément sélectionné (colonne de droite) ---- */
+// ce qui touche un bout de mur (end 0 = début, 1 = fin) : angle avec un autre mur, mur traversant (T) ou rien ; h = demi-épaisseur de l'autre mur
+function wallEnd(w,end){
+  const p=end?[w.x2,w.z2]:[w.x1,w.z1];let r={k:'free',h:0};
+  house.walls.forEach(q=>{
+    if(q===w)return;
+    if(near([q.x1,q.z1],p)||near([q.x2,q.z2],p)){if(r.k!=='T'&&q.t/2>r.h)r={k:'corner',h:q.t/2};return;}
+    const Lq=wallLen(q);if(Lq<0.05)return;const ux=(q.x2-q.x1)/Lq,uz=(q.z2-q.z1)/Lq,px=p[0]-q.x1,pz=p[1]-q.z1,t=px*ux+pz*uz;
+    if(t>0&&t<Lq&&Math.abs(-px*uz+pz*ux)<0.03)r={k:'T',h:q.t/2};
+  });
+  return r;
+}
+// nom à l'écran du côté d'un bout de mur : gauche/droite pour un mur plutôt horizontal, haut/bas sinon
+function wallEndSide(w,end){
+  const hz=Math.abs(w.x2-w.x1)>=Math.abs(w.z2-w.z1),a=end?(hz?w.x2:w.z2):(hz?w.x1:w.z1),b=end?(hz?w.x1:w.z1):(hz?w.x2:w.z2);
+  return hz?(a<=b?'gauche':'droite'):(a<=b?'haut':'bas');
+}
+const SIDE_DE={gauche:'de gauche',droite:'de droite',haut:'du haut',bas:'du bas'};
+// distance libre d'un point jusqu'à la face du premier mur rencontré dans la direction (dx,dz) (un axe) ; null si aucun mur
+function wallGap(ox,oz,dx,dz,skip){
+  let best=null;
+  house.walls.forEach(w=>{
+    if(w===skip)return;const L=wallLen(w);if(L<0.05)return;
+    const ux=(w.x2-w.x1)/L,uz=(w.z2-w.z1)/L;let d,s;
+    if(dx){if((w.z1-oz)*(w.z2-oz)>0||Math.abs(uz)<1e-6)return;const x=w.x1+(oz-w.z1)/(w.z2-w.z1)*(w.x2-w.x1);d=(x-ox)*dx;s=Math.abs(uz);}
+    else{if((w.x1-ox)*(w.x2-ox)>0||Math.abs(ux)<1e-6)return;const z=w.z1+(ox-w.x1)/(w.x2-w.x1)*(w.z2-w.z1);d=(z-oz)*dz;s=Math.abs(ux);}
+    d-=w.t/2/s;if(d>-0.01&&(best===null||d<best))best=Math.max(0,d);
+  });
+  return best;
+}
 const roomArea=r=>{let a=0;r.pts.forEach((p,i)=>{const q=r.pts[(i+1)%r.pts.length];a+=p[0]*q[1]-q[0]*p[1];});return Math.abs(a)/2;};
 const roomCenter=r=>{let x=0,z=0;r.pts.forEach(p=>{x+=p[0];z+=p[1];});return[x/r.pts.length,z/r.pts.length];};
 const near=(a,b,t=0.012)=>Math.abs(a[0]-b[0])<t&&Math.abs(a[1]-b[1])<t;
@@ -5584,11 +5618,12 @@ function selObj(){
   if(st.sel.k==='w')return wallById(st.sel.id);
   if(st.sel.k==='o')return house.ops.find(o=>o.id===st.sel.id);
   if(st.sel.k==='f')return house.furn.find(q=>q.id===st.sel.id);
+  if(st.sel.k==='x')return house.tx.find(q=>q.id===st.sel.id);
   return house.rooms.find(r=>r.id===st.sel.id);
 }
 function deleteSel(){
   const o=selObj();if(!o)return;
-  if(st.sel.k==='w'){removeWall(o);autoRooms();}else if(st.sel.k==='o')house.ops=house.ops.filter(q=>q!==o);else if(st.sel.k==='f')furnRemove(furnItem(o.id));else removeRoom(o);
+  if(st.sel.k==='w'){removeWall(o);autoRooms();}else if(st.sel.k==='o')house.ops=house.ops.filter(q=>q!==o);else if(st.sel.k==='f')furnRemove(furnItem(o.id));else if(st.sel.k==='x')house.tx=house.tx.filter(q=>q!==o);else removeRoom(o);
   st.sel=null;commit();
 }
 function commit(){render();save2();}
@@ -5687,7 +5722,18 @@ function renderMain(){
       ce('text',{x:w.x1+ux*o.d-uz*off,y:w.z1+uz*o.d+ux*off,'text-anchor':'middle','dominant-baseline':'middle','font-size':pxm()*12,fill:'#2c5d7a','font-weight':600,stroke:'#fff','stroke-width':pxm()*3,'paint-order':'stroke','pointer-events':'none'},gMain,o.n);
     }
   });
+  house.tx.forEach(q=>txtDraw(q));
   if(st.dims)drawDims();
+}
+// texte libre posé sur le plan : taille en mètres (il grandit avec le zoom, comme le dessin), plusieurs lignes possibles
+function txtDraw(q){
+  const sel=st.sel&&st.sel.k==='x'&&st.sel.id===q.id,lines=q.s.split('\n');
+  const g=ce('g',{transform:`rotate(${q.r||0} ${q.x} ${q.z})`,'data-k':'x','data-id':q.id,style:'cursor:move'},gMain);
+  const t=ce('text',{x:q.x,y:q.z-(lines.length-1)*q.h*0.6,'text-anchor':'middle','dominant-baseline':'middle','font-size':q.h,fill:q.c,'font-weight':q.b?700:400,stroke:'#fff','stroke-width':q.h*0.12,'paint-order':'stroke','stroke-linejoin':'round'},g);
+  lines.forEach((l,i)=>ce('tspan',{x:q.x,dy:i?q.h*1.2:0},t,l||' '));
+  let bb=null;try{bb=t.getBBox();}catch(e){}
+  if(bb&&bb.width){const m=q.h*0.15;
+    g.insertBefore(ce('rect',{x:bb.x-m,y:bb.y-m,width:bb.width+2*m,height:bb.height+2*m,rx:q.h*0.12,fill:sel?'rgba(47,111,115,.08)':'transparent',stroke:sel?'#2f6f73':'none','stroke-width':pxm()*1.5,'stroke-dasharray':pxm()*5+' '+pxm()*3}),t);}
 }
 // cotes : longueur de chaque mur écrite le long du mur, côté extérieur de la pièce quand on le connaît
 function drawDims(){
@@ -5916,8 +5962,8 @@ const iconSvg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
 const TOOL_ICON={select:'M5 3l12 9-5 1-3 5z',measure:'M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3',rect:'M4 6h16v12H4z',room:'M4 18V7l6-3 10 4v10z',wall:'M3 19L21 5',zrect:'M4 6h16v12H4z',zone:'M4 18V7l6-3 10 4v10z',
   door:'M6 21V4h12v17M6 4l9 3v14',window:'M4 6h16v12H4zM12 6v12M4 12h16',french:'M5 21V3h14v18M12 3v18M5 14h14',calib:'M3 17h18M3 13v8M21 13v8M8 17v-3M13 17v-3M18 17v-3',
   bgmove:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',import:'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4',detect:'M4 4h16v16H4zM4 12h8M12 4v16M16 12h4',
-  furn:'M4 12v5h16v-5M6 12V9a2 2 0 012-2h8a2 2 0 012 2v3M4 12a2 2 0 014 0M16 12a2 2 0 014 0'};
-const TOOL_NAME={select:'Sélection',measure:'Mesurer',rect:'Pièce rectangulaire',room:'Pièce (contour libre)',wall:'Mur',zrect:'Zone rectangulaire (sans mur)',zone:'Zone libre (sans mur)',calib:'Mise à l\u2019échelle',bgmove:'Déplacer l\u2019image',door:'Porte',window:'Fenêtre',french:'Porte-fenêtre'};
+  furn:'M4 12v5h16v-5M6 12V9a2 2 0 012-2h8a2 2 0 012 2v3M4 12a2 2 0 014 0M16 12a2 2 0 014 0',text:'M5 6V4h14v2M12 4v16M9 20h6'};
+const TOOL_NAME={select:'Sélection',measure:'Mesurer',rect:'Pièce rectangulaire',room:'Pièce (contour libre)',wall:'Mur',zrect:'Zone rectangulaire (sans mur)',zone:'Zone libre (sans mur)',calib:'Mise à l\u2019échelle',bgmove:'Déplacer l\u2019image',door:'Porte',window:'Fenêtre',french:'Porte-fenêtre',text:'Texte'};
 function openMenu(btn,title,items){
   const same=flyEl&&flyEl.dataset.owner===title;closeFly();if(same)return;
   const m=he('div',{class:'rpop','data-owner':title},ov);flyEl=m;
@@ -6004,6 +6050,7 @@ function renderTools(){
   he('hr',{},tools);
   rb('Ouvertures','door',{k:'open',keys:['door','window','french'],m:b=>openMenu(b,'Poser sur un mur',items([['door','Porte'],['window','Fenêtre'],['french','Porte-fenêtre']])),title:'Poser une porte ou une fenêtre sur un mur'});
   rb('Meubles','furn',{k:'furn',on:T.startsWith('furn:'),m:()=>openFurn(),title:'Catalogue de meubles'});
+  rb('Texte','text',{k:'text',title:'Écrire un texte sur le plan (nom, remarque, mesure…)'});
   he('hr',{},tools);
   rb('Plan importé','import',{k:'plan',keys:['calib','bgmove','import','detect'],on:T==='calib'||T==='bgmove'||!!st.det||!!st.pdf,title:'Image ou PDF de plan à décalquer',m:b=>openMenu(b,'Plan importé',[
     {k:'import',l:bgc?'Remplacer l\u2019image ou le PDF…':'Importer une image ou un PDF…',fn:()=>bgFile.click()}].concat(bgc?[
@@ -6017,6 +6064,7 @@ function renderTools(){
     measure:'Clique deux points (sur l\u2019image, un mur, un meuble…) : la distance s\u2019affiche à droite. Un nouveau clic recommence ; Échap pour quitter.',
     calib:'Clique deux points de l\u2019image dont tu connais la distance réelle (un mur coté, une porte…), puis saisis cette distance à droite.',
     bgmove:'Glisse l\u2019image pour la placer sous le plan (rotation et taille à droite).',
+    text:'Clique sur le plan à l\u2019endroit du texte, puis écris-le dans la colonne de droite.',
     door:'Clique sur un mur pour poser une porte.',window:'Clique sur un mur pour poser une fenêtre.',french:'Clique sur un mur pour poser une porte-fenêtre.'};
   // aide de l'outil actif, en bas à gauche du plan
   hintBar.textContent='';
@@ -6170,6 +6218,18 @@ function renderSide(){
     num(row,'Hauteur (cm)',Math.round(o.h*100),50,600,5,v=>{o.h=v/100;});
     num(row,'Épaisseur (cm)',Math.round(o.t*100),3,60,1,v=>{o.t=v/100;});
     {const t=wallTilt(o);he('p',{class:'hint',style:'margin:6px 0 0;color:'+(t.dev<0.01?'#2c7a3f':'#c25a00')},side,'Orientation : '+tiltTxt(t,L));}
+    {const e0=wallEnd(o,0),e1=wallEnd(o,1),cm=v=>Math.round(v*100)+' cm';
+      const inn=L-e0.h-e1.h,out=L+(e0.k==='corner'?e0.h:-e0.h)+(e1.k==='corner'?e1.h:-e1.h);   // à un angle, l'extérieur dépasse ; contre un mur traversant, non
+      he('h3',{},side,'Cotes');
+      const t=he('div',{class:'cotes'},side);
+      const li=(a,b)=>{he('span',{},t,a);he('b',{},t,b);};
+      li('Sur l\u2019axe',cm(L));
+      li('Nu intérieur (entre les murs voisins)',cm(inn));
+      if(Math.abs(out-inn)>0.005)li('Hors tout',cm(out));
+      li('Épaisseur × hauteur',Math.round(o.t*100)+' × '+Math.round(o.h*100)+' cm');
+      const ops=house.ops.filter(q=>q.w===o.id);
+      if(ops.length)li('Ouvertures',ops.length+' ('+ops.map(q=>Math.round(q.ow*100)).join(', ')+' cm de large)');
+    }
     {const t=wallTilt(o);if(t.dev<0.01){   // mur droit : sa position (axe) se règle au centimètre, les deux bouts se déplacent ensemble
       const hz=t.hz,v=hz?(o.z1+o.z2)/2:(o.x1+o.x2)/2;
       num(side,hz?'Position Z de l\u2019axe (cm)':'Position X de l\u2019axe (cm)',Math.round(v*100),-100000,100000,1,nv=>{
@@ -6208,6 +6268,15 @@ function renderSide(){
     if(!K.ceil)num(row,'Hauteur de pose (cm)',cmv(o.y||0),0,280,5,v=>{o.y=v/100;upd();});
     num(row,'Position X (cm)',cmv(o.x),-5000,5000,5,v=>{o.x=v/100;upd();});
     num(row,'Position Z (cm)',cmv(o.z),-5000,5000,5,v=>{o.z=v/100;upd();});
+    {// distance libre jusqu'au mur le plus proche de chaque côté (contour du meuble, même tourné), modifiable
+      const c=Math.abs(Math.cos(o.r)),sn=Math.abs(Math.sin(o.r)),ex=c*o.w/2+sn*o.d/2,ez=sn*o.w/2+c*o.d/2;
+      const dirs=[['gauche',-1,0],['droite',1,0],['haut',0,-1],['bas',0,1]].map(([n,dx,dz])=>({n,dx,dz,g:wallGap(o.x+dx*ex,o.z+dz*ez,dx,dz)})).filter(d=>d.g!==null);
+      if(dirs.length){
+        he('h3',{},side,'Cotes');
+        const r2=he('div',{class:'two'},side);
+        dirs.forEach(d=>num(r2,'Au mur '+SIDE_DE[d.n]+' (cm)',Math.round(d.g*100),0,5000,1,v=>{const m=v/100-d.g;o.x-=d.dx*m;o.z-=d.dz*m;upd();}));
+      }
+    }
     if(K.opts){
       he('h3',{},side,'Options');
       const O=furnOpts(o);
@@ -6264,6 +6333,31 @@ function renderSide(){
     num(row,'Hauteur (cm)',Math.round(o.oh*100),30,300,5,v=>{o.oh=v/100;});
     num(row,'Allège (cm du sol)',Math.round(o.sill*100),0,250,5,v=>{o.sill=v/100;});
     num(row,'Position (cm du début)',Math.round(o.d*100),0,Math.round(L*100),5,v=>{o.d=v/100;clampOps();});
+    if(w){   // écarts de chaque côté jusqu'au mur voisin (nu du mur), modifiables
+      he('h3',{},side,'Cotes');
+      const r2=he('div',{class:'two'},side);
+      [0,1].forEach(end=>{
+        const e=wallEnd(w,end),g=(end?L-o.d-o.ow/2:o.d-o.ow/2)-e.h;
+        const sd=wallEndSide(w,end),lab=(e.k==='free'?'Jusqu\u2019au bout du mur, à '+sd:'Jusqu\u2019au mur '+SIDE_DE[sd])+' (cm)';
+        num(r2,lab,Math.round(g*100),0,Math.round(L*100),1,v=>{const off=v/100+e.h+o.ow/2;o.d=end?L-off:off;clampOps();});
+      });
+      he('p',{class:'hint',style:'margin:4px 0 0'},side,'Ouverture '+Math.round(o.ow*100)+' × '+Math.round(o.oh*100)+' cm, à '+Math.round(o.sill*100)+' cm du sol (haut à '+Math.round((o.sill+o.oh)*100)+' cm).');
+    }
+  }else if(st.sel.k==='x'){
+    he('h3',{},side,'Texte');
+    he('label',{class:'l'},side,'Texte (Entrée : nouvelle ligne)');
+    const ta=he('textarea',{rows:3,maxlength:300,style:'width:100%;box-sizing:border-box;font:inherit;resize:vertical'},side);ta.value=o.s;
+    ta.addEventListener('input',()=>{if(ta.value.trim()){o.s=ta.value;renderMain();}});
+    ta.addEventListener('change',()=>{if(ta.value.trim())o.s=ta.value.slice(0,300);else ta.value=o.s;commit();});
+    if(st.focus){st.focus=false;setTimeout(()=>{ta.focus();ta.select();},0);}
+    const row=he('div',{class:'two'},side);
+    num(row,'Taille des lettres (cm)',Math.round(o.h*100),5,200,5,v=>{o.h=v/100;});
+    num(row,'Rotation (°)',Math.round(o.r||0),0,359,15,v=>{o.r=v;});
+    he('label',{class:'l'},side,'Couleur');
+    const c=he('input',{type:'color',value:o.c},side);c.addEventListener('change',()=>{o.c=c.value;commit();});
+    const lb=he('label',{class:'l',style:'display:flex;gap:8px;align-items:center'},side),cb=he('input',{type:'checkbox'},lb);cb.checked=!!o.b;he('span',{},lb,'Gras');
+    cb.addEventListener('change',()=>{o.b=cb.checked;commit();});
+    he('p',{class:'hint'},side,'Glisse le texte sur le plan pour le déplacer. Il apparaît sur le plan 2D, pas dans la vue 3D.');
   }else{
     he('h3',{},side,o.z?'Zone (sans mur)':'Pièce');
     he('label',{class:'l'},side,'Nom');
@@ -6289,7 +6383,7 @@ function renderSide(){
     }
     const wh=house.walls.filter(w=>w.rm.includes(o.id));
     if(!o.z)num(side,'Hauteur des murs de la pièce (cm)',wh.length?Math.round(wh[0].h*100):Math.round(house.ceil*100),50,600,5,v=>{wh.forEach(w=>{w.h=v/100;});});
-    he('p',{class:'hint'},side,'Surface : '+fm(roomArea(o))+' m²');
+    he('p',{class:'hint'},side,'Surface : '+fm(roomArea(o))+' m² · périmètre : '+fm(Math.round(o.pts.reduce((a,p,i)=>{const q=o.pts[(i+1)%o.pts.length];return a+Math.hypot(q[0]-p[0],q[1]-p[1]);},0)*100)/100)+' m');
   }
   const del=he('button',{class:'hb danger',type:'button',style:'margin-top:12px'},side,'Supprimer');
   del.addEventListener('click',deleteSel);
@@ -6344,6 +6438,7 @@ svg.addEventListener('pointerdown',e=>{
       st.sel={k:hit.dataset.k,id:hit.dataset.id};
       if(st.sel.k==='f'){const it=furnItem(st.sel.id);if(it&&!lockedIds.has(it.id)){const[x,z]=pt(e);st.drag={mode:'furn',it,dx:it.f.x-x,dz:it.f.z-z,moved:false};svg.setPointerCapture(e.pointerId);}}
       if(st.sel.k==='o'){const o=selObj();st.drag={mode:'op',o,moved:false};svg.setPointerCapture(e.pointerId);}
+      if(st.sel.k==='x'){const o=selObj();if(o){const[x,z]=pt(e);st.drag={mode:'txt',o,dx:o.x-x,dz:o.z-z,moved:false};svg.setPointerCapture(e.pointerId);}}
       render();return;
     }
     st.sel=null;render();startPan();return;
@@ -6353,6 +6448,11 @@ svg.addEventListener('pointerdown',e=>{
     const it=furnAdd(tool.slice(5),{x,z});
     if(it){furnClamp(it);if(grid){furnSnap(it);furnClamp(it);}furnPull();st.sel={k:'f',id:it.id};if(!e.shiftKey)st.tool='select';commit();}
     return;
+  }
+  if(tool==='text'){   // nouveau texte, à écrire tout de suite dans la colonne de droite
+    let[x,z]=pt(e);if(st.snap&&!e.altKey){x=Math.round(x/0.05)*0.05;z=Math.round(z/0.05)*0.05;}
+    const q={id:houseId(),s:'Texte',x:r3(x),z:r3(z),h:0.15,c:'#1f2a2e',r:0,b:false};house.tx.push(q);
+    st.sel={k:'x',id:q.id};st.tool='select';st.focus=true;commit();return;
   }
   if(tool==='bgmove'){const b=house.levels[house.cur].bg;if(b){const q=pt(e);st.drag={mode:'bg',b,px:q[0],pz:q[1],cx:b.cx,cz:b.cz,moved:false};svg.setPointerCapture(e.pointerId);}return;}
   if(tool==='measure'){const q=pt(e);st.meas=st.meas&&st.meas.length===1?st.meas.concat([q]):[q];if(st.meas.length===2)render();else renderOver();return;}
@@ -6401,6 +6501,7 @@ svg.addEventListener('pointermove',e=>{
       d.it.obj.rotation.y=r;q.r=r;furnClamp(d.it);d.moved=true;renderMain();renderOver();
     }
     else if(d.mode==='rect'){st.mouse=snapPt(e,null);renderOver();}
+    else if(d.mode==='txt'){const[x,z]=pt(e);let nx=x+d.dx,nz=z+d.dz;if(st.snap&&!e.altKey){nx=Math.round(nx/0.05)*0.05;nz=Math.round(nz/0.05)*0.05;}d.o.x=r3(nx);d.o.z=r3(nz);d.moved=true;renderMain();renderOver();}
     else if(d.mode==='bg'){const q=pt(e);d.b.cx=d.cx+q[0]-d.px;d.b.cz=d.cz+q[1]-d.pz;d.moved=true;renderMain();renderOver();}
     return;
   }
@@ -6421,7 +6522,7 @@ const endDrag=()=>{
     return;
   }
   if(d.mode==='vtx'&&d.moved&&autoRooms()){render();}
-  if((d.mode==='vtx'||d.mode==='op'||d.mode==='furn'||d.mode==='frot'||d.mode==='bg')&&d.moved)save2();
+  if((d.mode==='vtx'||d.mode==='op'||d.mode==='furn'||d.mode==='frot'||d.mode==='bg'||d.mode==='txt')&&d.moved)save2();
   renderSide();
 };
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
@@ -6461,6 +6562,9 @@ svg.addEventListener('contextmenu',e=>{
   }else if(st.sel.k==='f'){
     const it=furnItem(o.id);
     rows.push({head:furnName(o)},{label:'Modifier (nom, taille, couleurs)…',run:()=>{const i=side.querySelector('input');if(i){i.focus();i.select();}}},{label:'Pivoter de 90°',run:()=>furnRot(it,90)},{label:'Dupliquer',run:()=>furnCopy(it)});
+  }else if(st.sel.k==='x'){
+    rows.push({head:'Texte'},{label:'Modifier le texte…',run:()=>{st.focus=true;renderSide();}},
+      {label:'Dupliquer',run:()=>{const c=Object.assign({},o,{id:houseId(),z:r3(o.z+o.h*2)});house.tx.push(c);st.sel={k:'x',id:c.id};commit();}});
   }else{
     rows.push({head:o.n},{label:'Modifier (nom, couleur, hauteur)…',run:()=>{st.focus=true;renderSide();}});
   }
@@ -8200,6 +8304,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:17,date:'15 décembre 2026',t:'Plan 2D : cotes de l’élément choisi et textes sur le plan',l:[
+    'En sélectionnant un élément, la colonne de droite donne ses cotes : pour un mur, sa longueur sur l’axe, entre les murs voisins et hors tout ; pour une porte ou une fenêtre, l’écart jusqu’au mur de chaque côté ; pour un meuble, la distance aux murs autour.',
+    'Ces écarts se modifient directement : tape 50 cm et la porte (ou le meuble) se place à 50 cm du mur.',
+    'Le nouvel outil « Texte » (rail de gauche) écrit un texte sur le plan : sur une ou plusieurs lignes, avec sa taille, sa couleur, sa rotation et le gras. Il se déplace à la souris.']},
   {id:16,date:'15 décembre 2026',t:'Barres du haut harmonisées, cotes et murs droits',l:[
     'La barre du plan 2D est rangée comme celle de la vue 3D : nom du plan, Enregistrer et Annuler à gauche, le sélecteur « Vue 3D | Plan 2D » au milieu, puis les niveaux, les outils et l’aide.',
     'On passe de la vue 3D au plan 2D (et inversement) avec ce sélecteur, au même endroit dans les deux barres ; on peut enregistrer sans quitter le plan 2D.',
