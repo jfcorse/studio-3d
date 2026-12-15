@@ -46,5 +46,25 @@ test('main.js et preload.js sont valides', () => {
   }
 });
 
+// lecture du texte des plans (cotes, surfaces) : bloc ocrFeet … ocrRead, sans fenêtre
+const o1 = src.indexOf('function ocrFeet('), o2 = src.indexOf('async function ocrRead(');
+const OCR = new Function(src.slice(o1, o2) + '; return { ocrFeet, ocrJoinFeet, ocrLabels };')();
+const W = (t, x0, x1, y0 = 100, y1 = 120) => [t, 95, x0, y0, x1, y1];
+const near = (a, b, msg) => { if (Math.abs(a - b) > 0.005) throw new Error((msg || '') + ' attendu ' + b + ', obtenu ' + a); };
+test('les cotes en pieds et pouces sont converties en mètres', () => {
+  near(OCR.ocrFeet("57'-5\""), 17.501); near(OCR.ocrFeet("12'6\""), 3.81); near(OCR.ocrFeet("12'"), 3.658);
+  eq(OCR.ocrFeet("12'-14\""), null, 'pouces > 11'); eq(OCR.ocrFeet('14,39'), null);
+});
+test('« 12\' » et « 6" » lus séparément sont recollés', () => {
+  const r = OCR.ocrJoinFeet([W("12'-", 100, 130), W('6"', 134, 150)]);
+  eq(r.length, 1); eq(r[0][0], "12'-6\"");
+});
+test('les surfaces en pieds carrés sont converties en m²', () => {
+  const cases = [[W('174', 100, 140), W('sq', 146, 166), W('ft', 170, 186)], [W('174', 100, 140), W('SF', 146, 166)], [W('174', 100, 140), W('sq.ft.', 146, 186)]];
+  cases.forEach((ws, i) => { const a = OCR.ocrLabels(ws).areas; eq(a.length, 1, 'cas ' + i); near(a[0].v, 16.165, 'cas ' + i); });
+  const m = OCR.ocrLabels([W('14,6', 100, 140), W('m²', 146, 166)]).areas; eq(m.length, 1); near(m[0].v, 14.6);
+  eq(OCR.ocrLabels([W('174', 100, 140)]).areas.length, 0, 'nombre seul');
+});
+
 if (failures.length) { console.error('\n' + failures.length + ' échec(s) sur ' + count + '.'); process.exit(1); }
 console.log('\nTests unitaires : ' + count + ' réussis.');

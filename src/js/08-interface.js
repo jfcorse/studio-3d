@@ -14,6 +14,10 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:20,date:'15 décembre 2026',t:'Murs bien droits, et plans en pieds',l:[
+    'Pendant le déplacement d’un coin, chaque mur touché affiche sa longueur et son angle : « horizontal ✓ », « vertical ✓ » ou « penché de X° ».',
+    'Un coin lâché presque en face d’un autre coin s’aligne tout seul : les murs restent bien horizontaux et verticaux, sans petit décrochement.',
+    'Plans américains : les cotes en pieds et pouces (57\'-5") et les surfaces en pieds carrés (174 sq ft) sont lues et converties, l’échelle du plan importé est donc juste.']},
   {id:19,date:'15 décembre 2026',t:'Détection des murs : nouveau modèle appris',l:[
     'Plan importé › Détecter les murs utilise un nouveau modèle, entraîné plus longtemps sur des milliers de plans réels et de plans dessinés pour l’occasion : il reconnaît mieux les cloisons fines, les portes et les fenêtres.',
     'Le plan n’est plus déformé avant la détection : les marges blanches sont retirées et ses proportions sont gardées.']},

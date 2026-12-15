@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
   wc.on('did-fail-load', (_, code, desc) => problems.push('chargement impossible : ' + desc));
 
   const run = code => wc.executeJavaScript(code, true);
-  const timer = setTimeout(() => { console.error('Délai dépassé (60 s)'); app.exit(2); }, 60000);
+  const timer = setTimeout(() => { console.error('Délai dépassé (120 s) après ' + checks.length + ' vérifications ; dernière : ' + (checks.length ? checks[checks.length - 1].name : 'aucune')); app.exit(2); }, 120000);
 
   try {
     await win.loadFile(path.join(__dirname, '..', 'studio-3d.html'));
@@ -190,6 +190,21 @@ app.whenReady().then(async () => {
     })()`);
     check('un mur presque horizontal se redresse avec « Redresser le mur »', straight.had && !straight.after && /horizontal ✓/.test(straight.o1||''), JSON.stringify(straight));
     check('en tirant le bout d’un mur droit, il reste horizontal (sommet presque aligné ignoré)', /horizontal ✓/.test(straight.o2||''), JSON.stringify(straight));
+    // coin presque aligné (8 mm plus haut) : le mur tiré le rejoint, le coin glisse sur son mur ; les deux murs restent droits
+    const corner = await run(`(async()=>{
+      const svg=document.querySelector('#hOv svg.plan'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(svg.getScreenCTM());return[q.x,q.y];};
+      const down=(x,z)=>{const[cx,cy]=cl(x,z);(document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      const walls=()=>{for(const k of Object.keys(localStorage)){const v=localStorage.getItem(k)||'';if(/^studio3d-/.test(k)&&v.includes('"levels"')){const h=JSON.parse(v).house;if(h)return h.levels[h.cur].walls;}}return[];};
+      __ui.tool('wall');down(70,0);down(70,3);key('Escape');
+      __ui.tool('wall');down(74,0.008);down(74,3);key('Escape');
+      __ui.tool('select');[...document.querySelectorAll('#hOv button')].find(b=>b.getAttribute('aria-label')==='Recentrer').click();await wait(100);
+      __ui.tool('wall');down(70,0);down(74,0.008);key('Escape');await wait(400);
+      const ws=walls(),h=ws.find(w=>Math.abs(w.z1-w.z2)<0.02&&Math.abs(Math.abs(w.x2-w.x1)-4)<0.02&&w.x1>=69.9),b=ws.find(w=>Math.abs(w.x1-74)<0.02&&Math.abs(w.x2-74)<0.02);
+      return{h:h&&[h.x1,h.z1,h.x2,h.z2],b:b&&[b.x1,b.z1,b.x2,b.z2]};
+    })()`).catch(e => ({ err: String(e) }));
+    check('un coin presque aligné est rejoint : il glisse sur son mur, les deux murs restent droits', corner.h && corner.b && corner.h[1] === 0 && corner.h[3] === 0 && Math.min(corner.b[1], corner.b[3]) === 0 && corner.b[0] === corner.b[2], JSON.stringify(corner));
     // cotes de l'élément sélectionné : pièce de 4 x 3 m (murs de 10 cm), une porte, un meuble
     const cotes = await run(`(async()=>{
       const svg=document.querySelector('#hOv svg.plan'),wait=ms=>new Promise(r=>setTimeout(r,ms));

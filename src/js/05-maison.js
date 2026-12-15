@@ -666,12 +666,33 @@ function ocrLib(){
   return ocrLoading;
 }
 // échelle : chaque cote lue (ex. « 14,39 ») est mise en regard de la ligne de cote voisine ; on garde l'échelle sur laquelle plusieurs cotes s'accordent
+// cote en pieds et pouces (plans américains) : 57'-5", 12'6", 12' ; renvoie des mètres, ou null
+function ocrFeet(t){
+  const m=/^(\d{1,3})['\u2032\u2019](?:-?(\d{1,2})(?:["\u2033\u201d]|'')?)?$/.exec(t);if(!m)return null;
+  const inch=m[2]?+m[2]:0;if(inch>11)return null;
+  return(+m[1]*12+inch)*0.0254;
+}
+// la lecture sépare souvent « 12' » et « 6" » : on les recolle quand ils se suivent sur la même ligne
+function ocrJoinFeet(words){
+  const out=[],used=new Set();
+  words.forEach((w,i)=>{
+    if(used.has(i))return;
+    if(/^\d{1,3}['\u2032\u2019]-?$/.test(w[0])){
+      const th=w[5]-w[3],cy=(w[3]+w[5])/2;
+      const j=words.findIndex((v,k)=>k!==i&&!used.has(k)&&/^-?\d{1,2}["\u2033\u201d]$/.test(v[0])&&v[2]>=w[4]-2&&v[2]-w[4]<th*0.8&&Math.abs((v[3]+v[5])/2-cy)<th*0.5);
+      if(j>=0){const v=words[j];used.add(j);out.push([w[0].replace(/-$/,'')+'-'+v[0].replace(/^-/,''),Math.min(w[1],v[1]),w[2],Math.min(w[3],v[3]),v[4],Math.max(w[5],v[5])]);return;}
+    }
+    out.push(w);
+  });
+  return out;
+}
 function ocrScale(W,H,data,words){
   const ink=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&(data[(y*W+x)*4]*0.3+data[(y*W+x)*4+1]*0.59+data[(y*W+x)*4+2]*0.11)<190;
   const est=[];
-  words.forEach(w=>{
-    const m=/^(\d{1,2})[,.](\d{2})$/.exec(w[0]);if(!m||w[1]<60)return;
-    const val=parseFloat(m[1]+'.'+m[2]);if(val<0.6||val>40)return;
+  ocrJoinFeet(words).forEach(w=>{
+    if(w[1]<60)return;
+    const m=/^(\d{1,2})[,.](\d{2})$/.exec(w[0]),ft=m?null:ocrFeet(w[0]);if(!m&&ft===null)return;
+    const val=m?parseFloat(m[1]+'.'+m[2]):ft;if(val<0.6||val>40)return;
     const y0=w[3],y1=w[5],cx=(w[2]+w[4])/2,tw=w[4]-w[2],th=y1-y0;
     if(tw<th*1.5||th<4)return;   // texte horizontal seulement
     let best=null,bm=0;
@@ -681,7 +702,7 @@ function ocrScale(W,H,data,words){
       const a=run(-1),b=run(1),L=b-a;
       if(L>tw*2.2&&Math.abs(cx-(a+b)/2)<L*0.2&&(!best||L>best)){best=L;}
     }
-    if(best)est.push({val,mpp:val/best,t:w[0]});
+    if(best)est.push({val,mpp:val/best,t:m?w[0]+' m':w[0]});
   });
   let top=null;
   est.forEach(e=>{const g=est.filter(f=>Math.abs(f.mpp/e.mpp-1)<0.03);if(!top||g.length>top.length)top=g;});
@@ -704,9 +725,23 @@ function ocrLabels(words){
     if(area){
       const nx=line.find(o=>o.v[2]-x1<th*1.5&&o.v[2]>=x1-2&&/^m/i.test(o.v[0]));
       const v=parseFloat(area[1]+'.'+area[2]);
-      if(nx&&v>=1&&v<=300){out.areas.push({v,x:(x0+nx.v[4])/2,y:cy});used.add(i);used.add(nx.j);}
+      if(nx&&v>=1&&v<=300){out.areas.push({v,x:(x0+nx.v[4])/2,y:cy});used.add(i);used.add(nx.j);return;}
+    }
+    // surfaces en pieds carrés (plans américains) : « 174 sq ft », « 174 sq.ft. », « 174 SF », « 174 ft² »
+    const sq=/^(\d{1,4}(?:[,.]\d{3})?(?:\.\d{1,2})?)(sq\.?ft\.?|sf|ft²)?$/i.exec(w[0]);
+    if(sq){
+      const v=parseFloat(sq[1].replace(/,(?=\d{3})/,''))*0.092903;
+      const nb=line.filter(o=>o.v[2]-x1<th*4).slice(0,2);
+      let end=sq[2]?x1:null,take=[];
+      if(!sq[2]&&nb[0]){
+        const a=nb[0].v[0].toLowerCase().replace(/\.$/,'');
+        if(/^(sq\.?ft|sf|ft²|sqft)$/.test(a)){end=nb[0].v[4];take=[nb[0].j];}
+        else if(/^sq\.?$/.test(a)&&nb[1]&&/^(ft|feet)\.?$/i.test(nb[1].v[0])){end=nb[1].v[4];take=[nb[0].j,nb[1].j];}
+      }
+      if(end!==null&&v>=1&&v<=300){out.areas.push({v,x:(x0+end)/2,y:cy});used.add(i);take.forEach(j=>used.add(j));}
       return;
     }
+    if(area)return;
     if(!/^[A-Za-zÀ-ÿ'\-]{2,}$/.test(w[0]))return;
     // mots voisins sur la même ligne (« Salle de bain », « Chambre 1 »)
     let k=i;for(const o of line){if(o.v[2]-x1>th*1.6)break;if(!/^[A-Za-zÀ-ÿ'\d\-]{1,}$/.test(o.v[0])||o.v[1]<50)break;text+=' '+o.v[0];x1=o.v[4];conf=Math.min(conf,o.v[1]);used.add(o.j);}
@@ -727,7 +762,7 @@ async function ocrRead(img){
     // cotes : petits chiffres, lus sur une image agrandie
     const S=2.5,c2=document.createElement('canvas');c2.width=Math.round(img.W*S);c2.height=Math.round(img.H*S);
     const g2=c2.getContext('2d');g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,c2.width,c2.height);
-    await w.setParameters({tessedit_char_whitelist:'0123456789,.m²',tessedit_pageseg_mode:'11'});
+    await w.setParameters({tessedit_char_whitelist:'0123456789,.m²\'"-',tessedit_pageseg_mode:'11'});
     const nums=grab(await w.recognize(c2,{},{blocks:true}),S);
     return Object.assign({scale:ocrScale(img.W,img.H,img.data,nums)},ocrLabels(text));
   }finally{try{await w.terminate();}catch(e){}}
@@ -745,7 +780,7 @@ async function ocrAuto(){
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
-    ocrNote='Échelle lue sur les cotes du plan ('+sc.cotes.slice(0,3).join(' m, ')+' m). ';
+    ocrNote='Échelle lue sur les cotes du plan ('+sc.cotes.slice(0,3).join(', ')+'). ';
     st.tool='select';ocrPass=house.walls.length||house.rooms.length?0:3;commit();detAuto();return;   // 3 = échelle lue sur les cotes, à contrôler avec les surfaces
   }
   if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
@@ -854,10 +889,19 @@ const tiltTxt=(t,L)=>t.dev<0.01?(t.hz?'horizontal':'vertical')+' ✓':'penché d
 function snapPt(e,from,skip){
   let[x,z]=pt(e);const tol=10*pxm();let best=null,bd=tol;
   const own=v=>skip&&near(v,skip);
+  st.join=null;
   if(!e.altKey)vertices().forEach(v=>{if(own(v))return;const d=Math.hypot(v[0]-x,v[1]-z);if(d<bd){bd=d;best=v;}});
-  // un sommet qui pencherait le mur de quelques degrés est ignoré : l'alignement horizontal / vertical passe avant
+  // un sommet qui pencherait le mur de quelques degrés : on le rejoint quand même, en le faisant glisser le long de son mur
+  // jusqu'à l'axe (horizontal ou vertical) du mur tiré ; ainsi l'angle se referme et les deux murs restent droits.
+  // S'il ne peut pas glisser (autre mur dans le même sens, ou plus de 10 cm), l'alignement horizontal / vertical passe avant.
   if(best&&from){const dx=Math.abs(best[0]-from[0]),dz=Math.abs(best[1]-from[1]),a=Math.atan2(Math.min(dx,dz),Math.max(dx,dz))*180/Math.PI;
-    if(a>0.01&&a<4)best=null;}
+    if(a>0.01&&a<4){
+      const hz=dx>=dz,q=hz?[best[0],from[1]]:[from[0],best[1]],off=Math.hypot(q[0]-best[0],q[1]-best[1]);
+      const at=house.walls.filter(w=>(near([w.x1,w.z1],best)||near([w.x2,w.z2],best))&&!(skip&&(near([w.x1,w.z1],skip)||near([w.x2,w.z2],skip))));
+      const slides=at.length&&at.every(w=>{const t=wallTilt(w);return t.dev<4&&t.hz!==hz;});   // ses murs sont perpendiculaires : il glisse sur leur axe
+      if(slides&&off<=0.1){st.join={v:[best[0],best[1]],q:[r3(q[0]),r3(q[1])]};return st.join.q.slice();}
+      best=null;
+    }}
   if(best)return[best[0],best[1]];
   if(e.altKey)return[r3(x),r3(z)];
   // alignement horizontal / vertical sur le point précédent (ou l'autre bout du mur)
@@ -1334,6 +1378,19 @@ function tiltLabel(x1,z1,x2,z2){
   const L=Math.hypot(x2-x1,z2-z1);if(L<0.05)return;const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*11.5;if(t.dev>=20)return;
   ce('text',{x:(x1+x2)/2,y:(z1+z2)/2+fs*1.5,'text-anchor':'middle','font-size':fs,fill:t.dev<0.01?'#2c7a3f':'#c25a00','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},gOver,tiltTxt(t,L));
 }
+// étiquette écrite le long d'un mur, côté intérieur du plan (les cotes générales sont de l'autre côté) : longueur et droiture
+function planCenter(){const c=[0,0];let n=0;house.walls.forEach(w=>{c[0]+=w.x1+w.x2;c[1]+=w.z1+w.z2;n+=2;});return n?[c[0]/n,c[1]/n]:c;}
+function wallBadge(x1,z1,x2,z2,o){
+  const L=Math.hypot(x2-x1,z2-z1);if(L<0.05)return;
+  const t=wallTilt({x1,z1,x2,z2}),fs=pxm()*(o.len?12:11),ux=(x2-x1)/L,uz=(z2-z1)/L,mx=(x1+x2)/2,mz=(z1+z2)/2,c=planCenter();
+  let nx=-uz,nz=ux;if((mx-c[0])*nx+(mz-c[1])*nz>0){nx=-nx;nz=-nz;}
+  const off=(o.t||0.1)/2+fs*0.95;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
+  const tx=ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,'font-weight':600,stroke:'#fff','stroke-width':fs*0.32,'paint-order':'stroke','pointer-events':'none'},gOver);
+  if(o.len)ce('tspan',{fill:'#b0261e'},tx,fm(L)+' m'+(t.dev<20?'   ':''));
+  if(t.dev<20)ce('tspan',{fill:t.dev<0.01?'#2c7a3f':'#c25a00'},tx,t.dev<0.01?(t.hz?'horizontal ✓':'vertical ✓'):'penché de '+fm(Math.round(t.dev*100)/100)+'°');
+}
+// murs qui partent d'un point (angle commun ou bout posé)
+const wallsAt=p=>house.walls.filter(w=>near([w.x1,w.z1],p)||near([w.x2,w.z2],p));
 function renderOver(){
   while(gOver.firstChild)gOver.removeChild(gOver.firstChild);
   if(!st.view)return;
@@ -1355,9 +1412,17 @@ function renderOver(){
       ce('rect',{x:o.d-o.ow/2,y:-w.t/2-0.01,width:o.ow,height:w.t+0.02,fill:o.k==='door'?'#7fd18b':'#7fb8e6',stroke:'#2b3a40','stroke-width':sw,transform:'translate('+w.x1+' '+w.z1+') rotate('+ang+')','pointer-events':'none'},gOver);});
   }
   const sel=selObj();
+  // murs touchés : ceux du point tiré et du coin visé (pendant le geste), sinon les voisins du mur sélectionné
+  const dg=st.drag&&st.drag.mode==='vtx'?st.drag:null,shown=new Set();
+  if(dg){
+    const ws=wallsAt([dg.ox,dg.oz]);if(dg.join)wallsAt(dg.join.v).forEach(w=>{if(!ws.includes(w))ws.push(w);});
+    ws.forEach(w=>{shown.add(w);wallBadge(w.x1,w.z1,w.x2,w.z2,{len:true,t:w.t});});
+    if(dg.join){const[a,b]=[dg.join.v,dg.join.q];ce('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#2c7a3f','stroke-width':sw*2,'stroke-dasharray':sw*3+' '+sw*2,'pointer-events':'none'},gOver);
+      ce('circle',{cx:b[0],cy:b[1],r:hr*0.7,fill:'none',stroke:'#2c7a3f','stroke-width':sw*2,'pointer-events':'none'},gOver);}
+  }
   if(sel&&st.sel.k==='w'){
-    lenLabel(gOver,sel.x1,sel.z1,sel.x2,sel.z2);
-    tiltLabel(sel.x1,sel.z1,sel.x2,sel.z2);
+    if(!shown.has(sel))wallBadge(sel.x1,sel.z1,sel.x2,sel.z2,{len:true,t:sel.t});
+    if(!dg)[[sel.x1,sel.z1],[sel.x2,sel.z2]].forEach(p=>wallsAt(p).forEach(w=>{if(w!==sel&&!shown.has(w)){shown.add(w);wallBadge(w.x1,w.z1,w.x2,w.z2,{t:w.t});}}));
     [[sel.x1,sel.z1,1],[sel.x2,sel.z2,2]].forEach(([x,z,n])=>ce('circle',{cx:x,cy:z,r:hr,fill:'#fff',stroke:'#2f6f73','stroke-width':sw*2,'data-h':n,'data-id':sel.id,style:'cursor:move'},gOver));
   }
   if(sel&&st.sel.k==='r'){
@@ -1899,6 +1964,7 @@ svg.addEventListener('pointerdown',e=>{
     const d=st.draft;
     if(tool!=='wall'&&d.pts.length>=3&&near(p,d.pts[0],pxm()*10)){finishPoly();return;}
     if(d.pts.length&&near(p,d.pts[d.pts.length-1],0.01)){if(tool==='wall'){finishPoly();}return;}
+    const jn=st.join;if(jn&&d.pts.length&&near(p,jn.q))moveVertex(jn.v[0],jn.v[1],jn.q[0],jn.q[1]);   // coin visé presque aligné : il glisse jusqu'à l'axe
     if(tool==='wall'&&d.pts.length){
       const a=d.pts[d.pts.length-1];house.walls.push({id:houseId(),x1:a[0],z1:a[1],x2:p[0],z2:p[1],t:0.1,h:house.ceil,rm:[]});
       if(autoRooms()){st.draft=null;render();save2();return;}   // contour fermé : la pièce est créée, le tracé s'arrête
@@ -1916,7 +1982,7 @@ svg.addEventListener('pointermove',e=>{
   const d=st.drag;
   if(d){
     if(d.mode==='pan'){const k=pxm();st.view.x=d.v.x-(e.clientX-d.sx)*k;st.view.y=d.v.y-(e.clientY-d.sy)*k;applyView();renderMain();renderOver();}
-    else if(d.mode==='vtx'){const p=snapPt(e,d.from,[d.ox,d.oz]);if(Math.abs(p[0]-d.ox)>1e-6||Math.abs(p[1]-d.oz)>1e-6){moveVertex(d.ox,d.oz,p[0],p[1]);d.ox=p[0];d.oz=p[1];d.moved=true;renderMain();renderOver();}}
+    else if(d.mode==='vtx'){const p=snapPt(e,d.from,[d.ox,d.oz]);d.join=st.join;if(Math.abs(p[0]-d.ox)>1e-6||Math.abs(p[1]-d.oz)>1e-6){moveVertex(d.ox,d.oz,p[0],p[1]);d.ox=p[0];d.oz=p[1];d.moved=true;renderMain();renderOver();}}
     else if(d.mode==='op'){
       const[x,z]=pt(e);let w=wallById(d.o.w),t=null;
       if(w){const L0=wallLen(w),ux=(w.x2-w.x1)/L0,uz=(w.z2-w.z1)/L0,px=x-w.x1,pz=z-w.z1,tt=px*ux+pz*uz,s=Math.abs(-px*uz+pz*ux);
@@ -1956,7 +2022,8 @@ const endDrag=()=>{
     }else renderOver();
     return;
   }
-  if(d.mode==='vtx'&&d.moved&&autoRooms()){render();}
+  if(d.mode==='vtx'&&d.moved&&d.join&&near([d.ox,d.oz],d.join.q)){moveVertex(d.join.v[0],d.join.v[1],d.join.q[0],d.join.q[1]);autoRooms();render();}   // le coin visé glisse et rejoint le bout tiré
+  else if(d.mode==='vtx'&&d.moved&&autoRooms()){render();}
   if((d.mode==='vtx'||d.mode==='op'||d.mode==='furn'||d.mode==='frot'||d.mode==='bg'||d.mode==='txt')&&d.moved)save2();
   renderSide();
 };
