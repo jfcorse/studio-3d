@@ -403,7 +403,9 @@ async function ghCopyToFolder(cfg,report){
   return{n,kept,total:list.length};
 }
 /* ---- fenêtre Paramètres ---- */
+const SP={get:()=>(window.studioPrefs?window.studioPrefs.get():{unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0}),set:o=>window.studioPrefs&&window.studioPrefs.set(o)};
 async function openSettings(){
+  const PREFS=SP.get();
   ghShow('<h3>Paramètres</h3><p>Lecture des réglages…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
   const cur=await storeGet(),gh=await ghStore.get(),ghOk=!!(gh&&gh.repo&&gh.token);
   if(!ghDlg.open)return;
@@ -418,13 +420,26 @@ async function openSettings(){
     sel=cur.store==='github'?'github':'pc';
   }
   opts.push({v:'github',t:'GitHub (dépôt privé)',d:ghOk?'connecté : '+gh.repo+' ; chaque enregistrement garde une version':'pas encore connecté'});
-  ghShow('<h3>Paramètres</h3><p style="margin:0 0 6px;font-weight:600;color:var(--ink)">Enregistrement des plans</p>'+
+  const SEL=(id,v,L)=>'<select id="'+id+'">'+L.map(o=>'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span>'+c+'</div>';
+  const SEC=t=>'<p class="setsec">'+t+'</p>';
+  const prefsHtml=SEC('Affichage et cotes')+
+    ROW('Unité des longueurs','Cotes et longueurs écrites sur le plan 2D.',SEL('pfUnit',PREFS.unit,[['m','mètres (3,45 m)'],['cm','centimètres (345 cm)'],['ft','pieds et pouces (11\'-4")']]))+
+    ROW('Cotes des murs (bouton Cotes)','Ce que mesure la cote écrite à l’extérieur de chaque mur.',SEL('pfCotes',PREFS.cotes,[['axe','sur l’axe du mur'],['int','nu intérieur'],['hors','hors tout']]))+
+    SEC('Plan 2D')+
+    ROW('Aimantation au démarrage','Les éléments se calent sur une grille de 5 cm (Alt la désactive pendant un geste).','<input type="checkbox" id="pfSnap"'+(PREFS.snap!==false?' checked':'')+'>')+
+    SEC('Détection des murs')+
+    ROW('Sensibilité','« Prudente » évite les faux murs, « sensible » retrouve plus de cloisons fines.',SEL('pfDetect',PREFS.detect,[['prudente','prudente'],['normale','normale'],['sensible','sensible']]))+
+    SEC('Sauvegarde automatique')+
+    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]));
+  ghShow('<h3>Paramètres</h3><div class="setscroll"><p class="setsec" style="margin-top:0">Enregistrement des plans</p>'+
     '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
     '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
       (o.other?'<input type="text" id="setDir" placeholder="Chemin du dossier, ex. D:\\Plans" value="'+ghEsc(sel==='other'?cur.dir:'')+'" spellcheck="false">':'')+
       (o.v==='github'?'<button type="button" class="ghost" data-a="ghsetup" style="margin-top:4px">'+(ghOk?'Changer de dépôt ou de jeton':'Se connecter à GitHub')+'</button>':'')+'</span></label>').join('')+'</div>'+
     (APP?'<p class="note" style="margin:8px 0 0">Avec OneDrive, Google Drive ou Dropbox, leur application synchronise ce dossier : tes plans sont sauvegardés en ligne et se retrouvent sur tes autres PC. Ces dossiers ne sont proposés que si l’application du drive est installée sur ce PC.</p>':'')+
     (APP&&ghOk?'<p style="margin:10px 0 0"><button type="button" class="ghost" data-a="ghcopy">Copier mes plans GitHub dans le dossier choisi</button></p>':'')+
+    prefsHtml+'</div>'+
     '<p class="warn" id="setWarn" hidden></p>'+
     '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div>');
   const warn=ghDlg.querySelector('#setWarn'),dirIn=ghDlg.querySelector('#setDir');
@@ -440,6 +455,9 @@ async function openSettings(){
   ok.onclick=async()=>{
     const c=choice();
     if(c.store==='pc'&&APP&&!c.dir){say('Indique le chemin du dossier.',true);if(dirIn)dirIn.focus();return;}
+    const q=id=>ghDlg.querySelector('#'+id);
+    SP.set({unit:q('pfUnit').value,cotes:q('pfCotes').value,snap:q('pfSnap').checked,detect:q('pfDetect').value,auto:+q('pfAuto').value});
+    autoSaveStart();
     if(c.store==='github'&&!ghOk){ghSetup(gh,'','open');await storeSet(c).catch(()=>{});return;}
     ok.disabled=true;
     try{const r=await storeSet(c);ghDlg.close();autoNote(r.store==='github'?'Les plans s’enregistrent maintenant sur GitHub.':'Les plans s’enregistrent maintenant '+(r.dir?'dans '+r.dir:'sur ce PC')+'.');}
@@ -456,6 +474,18 @@ async function openSettings(){
   };
 }
 window.openSettings=openSettings;
+// sauvegarde automatique : toutes les N minutes, si le plan a un nom et des modifications non enregistrées
+let autoSaveT=null,autoSaveLast=Date.now();
+function autoSaveStart(){
+  clearInterval(autoSaveT);autoSaveT=null;autoSaveLast=Date.now();
+  const mins=SP.get().auto;if(!(mins>0))return;
+  autoSaveT=setInterval(()=>{
+    if(Date.now()-autoSaveLast<mins*60000-1000)return;
+    const ds=document.getElementById('docState');
+    if(ds&&ds.classList.contains('dirty')&&ghPlanName()&&!document.querySelector('dialog[open]')){autoSaveLast=Date.now();planSaveQuick();}
+  },20000);
+}
+autoSaveStart();
 // navigateur : Ctrl+S / Ctrl+O (dans l'application, c'est le menu Fichier)
 if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='s'||e.key==='o')){e.preventDefault();(e.key==='s'?planSaveQuick:planOpenDlg)();}});
 

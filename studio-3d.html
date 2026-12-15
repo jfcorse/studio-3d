@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 028f82009ecf720fd6ee3fb2e26135edef2b97e8 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : dcf30abbd1f0266a05e6a1714e6fd1a980d05554 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -279,6 +279,11 @@ body.walking .navhud{display:none}
 .appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
 .appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .appdlg table{width:100%;border-collapse:collapse}
+.appdlg .setscroll{max-height:60vh;overflow:auto;padding-right:6px}
+.appdlg .setsec{margin:16px 0 6px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:12px}
+.appdlg .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}
+.appdlg .setrow small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+.appdlg .setrow select{flex:none;max-width:210px}
 .appdlg .setlist{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
 .appdlg .setopt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .appdlg .setopt:has(input[type=radio]:checked){border-color:var(--accent);background:var(--accent-soft)}
@@ -346,7 +351,6 @@ body.walking .navhud{display:none}
   <div class="spacer"></div>
   <div class="tgroup" role="group" aria-label="Affichage">
     <button class="ib" id="dimsBtn" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg></button>
-    <button class="ib" id="settingsBtn" title="Paramètres : où enregistrer les plans" aria-label="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <span class="tsep optional"></span>
     <button class="ib" id="helpBtn" title="Aide et raccourcis clavier (F1)" aria-label="Aide et raccourcis clavier"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" class="fill"/></svg></button>
   </div>
@@ -830,7 +834,7 @@ body.walking .navhud{display:none}
     <tr><td>Enregistrer / Enregistrer sous</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td></tr>
     <tr><td>Panneaux Objets, Éclairage, Finitions, Structure</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td></tr>
   </table>
-  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés (Ctrl+S) sont enregistrés dans le dossier des plans choisi dans Paramètres (roue dentée) : sur ce PC, dans OneDrive, Google Drive ou Dropbox, ou dans un dépôt GitHub.</p>
+  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés (Ctrl+S) sont enregistrés dans le dossier des plans choisi dans Fichier › Paramètres : sur ce PC, dans OneDrive, Google Drive ou Dropbox, ou dans un dépôt GitHub.</p>
   <div class="dlgbtns"><button class="pri" id="helpClose">Fermer</button></div>
 </dialog>
 
@@ -5001,7 +5005,18 @@ const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',tab:'sel',selKey:'',fopen:new Set(['Salon'])};
+/* ---- préférences (fenêtre Paramètres) ---- */
+const PREFS_KEY='studio3d-prefs';
+const PREFS=Object.assign({unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0},(()=>{try{return JSON.parse(localStorage.getItem(PREFS_KEY))||{};}catch(e){return{};}})());
+function prefsSet(o){Object.assign(PREFS,o);try{localStorage.setItem(PREFS_KEY,JSON.stringify(PREFS));}catch(e){}st.snap=PREFS.snap!==false;mlApply();try{render();}catch(e){}}
+window.studioPrefs={get:()=>PREFS,set:prefsSet};
+// longueur affichée selon l'unité choisie : m, cm ou pieds-pouces
+function fmu(v){
+  if(PREFS.unit==='cm')return Math.round(v*100)+' cm';
+  if(PREFS.unit==='ft'){const n=Math.round(v/0.0254);return Math.floor(n/12)+"'-"+(n%12)+'"';}
+  return fm(v)+' m';
+}
+const st={tool:'select',sel:null,view:null,snap:PREFS.snap!==false,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',tab:'sel',selKey:'',fopen:new Set(['Salon'])};
 const save2=()=>{try{save();}catch(e){}};
 
 const css=document.createElement('style');css.textContent=`
@@ -5185,7 +5200,6 @@ const dimsB=ehIb(tools2,'Cotes',IC.cotes,()=>{st.dims=!st.dims;dimsB.setAttribut
   'Cotes : afficher ou masquer la longueur de tous les murs');
 dimsB.setAttribute('aria-pressed',String(st.dims));
 ehIb(tools2,'Recentrer',IC.fit,()=>fit(),'Recentrer la vue sur le plan');
-ehIb(tools2,'Paramètres',($3('settingsBtn')||{}).innerHTML||IC.help,()=>{const b=$3('settingsBtn');if(b)b.click();},'Paramètres : où enregistrer les plans');
 he('span',{class:'tsep'},hR);
 ehIb(hR,'Aide',IC.help,()=>{const b=$3('helpBtn');if(b)b.click();},'Aide et raccourcis clavier (F1)');
 const body=he('div',{class:'eb'},ov);
@@ -5796,8 +5810,9 @@ function drawDims(){
     const L=wallLen(w);if(L<0.2)return;
     const ux=(w.x2-w.x1)/L,uz=(w.z2-w.z1)/L,mx=(w.x1+w.x2)/2,mz=(w.z1+w.z2)/2;
     let nx=-uz,nz=ux;if((mx-cx[0])*nx+(mz-cx[1])*nz<0){nx=-nx;nz=-nz;}   // du côté opposé au centre du plan
+    const e0=wallEnd(w,0),e1=wallEnd(w,1),Ld=PREFS.cotes==='int'?L-e0.h-e1.h:PREFS.cotes==='hors'?L+(e0.k==='corner'?e0.h:-e0.h)+(e1.k==='corner'?e1.h:-e1.h):L;   // axe, nu intérieur ou hors tout (réglage Paramètres)
     const off=w.t/2+fs*0.9;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
-    ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,fill:'#24526e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none',class:'dim'},gMain,fm(L)+' m');
+    ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,fill:'#24526e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none',class:'dim'},gMain,fmu(Ld));
   });
 }
 // symbole d'un meuble vu de dessus, comme sur un plan d'architecte (repère local : centre au milieu, dos côté -z).
@@ -5946,7 +5961,7 @@ function furnDraw(q){
 function lenLabel(g,x1,z1,x2,z2){
   const L=Math.hypot(x2-x1,z2-z1);if(L<0.02)return;
   const fs=pxm()*13,mx=(x1+x2)/2,mz=(z1+z2)/2;
-  const t=ce('text',{x:mx,y:mz-fs*0.7,'text-anchor':'middle','font-size':fs,fill:'#b0261e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},g,fm(L)+' m');
+  const t=ce('text',{x:mx,y:mz-fs*0.7,'text-anchor':'middle','font-size':fs,fill:'#b0261e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},g,fmu(L));
 }
 // sous la longueur d'un segment : droit (vert) ou penché de combien (orange), mis à jour pendant le geste
 function tiltLabel(x1,z1,x2,z2){
@@ -5961,7 +5976,7 @@ function wallBadge(x1,z1,x2,z2,o){
   let nx=-uz,nz=ux;if((mx-c[0])*nx+(mz-c[1])*nz>0){nx=-nx;nz=-nz;}
   const off=(o.t||0.1)/2+fs*0.95;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
   const tx=ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,'font-weight':600,stroke:'#fff','stroke-width':fs*0.32,'paint-order':'stroke','pointer-events':'none'},gOver);
-  if(o.len)ce('tspan',{fill:'#b0261e'},tx,fm(L)+' m'+(t.dev<20?'   ':''));
+  if(o.len)ce('tspan',{fill:'#b0261e'},tx,fmu(L)+(t.dev<20?'   ':''));
   if(t.dev<20)ce('tspan',{fill:t.dev<0.01?'#2c7a3f':'#c25a00'},tx,t.dev<0.01?(t.hz?'horizontal ✓':'vertical ✓'):'penché de '+fm(Math.round(t.dev*100)/100)+'°');
 }
 // murs qui partent d'un point (angle commun ou bout posé)
@@ -6699,6 +6714,9 @@ let mlLoading=null,mlErr='';
 function mlOn(D){let off=false;try{off=localStorage.getItem('studio3d-ml')==='0';}catch(e){}return D.ml!==false&&!off;}
 // réglages : seuils de probabilité (d'après le tableau de l'entraînement : murs 0,4, ouvertures 0,6), fermeture (m), épaisseur minimale (cm), remplissage minimal d'un trait
 const ML={S:640,wall:0.4,open:0.6,close:0.1,minT:4,cnt:0.4};
+const ML_SENS={prudente:[0.5,0.7],normale:[0.4,0.6],sensible:[0.3,0.45]};   // seuils murs / ouvertures
+function mlApply(){const v=ML_SENS[PREFS.detect]||ML_SENS.normale;ML.wall=v[0];ML.open=v[1];}
+mlApply();
 function mlSession(){
   if(!mlLoading)mlLoading=(async()=>{
     if(!window.ort)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/ort/ort.wasm.min.js';s.onload=ok;s.onerror=()=>ko(new Error('onnxruntime introuvable'));document.head.appendChild(s);});
@@ -8417,7 +8435,9 @@ async function ghCopyToFolder(cfg,report){
   return{n,kept,total:list.length};
 }
 /* ---- fenêtre Paramètres ---- */
+const SP={get:()=>(window.studioPrefs?window.studioPrefs.get():{unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0}),set:o=>window.studioPrefs&&window.studioPrefs.set(o)};
 async function openSettings(){
+  const PREFS=SP.get();
   ghShow('<h3>Paramètres</h3><p>Lecture des réglages…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
   const cur=await storeGet(),gh=await ghStore.get(),ghOk=!!(gh&&gh.repo&&gh.token);
   if(!ghDlg.open)return;
@@ -8432,13 +8452,26 @@ async function openSettings(){
     sel=cur.store==='github'?'github':'pc';
   }
   opts.push({v:'github',t:'GitHub (dépôt privé)',d:ghOk?'connecté : '+gh.repo+' ; chaque enregistrement garde une version':'pas encore connecté'});
-  ghShow('<h3>Paramètres</h3><p style="margin:0 0 6px;font-weight:600;color:var(--ink)">Enregistrement des plans</p>'+
+  const SEL=(id,v,L)=>'<select id="'+id+'">'+L.map(o=>'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span>'+c+'</div>';
+  const SEC=t=>'<p class="setsec">'+t+'</p>';
+  const prefsHtml=SEC('Affichage et cotes')+
+    ROW('Unité des longueurs','Cotes et longueurs écrites sur le plan 2D.',SEL('pfUnit',PREFS.unit,[['m','mètres (3,45 m)'],['cm','centimètres (345 cm)'],['ft','pieds et pouces (11\'-4")']]))+
+    ROW('Cotes des murs (bouton Cotes)','Ce que mesure la cote écrite à l’extérieur de chaque mur.',SEL('pfCotes',PREFS.cotes,[['axe','sur l’axe du mur'],['int','nu intérieur'],['hors','hors tout']]))+
+    SEC('Plan 2D')+
+    ROW('Aimantation au démarrage','Les éléments se calent sur une grille de 5 cm (Alt la désactive pendant un geste).','<input type="checkbox" id="pfSnap"'+(PREFS.snap!==false?' checked':'')+'>')+
+    SEC('Détection des murs')+
+    ROW('Sensibilité','« Prudente » évite les faux murs, « sensible » retrouve plus de cloisons fines.',SEL('pfDetect',PREFS.detect,[['prudente','prudente'],['normale','normale'],['sensible','sensible']]))+
+    SEC('Sauvegarde automatique')+
+    ROW('Enregistrer le plan tout seul','Seulement pour un plan déjà enregistré et modifié.',SEL('pfAuto',PREFS.auto,[[0,'jamais'],[2,'toutes les 2 minutes'],[5,'toutes les 5 minutes'],[10,'toutes les 10 minutes']]));
+  ghShow('<h3>Paramètres</h3><div class="setscroll"><p class="setsec" style="margin-top:0">Enregistrement des plans</p>'+
     '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
     '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
       (o.other?'<input type="text" id="setDir" placeholder="Chemin du dossier, ex. D:\\Plans" value="'+ghEsc(sel==='other'?cur.dir:'')+'" spellcheck="false">':'')+
       (o.v==='github'?'<button type="button" class="ghost" data-a="ghsetup" style="margin-top:4px">'+(ghOk?'Changer de dépôt ou de jeton':'Se connecter à GitHub')+'</button>':'')+'</span></label>').join('')+'</div>'+
     (APP?'<p class="note" style="margin:8px 0 0">Avec OneDrive, Google Drive ou Dropbox, leur application synchronise ce dossier : tes plans sont sauvegardés en ligne et se retrouvent sur tes autres PC. Ces dossiers ne sont proposés que si l’application du drive est installée sur ce PC.</p>':'')+
     (APP&&ghOk?'<p style="margin:10px 0 0"><button type="button" class="ghost" data-a="ghcopy">Copier mes plans GitHub dans le dossier choisi</button></p>':'')+
+    prefsHtml+'</div>'+
     '<p class="warn" id="setWarn" hidden></p>'+
     '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div>');
   const warn=ghDlg.querySelector('#setWarn'),dirIn=ghDlg.querySelector('#setDir');
@@ -8454,6 +8487,9 @@ async function openSettings(){
   ok.onclick=async()=>{
     const c=choice();
     if(c.store==='pc'&&APP&&!c.dir){say('Indique le chemin du dossier.',true);if(dirIn)dirIn.focus();return;}
+    const q=id=>ghDlg.querySelector('#'+id);
+    SP.set({unit:q('pfUnit').value,cotes:q('pfCotes').value,snap:q('pfSnap').checked,detect:q('pfDetect').value,auto:+q('pfAuto').value});
+    autoSaveStart();
     if(c.store==='github'&&!ghOk){ghSetup(gh,'','open');await storeSet(c).catch(()=>{});return;}
     ok.disabled=true;
     try{const r=await storeSet(c);ghDlg.close();autoNote(r.store==='github'?'Les plans s’enregistrent maintenant sur GitHub.':'Les plans s’enregistrent maintenant '+(r.dir?'dans '+r.dir:'sur ce PC')+'.');}
@@ -8470,6 +8506,18 @@ async function openSettings(){
   };
 }
 window.openSettings=openSettings;
+// sauvegarde automatique : toutes les N minutes, si le plan a un nom et des modifications non enregistrées
+let autoSaveT=null,autoSaveLast=Date.now();
+function autoSaveStart(){
+  clearInterval(autoSaveT);autoSaveT=null;autoSaveLast=Date.now();
+  const mins=SP.get().auto;if(!(mins>0))return;
+  autoSaveT=setInterval(()=>{
+    if(Date.now()-autoSaveLast<mins*60000-1000)return;
+    const ds=document.getElementById('docState');
+    if(ds&&ds.classList.contains('dirty')&&ghPlanName()&&!document.querySelector('dialog[open]')){autoSaveLast=Date.now();planSaveQuick();}
+  },20000);
+}
+autoSaveStart();
 // navigateur : Ctrl+S / Ctrl+O (dans l'application, c'est le menu Fichier)
 if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='s'||e.key==='o')){e.preventDefault();(e.key==='s'?planSaveQuick:planOpenDlg)();}});
 
@@ -8592,6 +8640,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:21,date:'15 décembre 2026',t:'Paramètres : unités, cotes, détection, sauvegarde automatique',l:[
+    'La fenêtre Paramètres (menu Fichier › Paramètres…) regroupe maintenant plusieurs réglages : unité des longueurs (m, cm, pieds-pouces), ce que mesurent les cotes des murs (axe, nu intérieur, hors tout), aimantation au démarrage, sensibilité de la détection des murs et sauvegarde automatique du plan.',
+    'La roue dentée de la barre du haut est retirée : les Paramètres se trouvent dans le menu Fichier.']},
   {id:20,date:'15 décembre 2026',t:'Murs bien droits, et plans en pieds',l:[
     'Pendant le déplacement d’un coin, chaque mur touché affiche sa longueur et son angle : « horizontal ✓ », « vertical ✓ » ou « penché de X° ».',
     'Un coin lâché presque en face d’un autre coin s’aligne tout seul : les murs restent bien horizontaux et verticaux, sans petit décrochement.',
@@ -9301,7 +9352,6 @@ canvas.addEventListener('wheel',closeCtx,{passive:true});
 const helpDlg=$('helpDlg');
 function openHelp(){if(!helpDlg.open)helpDlg.showModal();}
 $('helpBtn').addEventListener('click',openHelp);
-$('settingsBtn').addEventListener('click',()=>openSettings());
 $('helpClose').addEventListener('click',()=>helpDlg.close());
 
 /* --- Raccourcis clavier --- */

@@ -278,6 +278,11 @@ body.walking .navhud{display:none}
 .appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
 .appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .appdlg table{width:100%;border-collapse:collapse}
+.appdlg .setscroll{max-height:60vh;overflow:auto;padding-right:6px}
+.appdlg .setsec{margin:16px 0 6px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:12px}
+.appdlg .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}
+.appdlg .setrow small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+.appdlg .setrow select{flex:none;max-width:210px}
 .appdlg .setlist{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
 .appdlg .setopt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .appdlg .setopt:has(input[type=radio]:checked){border-color:var(--accent);background:var(--accent-soft)}
@@ -345,7 +350,6 @@ body.walking .navhud{display:none}
   <div class="spacer"></div>
   <div class="tgroup" role="group" aria-label="Affichage">
     <button class="ib" id="dimsBtn" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg></button>
-    <button class="ib" id="settingsBtn" title="Paramètres : où enregistrer les plans" aria-label="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <span class="tsep optional"></span>
     <button class="ib" id="helpBtn" title="Aide et raccourcis clavier (F1)" aria-label="Aide et raccourcis clavier"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" class="fill"/></svg></button>
   </div>
@@ -829,7 +833,7 @@ body.walking .navhud{display:none}
     <tr><td>Enregistrer / Enregistrer sous</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td></tr>
     <tr><td>Panneaux Objets, Éclairage, Finitions, Structure</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td></tr>
   </table>
-  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés (Ctrl+S) sont enregistrés dans le dossier des plans choisi dans Paramètres (roue dentée) : sur ce PC, dans OneDrive, Google Drive ou Dropbox, ou dans un dépôt GitHub.</p>
+  <p style="margin-top:12px">L'agencement est enregistré automatiquement sur cet ordinateur. Les plans nommés (Ctrl+S) sont enregistrés dans le dossier des plans choisi dans Fichier › Paramètres : sur ce PC, dans OneDrive, Google Drive ou Dropbox, ou dans un dépôt GitHub.</p>
   <div class="dlgbtns"><button class="pri" id="helpClose">Fermer</button></div>
 </dialog>
 

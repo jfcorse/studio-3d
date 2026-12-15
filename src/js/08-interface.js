@@ -14,6 +14,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:21,date:'15 décembre 2026',t:'Paramètres : unités, cotes, détection, sauvegarde automatique',l:[
+    'La fenêtre Paramètres (menu Fichier › Paramètres…) regroupe maintenant plusieurs réglages : unité des longueurs (m, cm, pieds-pouces), ce que mesurent les cotes des murs (axe, nu intérieur, hors tout), aimantation au démarrage, sensibilité de la détection des murs et sauvegarde automatique du plan.',
+    'La roue dentée de la barre du haut est retirée : les Paramètres se trouvent dans le menu Fichier.']},
   {id:20,date:'15 décembre 2026',t:'Murs bien droits, et plans en pieds',l:[
     'Pendant le déplacement d’un coin, chaque mur touché affiche sa longueur et son angle : « horizontal ✓ », « vertical ✓ » ou « penché de X° ».',
     'Un coin lâché presque en face d’un autre coin s’aligne tout seul : les murs restent bien horizontaux et verticaux, sans petit décrochement.',
@@ -723,7 +726,6 @@ canvas.addEventListener('wheel',closeCtx,{passive:true});
 const helpDlg=$('helpDlg');
 function openHelp(){if(!helpDlg.open)helpDlg.showModal();}
 $('helpBtn').addEventListener('click',openHelp);
-$('settingsBtn').addEventListener('click',()=>openSettings());
 $('helpClose').addEventListener('click',()=>helpDlg.close());
 
 /* --- Raccourcis clavier --- */

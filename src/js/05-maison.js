@@ -426,7 +426,18 @@ const r3=v=>Math.round(v*1000)/1000;
 const ZONE_COLORS=['#d6bf9a','#b9cca6','#c9bbdc','#e3c874'];   // zones sans mur : teintes distinctes des pièces
 const ROOM_COLORS=['#e8dfcc','#d9e6e4','#e9d9d4','#dfe4d0','#e0d9ea','#efe6c8'];
 const KINDS={door:{n:'Porte',ow:0.9,oh:2.04,sill:0},window:{n:'Fenêtre',ow:1.2,oh:1.2,sill:0.9},french:{n:'Porte-fenêtre',ow:1.4,oh:2.2,sill:0}};
-const st={tool:'select',sel:null,view:null,snap:true,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',tab:'sel',selKey:'',fopen:new Set(['Salon'])};
+/* ---- préférences (fenêtre Paramètres) ---- */
+const PREFS_KEY='studio3d-prefs';
+const PREFS=Object.assign({unit:'m',cotes:'axe',detect:'normale',snap:true,auto:0},(()=>{try{return JSON.parse(localStorage.getItem(PREFS_KEY))||{};}catch(e){return{};}})());
+function prefsSet(o){Object.assign(PREFS,o);try{localStorage.setItem(PREFS_KEY,JSON.stringify(PREFS));}catch(e){}st.snap=PREFS.snap!==false;mlApply();try{render();}catch(e){}}
+window.studioPrefs={get:()=>PREFS,set:prefsSet};
+// longueur affichée selon l'unité choisie : m, cm ou pieds-pouces
+function fmu(v){
+  if(PREFS.unit==='cm')return Math.round(v*100)+' cm';
+  if(PREFS.unit==='ft'){const n=Math.round(v/0.0254);return Math.floor(n/12)+"'-"+(n%12)+'"';}
+  return fm(v)+' m';
+}
+const st={tool:'select',sel:null,view:null,snap:PREFS.snap!==false,draft:null,mouse:null,drag:null,wasEmpty:false,focus:false,calib:null,meas:null,pdf:null,det:null,msg:'',note:'',tab:'sel',selKey:'',fopen:new Set(['Salon'])};
 const save2=()=>{try{save();}catch(e){}};
 
 const css=document.createElement('style');css.textContent=`
@@ -610,7 +621,6 @@ const dimsB=ehIb(tools2,'Cotes',IC.cotes,()=>{st.dims=!st.dims;dimsB.setAttribut
   'Cotes : afficher ou masquer la longueur de tous les murs');
 dimsB.setAttribute('aria-pressed',String(st.dims));
 ehIb(tools2,'Recentrer',IC.fit,()=>fit(),'Recentrer la vue sur le plan');
-ehIb(tools2,'Paramètres',($3('settingsBtn')||{}).innerHTML||IC.help,()=>{const b=$3('settingsBtn');if(b)b.click();},'Paramètres : où enregistrer les plans');
 he('span',{class:'tsep'},hR);
 ehIb(hR,'Aide',IC.help,()=>{const b=$3('helpBtn');if(b)b.click();},'Aide et raccourcis clavier (F1)');
 const body=he('div',{class:'eb'},ov);
@@ -1221,8 +1231,9 @@ function drawDims(){
     const L=wallLen(w);if(L<0.2)return;
     const ux=(w.x2-w.x1)/L,uz=(w.z2-w.z1)/L,mx=(w.x1+w.x2)/2,mz=(w.z1+w.z2)/2;
     let nx=-uz,nz=ux;if((mx-cx[0])*nx+(mz-cx[1])*nz<0){nx=-nx;nz=-nz;}   // du côté opposé au centre du plan
+    const e0=wallEnd(w,0),e1=wallEnd(w,1),Ld=PREFS.cotes==='int'?L-e0.h-e1.h:PREFS.cotes==='hors'?L+(e0.k==='corner'?e0.h:-e0.h)+(e1.k==='corner'?e1.h:-e1.h):L;   // axe, nu intérieur ou hors tout (réglage Paramètres)
     const off=w.t/2+fs*0.9;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
-    ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,fill:'#24526e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none',class:'dim'},gMain,fm(L)+' m');
+    ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,fill:'#24526e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none',class:'dim'},gMain,fmu(Ld));
   });
 }
 // symbole d'un meuble vu de dessus, comme sur un plan d'architecte (repère local : centre au milieu, dos côté -z).
@@ -1371,7 +1382,7 @@ function furnDraw(q){
 function lenLabel(g,x1,z1,x2,z2){
   const L=Math.hypot(x2-x1,z2-z1);if(L<0.02)return;
   const fs=pxm()*13,mx=(x1+x2)/2,mz=(z1+z2)/2;
-  const t=ce('text',{x:mx,y:mz-fs*0.7,'text-anchor':'middle','font-size':fs,fill:'#b0261e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},g,fm(L)+' m');
+  const t=ce('text',{x:mx,y:mz-fs*0.7,'text-anchor':'middle','font-size':fs,fill:'#b0261e','font-weight':600,stroke:'#fff','stroke-width':fs*0.3,'paint-order':'stroke','pointer-events':'none'},g,fmu(L));
 }
 // sous la longueur d'un segment : droit (vert) ou penché de combien (orange), mis à jour pendant le geste
 function tiltLabel(x1,z1,x2,z2){
@@ -1386,7 +1397,7 @@ function wallBadge(x1,z1,x2,z2,o){
   let nx=-uz,nz=ux;if((mx-c[0])*nx+(mz-c[1])*nz>0){nx=-nx;nz=-nz;}
   const off=(o.t||0.1)/2+fs*0.95;let a=Math.atan2(uz,ux)*180/Math.PI;if(a>90.5)a-=180;else if(a<=-89.5)a+=180;
   const tx=ce('text',{x:0,y:0,transform:`translate(${mx+nx*off} ${mz+nz*off}) rotate(${a})`,'text-anchor':'middle','dominant-baseline':'middle','font-size':fs,'font-weight':600,stroke:'#fff','stroke-width':fs*0.32,'paint-order':'stroke','pointer-events':'none'},gOver);
-  if(o.len)ce('tspan',{fill:'#b0261e'},tx,fm(L)+' m'+(t.dev<20?'   ':''));
+  if(o.len)ce('tspan',{fill:'#b0261e'},tx,fmu(L)+(t.dev<20?'   ':''));
   if(t.dev<20)ce('tspan',{fill:t.dev<0.01?'#2c7a3f':'#c25a00'},tx,t.dev<0.01?(t.hz?'horizontal ✓':'vertical ✓'):'penché de '+fm(Math.round(t.dev*100)/100)+'°');
 }
 // murs qui partent d'un point (angle commun ou bout posé)
@@ -2124,6 +2135,9 @@ let mlLoading=null,mlErr='';
 function mlOn(D){let off=false;try{off=localStorage.getItem('studio3d-ml')==='0';}catch(e){}return D.ml!==false&&!off;}
 // réglages : seuils de probabilité (d'après le tableau de l'entraînement : murs 0,4, ouvertures 0,6), fermeture (m), épaisseur minimale (cm), remplissage minimal d'un trait
 const ML={S:640,wall:0.4,open:0.6,close:0.1,minT:4,cnt:0.4};
+const ML_SENS={prudente:[0.5,0.7],normale:[0.4,0.6],sensible:[0.3,0.45]};   // seuils murs / ouvertures
+function mlApply(){const v=ML_SENS[PREFS.detect]||ML_SENS.normale;ML.wall=v[0];ML.open=v[1];}
+mlApply();
 function mlSession(){
   if(!mlLoading)mlLoading=(async()=>{
     if(!window.ort)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/ort/ort.wasm.min.js';s.onload=ok;s.onerror=()=>ko(new Error('onnxruntime introuvable'));document.head.appendChild(s);});
