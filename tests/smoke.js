@@ -163,6 +163,20 @@ app.whenReady().then(async () => {
       const r=rooms();return{a0,eighteen:r.filter(t=>/^18 /.test(t)).length,nine:r.filter(t=>/^(8|9)[ ,]/.test(t)).length,r};
     })()`);
     check('une cloison trop courte de 35 cm est prolongée : deux pièces reconnues', gap.a0 === 3 && gap.nine === 2 && gap.eighteen === 2, JSON.stringify(gap));
+    // un mur presque horizontal se redresse d'un clic (bouton du panneau)
+    const straight = await run(`(()=>{
+      const svg=document.querySelector('#hOv svg.plan');
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(svg.getScreenCTM());return[q.x,q.y];};
+      const down=(x,z)=>{const[cx,cy]=cl(x,z);(document.elementFromPoint(cx,cy)||svg).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      __ui.tool('wall');down(30,6);down(33,6.25);key('Enter');
+      __ui.tool('select');[...document.querySelectorAll('#hOv button')].find(b=>b.textContent==='Recentrer').click();down(31.5,6.125);
+      const btn=()=>[...document.querySelectorAll('#hOv .side button')].find(b=>/^Redresser le mur/.test(b.textContent));
+      const had=!!btn();if(had)btn().click();
+      const len=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Longueur (cm)');
+      return{had,after:!!btn(),len:len&&len.nextSibling.value};
+    })()`);
+    check('un mur presque horizontal se redresse avec « Redresser le mur »', straight.had && !straight.after, JSON.stringify(straight));
     // détection des murs d'une image : plan de 6 x 4 m (1 pixel = 1 cm), murs de 20 cm, cloison de 10 cm avec une porte de 90 cm, une cote et du texte
     const det = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
