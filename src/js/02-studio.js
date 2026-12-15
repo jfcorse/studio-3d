@@ -2287,10 +2287,18 @@ function renderWallAll(room){
   const R=WALL_ROOMS[room],c0=colors[R.keys[0]],same=R.keys.every(k=>colors[k].toLowerCase()===c0.toLowerCase());
   renderSwatches(R.sw,COLOR_PRESETS.wall,same?c0:null,c=>{R.keys.forEach(k=>{colors[k]=c;applyColor(k);});save();});
 }
-document.querySelectorAll('[data-wroom]').forEach(b=>{if(b.tagName!=='BUTTON')return;b.addEventListener('click',()=>{
-  document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-  document.querySelectorAll('.wroom').forEach(d=>d.hidden=d.dataset.wroom!==b.dataset.wroom);
-});});
+// Finitions et Éclairage : seule la pièce choisie est affichée (sol, murs, luminaires). Elle change avec le sélecteur Salle / Cuisine / Salle de bain
+// du panneau, ou avec les boutons de cadrage de la vue (Tout ne change rien).
+function setFinishRoom(r){
+  document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.wroom===r)));
+  document.querySelectorAll('.wroom').forEach(d=>d.hidden=d.dataset.wroom!==r);
+  document.querySelectorAll('.froom').forEach(d=>d.hidden=d.dataset.froom!==r);
+  document.querySelectorAll('[data-lroom]').forEach(d=>d.hidden=d.dataset.lroom!==r);
+  document.querySelectorAll('#lightRoomSeg [data-lr]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.lr===r)));
+}
+document.querySelectorAll('#lightRoomSeg [data-lr]').forEach(b=>b.addEventListener('click',()=>setFinishRoom(b.dataset.lr)));
+setFinishRoom('studio');
+document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(b=>b.addEventListener('click',()=>setFinishRoom(b.dataset.wroom)));
 function renderSwatches(id,presets,current,onPick){
   const el=document.getElementById(id);el.innerHTML='';
   let matched=false;

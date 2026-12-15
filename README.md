@@ -1,4 +1,4 @@
-# Vision Plan 3D
+# Vision 3D
 
 Studio de 3,73 × 4,04 m en 3D : mobilier déplaçable, dimensions, couleurs, lumières et plans enregistrés.
 

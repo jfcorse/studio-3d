@@ -46,7 +46,7 @@ const EN={
   'Mises à jour automatiques':'Automatic updates','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.':'Checks for new versions at start-up and every 4 hours.',
   'Rechercher une mise à jour':'Check for updates','Voir les nouveautés':'See what\'s new','Version installée':'Installed version','Réinitialiser les réglages':'Reset settings',
   'Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).':'Puts this window\'s settings back to their original values (the plans folder is unchanged).',
-  'Nouveautés':'What\'s new','Ouvrir':'Open','Renommer':'Rename'
+  'Nouveautés':'What\'s new','Archives':'Archive','Ouvrir':'Open','Renommer':'Rename'
 };
 const EN_REV={};Object.keys(EN).forEach(k=>{EN_REV[EN[k]]=k;});
 const EN_ATTR={'Annuler':'Undo'},EN_ATTR_REV={'Undo':'Annuler'};   // dans une infobulle, « Annuler » est le bouton d'annulation

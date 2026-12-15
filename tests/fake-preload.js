@@ -5,7 +5,7 @@ const { contextBridge } = require('electron');
 const calls = [];
 const menuCallbacks = [];
 const ok = async () => true;
-const PLACES = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: 'C:/faux/Plans' }, { k: 'onedrive', label: 'OneDrive', dir: 'C:/faux/OneDrive/Studio 3D/Plans' }];
+const PLACES = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: 'C:/faux/Plans' }, { k: 'onedrive', label: 'OneDrive', dir: 'C:/faux/OneDrive/Vision 3D/Plans' }];
 const store = { store: 'pc', dir: PLACES[0].dir }, files = {};
 
 contextBridge.exposeInMainWorld('studioApp', {

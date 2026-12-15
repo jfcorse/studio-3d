@@ -4,7 +4,7 @@ async function exportShot(){
   try{
     if(typeof renderer==='undefined'||!renderer)throw new Error('la vue 3D n\u2019est pas disponible');
     renderer.render(scene,camera);   // dessiné juste avant la lecture : sinon le canvas peut être vide
-    const data=renderer.domElement.toDataURL('image/png'),name=(window.currentPlanName&&currentPlanName())||'Studio 3D';
+    const data=renderer.domElement.toDataURL('image/png'),name=(window.currentPlanName&&currentPlanName())||'Vision 3D';
     if(window.studioApp&&studioApp.saveImage){const r=await studioApp.saveImage(name,data);say('Image enregistrée : '+r.path);}
     else{const a=document.createElement('a');a.href=data;a.download=name.replace(/[\\/:*?"<>|]+/g,' ')+'.png';a.click();say('Image téléchargée.');}
   }catch(e){say('Export de l\u2019image impossible : '+(e&&e.message||e));}
@@ -14,6 +14,12 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:24,date:'15 décembre 2026',t:'Finitions et Éclairage : une pièce à la fois',l:[
+    'Les panneaux Finitions et Éclairage n’affichent que la pièce choisie (Salle, Cuisine ou Salle de bain) : sols, murs et luminaires. Elle se choisit dans le panneau ou avec les boutons de cadrage en haut de la vue.',
+    'Nouveautés : les trois dernières sont affichées (la plus récente en bas), les plus anciennes sont dans « Archives ».']},
+  {id:23,date:'15 décembre 2026',t:'Le logiciel s’appelle Vision 3D',l:[
+    'Vision Plan 3D devient Vision 3D (titre, menus, installateur, raccourci).',
+    'Le dossier des plans passe de « Studio 3D\\Plans » à « Vision 3D\\Plans » (Documents, OneDrive, Google Drive, Dropbox). L’ancien dossier est renommé tout seul au démarrage : tes plans sont conservés.']},
   {id:22,date:'15 décembre 2026',t:'Paramètres complets',l:[
     'Affichage : thème clair, sombre ou automatique ; taille du texte des cotes ; langue (français ou anglais pour les textes principaux).',
     'Plan 2D : pas de l’aimantation, grille (affichage et pas), épaisseur et hauteur des nouveaux murs, dimensions proposées des portes et des fenêtres.',
@@ -32,7 +38,7 @@ const NEWS=[
     'Plan importé › Détecter les murs utilise un nouveau modèle, entraîné plus longtemps sur des milliers de plans réels et de plans dessinés pour l’occasion : il reconnaît mieux les cloisons fines, les portes et les fenêtres.',
     'Le plan n’est plus déformé avant la détection : les marges blanches sont retirées et ses proportions sont gardées.']},
   {id:18,date:'15 décembre 2026',t:'Enregistrer sur ce PC ou sur un drive, et Paramètres',l:[
-    'Les plans s’enregistrent maintenant sur ce PC (Documents › Studio 3D › Plans), sans passer par GitHub.',
+    'Les plans s’enregistrent maintenant sur ce PC (Documents › Vision 3D › Plans), sans passer par GitHub.',
     'Nouveau bouton Paramètres (roue dentée, en haut à droite, aussi dans le plan 2D) : choisis où enregistrer les plans. OneDrive, Google Drive et Dropbox sont proposés quand leur application est installée : elle synchronise le dossier, tes plans sont alors sauvegardés en ligne et se retrouvent sur tes autres PC.',
     'Fichier › Ouvrir liste les plans du dossier, avec Renommer et Supprimer ; « Ouvrir le dossier » l’affiche dans l’explorateur.',
     'GitHub reste possible dans Paramètres. Tes plans GitHub peuvent être copiés dans le dossier choisi en un clic (Paramètres › Copier mes plans GitHub).']},
@@ -100,7 +106,7 @@ const NEWS=[
   {id:4,date:'11 décembre 2026',t:'Finitions des murs',l:[
     'Matière des murs de chaque pièce : peinture, brique, lambris ou faïence (teintées par la couleur choisie).',
     'Plinthes au bas des murs, avec leur couleur, interrompues par les portes.',
-    'Fichier > Exporter une image de la vue 3D (Ctrl+Maj+P) : image PNG enregistrée dans Documents\\Studio 3D\\Images.',
+    'Fichier > Exporter une image de la vue 3D (Ctrl+Maj+P) : image PNG enregistrée dans Documents\\Vision 3D\\Images.',
     'Fichier > Ouvrir > Versions > Renommer : change le nom d\u2019un plan GitHub.']},
   {id:3,date:'11 décembre 2026',t:'Sauvegarde plus sûre, couleur de chaque mur',l:[
     'Finitions : la couleur de chaque mur d’une pièce se règle séparément (« Mur par mur »).',
@@ -122,10 +128,15 @@ function showNews(all){
   if(!list.length)return;
   if(!newsDlg){newsDlg=document.createElement('dialog');newsDlg.className='appdlg news';document.body.appendChild(newsDlg);}
   const e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  newsDlg.innerHTML='<h3>Nouveautés</h3>'+list.map(n=>'<h4>'+e(n.t)+' <small>'+e(n.date)+'</small></h4><ul>'+n.l.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>').join('')+
+  // les 3 dernières nouveautés (la plus récente en bas) ; toutes les autres sont dans l'archive, repliée, en haut
+  const recent=list.slice(0,3).reverse(),rest=NEWS.filter(n=>!recent.includes(n)&&n.id<recent[0].id).reverse();
+  const block=n=>'<h4>'+e(n.t)+' <small>'+e(n.date)+'</small></h4><ul>'+n.l.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>';
+  newsDlg.innerHTML='<h3>Nouveautés</h3>'+
+    (rest.length?'<details class="newsarch"><summary>Archives ('+rest.length+')</summary>'+rest.map(block).join('')+'</details>':'')+
+    recent.map(block).join('')+
     '<div class="dlgbtns"><button aria-pressed="true" data-a="ok">Compris</button></div>';
   newsDlg.querySelector('[data-a=ok]').onclick=()=>newsDlg.close();
-  newsDlg.showModal();
+  newsDlg.showModal();newsDlg.scrollTop=newsDlg.scrollHeight;   // la plus récente est en bas
   try{localStorage.setItem(NEWS_KEY,String(NEWS[0].id));}catch(x){}
 }
 // au lancement : seulement si rien d'autre n'est affiché (sinon ce sera pour la prochaine fois)
@@ -439,7 +450,7 @@ function toggleTop(){
 }
 const rotateBy=a=>flyTo(endTarget(),{theta:endSph().theta+a,ms:350});
 const zoomBy=f=>flyTo(endTarget(),{dist:endSph().radius*f,ms:250});
-frameSeg.addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b)frameRoom(b.dataset.frame);});
+frameSeg.addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b){frameRoom(b.dataset.frame);if(b.dataset.frame!=='all')setFinishRoom(b.dataset.frame);}});
 navTop.addEventListener('click',toggleTop);
 $('navRotL').addEventListener('click',()=>rotateBy(-Math.PI/4));
 $('navRotR').addEventListener('click',()=>rotateBy(Math.PI/4));

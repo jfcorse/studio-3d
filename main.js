@@ -1,4 +1,4 @@
-// Vision Plan 3D : application Windows (Electron) autour de studio-3d.html.
+// Vision 3D : application Windows (Electron) autour de studio-3d.html.
 //
 // Le code affiché est toujours celui livré avec l'application (mis à jour par les Releases GitHub).
 const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage } = require('electron');
@@ -8,9 +8,11 @@ const { autoUpdater } = require('electron-updater');
 
 const BUNDLED_DIR = __dirname;
 const HTML = 'studio-3d.html';
-// Les données gardent le dossier d'origine « Studio 3D » (plans, réglages, jeton) : le renommage ne doit rien faire perdre.
+// Les réglages, le jeton et les données de la page gardent le dossier d'origine « Studio 3D » dans AppData : le renommage du logiciel ne doit rien faire perdre.
+// Les plans et images, eux, sont dans « Vision 3D » (l'ancien dossier « Studio 3D » est renommé tout seul, voir renameIfOld).
 app.setPath('userData', path.join(app.getPath('appData'), 'Studio 3D'));
-const USER_DIR = path.join(app.getPath('documents'), 'Studio 3D');
+const USER_DIR = path.join(app.getPath('documents'), 'Vision 3D');
+const OLD_USER_DIR = path.join(app.getPath('documents'), 'Studio 3D');
 
 let win = null;
 
@@ -28,7 +30,7 @@ const withTimeout = (p, ms, what) => Promise.race([
 ]);
 
 /* ---------- Plans (menu Fichier) ---------- */
-// Les plans s'enregistrent en fichiers .json, par défaut dans « Documents\Studio 3D\Plans ».
+// Les plans s'enregistrent en fichiers .json, par défaut dans « Documents\Vision 3D\Plans ».
 // Paramètres : un autre dossier (OneDrive, Google Drive, Dropbox… : leur application le synchronise), ou GitHub (géré par la page).
 // Si le dossier par défaut ne répond pas ou refuse l'écriture, les plans vont dans un dossier de secours de l'application.
 const PLANS_DIR = path.join(USER_DIR, 'Plans');
@@ -36,6 +38,15 @@ const FALLBACK_DIR = path.join(app.getPath('userData'), 'Plans');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'reglages.json');
 let settings = { store: 'pc', dir: '', autoUpdate: true };   // store : 'pc' (un dossier) ou 'github' ; dir vide = dossier par défaut
 let plansDir = PLANS_DIR;
+// ancien dossier « Studio 3D » → « Vision 3D » (le contenu est gardé : le dossier est simplement renommé)
+async function renameIfOld(oldP, newP) {
+  try {
+    if (!(await exists(oldP)) || await exists(newP)) return false;
+    await fsp.rename(oldP, newP);
+    log('dossier renommé', oldP, '→', newP);
+    return true;
+  } catch (e) { log('renommage impossible', oldP, e.message); return false; }
+}
 async function loadSettings() {
   try {
     const s = JSON.parse(await fsp.readFile(SETTINGS_FILE, 'utf8'));
@@ -45,6 +56,12 @@ async function loadSettings() {
       settings.autoUpdate = s.autoUpdate !== false;
     }
   } catch (e) { /* pas encore de réglages */ }
+  await renameIfOld(OLD_USER_DIR, USER_DIR);
+  const m = /^(.*)[\\/]Studio 3D([\\/]Plans[\\/]?)$/i.exec(settings.dir);   // dossier choisi dans un drive : …\Studio 3D\Plans
+  if (m && await renameIfOld(path.join(m[1], 'Studio 3D'), path.join(m[1], 'Vision 3D'))) {
+    settings.dir = path.join(m[1], 'Vision 3D', 'Plans');
+    try { await writeAtomic(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { log('réglages', e.message); }
+  }
   plansDir = settings.dir || PLANS_DIR;
 }
 async function ensurePlansDir() {
@@ -69,14 +86,16 @@ async function detectPlaces() {
   ['Google Drive', 'Mon Drive', 'My Drive'].forEach(n => cands.push({ k: 'gdrive', base: path.join(home, n) }));
   cands.push({ k: 'dropbox', base: path.join(home, 'Dropbox') });
   const ok = await Promise.all(cands.map(c => withTimeout(fsp.stat(c.base).then(st => st.isDirectory(), () => false), 1500, c.base).catch(() => false)));
-  const out = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: PLANS_DIR }], seen = new Set();
+  const out = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: PLANS_DIR }], seen = new Set(), await_pending = [];
   cands.forEach((c, i) => {
     const key = c.base.toLowerCase();
     if (!ok[i] || seen.has(key)) return;
     seen.add(key);
+    await_pending.push(renameIfOld(path.join(c.base, 'Studio 3D'), path.join(c.base, 'Vision 3D')));
     const label = c.k === 'onedrive' ? path.basename(c.base).replace(/^OneDrive\s*-\s*/, 'OneDrive (') + (/ - /.test(path.basename(c.base)) ? ')' : '') : c.k === 'gdrive' ? 'Google Drive' : 'Dropbox';
-    out.push({ k: c.k, label, dir: path.join(c.base, 'Studio 3D', 'Plans') });
+    out.push({ k: c.k, label, dir: path.join(c.base, 'Vision 3D', 'Plans') });
   });
+  await Promise.all(await_pending);
   return out;
 }
 // fichier d'un plan du dossier : seulement un nom de fichier .json (jamais un chemin qui sortirait du dossier)
@@ -86,7 +105,7 @@ let doc = { name: '', path: null, dirty: false };   // plan ouvert, pour le titr
 function updateTitle() {
   if (!win) return;
   const name = doc.name ? doc.name + (doc.dirty ? ' •' : '') + ' — ' : '';
-  win.setTitle(name + 'Vision Plan 3D');
+  win.setTitle(name + 'Vision 3D');
 }
 
 // Fermeture avec des modifications non enregistrées : on demande confirmation.
@@ -150,7 +169,7 @@ async function writeAtomic(file, data) {
   await fsp.rename(tmp, file);
 }
 
-// Image de la vue 3D : enregistrée en PNG dans « Documents\Studio 3D\Images » (dossier de secours si Documents ne répond pas)
+// Image de la vue 3D : enregistrée en PNG dans « Documents\Vision 3D\Images » (dossier de secours si Documents ne répond pas)
 ipcMain.handle('image:save', async (_, { name, data }) => {
   const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
   if (!m || m[1].length > 60e6) throw new Error('Image invalide');
@@ -189,7 +208,7 @@ ipcMain.handle('plan:write', async (_, { path: file, data }) => {
     return { path: file };
   } catch (e) {
     log('erreur', e.message);
-    dialog.showErrorBox('Vision Plan 3D', 'Impossible d’enregistrer le plan :\n' + e.message);
+    dialog.showErrorBox('Vision 3D', 'Impossible d’enregistrer le plan :\n' + e.message);
     return null;
   }
 });
@@ -198,7 +217,7 @@ ipcMain.handle('store:get', async () => ({ store: settings.store, dir: plansDir,
 ipcMain.handle('store:set', async (_, s) => {
   const store = s && s.store === 'github' ? 'github' : 'pc';
   let dir = s && typeof s.dir === 'string' ? s.dir.trim().replace(/^"|"$/g, '') : '';
-  if (dir && !path.isAbsolute(dir)) return { error: 'indique un chemin complet, par exemple C:\\Users\\…\\OneDrive\\Studio 3D\\Plans' };
+  if (dir && !path.isAbsolute(dir)) return { error: 'indique un chemin complet, par exemple C:\\Users\\…\\OneDrive\\Vision 3D\\Plans' };
   if (dir && path.resolve(dir) === path.resolve(PLANS_DIR)) dir = '';
   if (store === 'pc') {
     const target = dir || PLANS_DIR;
@@ -227,7 +246,7 @@ async function keepVersion(dir, file, base, n) {
   const vdir = path.join(dir, 'Versions', base);
   await fsp.mkdir(vdir, { recursive: true });
   const d = new Date(), p = x => String(x).padStart(2, '0');
-  const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + 'h' + p(d.getMinutes()) + 'm' + p(d.getSeconds());
+  const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + 'h' + p(d.getMinutes()) + 'm' + p(d.getSeconds()) + 's' + String(d.getMilliseconds()).padStart(3, '0');
   await fsp.copyFile(file, path.join(vdir, base + ' ' + stamp + '.json'));
   const all = (await fsp.readdir(vdir)).filter(f => /\.json$/i.test(f)).sort();
   for (const f of all.slice(0, Math.max(0, all.length - n))) await fsp.unlink(path.join(vdir, f)).catch(() => {});
@@ -286,7 +305,7 @@ function load() {
 }
 
 /* ---------- Mises à jour automatiques (depuis les Releases GitHub) ----------
-   Seule la version installée (Vision-Plan-3D-Setup) peut se mettre à jour ; la version portable non. */
+   Seule la version installée (Vision-3D-Setup) peut se mettre à jour ; la version portable non. */
 const canUpdate = () => app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR;
 let manualCheck = false;
 
@@ -295,7 +314,7 @@ function setupUpdater() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-not-available', () => {
-    if (manualCheck) dialog.showMessageBox(win, { type: 'info', message: 'Vision Plan 3D est à jour (version ' + app.getVersion() + ').' });
+    if (manualCheck) dialog.showMessageBox(win, { type: 'info', message: 'Vision 3D est à jour (version ' + app.getVersion() + ').' });
     manualCheck = false;
   });
   autoUpdater.on('error', e => {
@@ -308,7 +327,7 @@ function setupUpdater() {
       type: 'info',
       buttons: ['Redémarrer maintenant', 'Plus tard'],
       defaultId: 0, cancelId: 1,
-      message: 'La version ' + info.version + ' de Vision Plan 3D est prête.',
+      message: 'La version ' + info.version + ' de Vision 3D est prête.',
       detail: 'Elle sera installée au redémarrage de l’application (sinon, à la prochaine fermeture). Tes plans sont conservés.',
     });
     if (r.response === 0 && await confirmDiscard()) { forceClose = true; autoUpdater.quitAndInstall(); }
@@ -329,7 +348,7 @@ function checkUpdatesNow() {
     dialog.showMessageBox(win, {
       type: 'info',
       message: 'Mise à jour automatique indisponible',
-      detail: 'Seule la version installée (Vision-Plan-3D-Setup) se met à jour toute seule. Pour la version portable, télécharge la dernière version sur GitHub.',
+      detail: 'Seule la version installée (Vision-3D-Setup) se met à jour toute seule. Pour la version portable, télécharge la dernière version sur GitHub.',
       buttons: ['Ouvrir la page des versions', 'Fermer'], cancelId: 1,
     }).then(r => { if (r.response === 0) shell.openExternal(RELEASES_URL); });
     return;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vision Plan 3D</title>
+<title>Vision 3D</title>
 <style>
 /* ======================================================================
    Interface : barre du haut, barre latérale à onglets, vue 3D, inspecteur
@@ -214,6 +214,7 @@ body.walking .navhud{display:none}
 .swatches input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:transparent;cursor:pointer}
 .swlabel{font-size:12px;color:var(--muted);margin:0 0 6px}
 .swlabel.wall-all{font-weight:600;color:var(--ink)}
+.light[data-lroom][hidden],.actions[data-lroom][hidden],.group[data-lroom][hidden],.froom[hidden]{display:none}
 .wroom .wall-all+.swatches{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
 #wardColors,.colorset{display:none}#wardColors.on,.colorset.on{display:block}
 .seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;margin:0 0 12px}
@@ -278,6 +279,8 @@ body.walking .navhud{display:none}
 .appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
 .appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .appdlg table{width:100%;border-collapse:collapse}
+.appdlg .newsarch{margin:4px 0 8px;border-bottom:1px solid var(--line)}
+.appdlg .newsarch summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
 .appdlg .setscroll{max-height:60vh;overflow:auto;padding-right:6px}
 .appdlg .setsec{margin:16px 0 6px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:12px}
 .appdlg .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}
@@ -326,7 +329,7 @@ body.walking .navhud{display:none}
 <header class="topbar" id="topbar">
   <div class="tbhalf">
   <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div></div>
-  <div class="doc"><span class="app">Vision Plan 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
+  <div class="doc"><span class="app">Vision 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
   <span class="tsep"></span>
   <div class="tgroup" role="group" aria-label="Fichier">
     <button class="ib" id="fNew" title="Nouveau plan (Ctrl+N)" aria-label="Nouveau plan"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11.5v6M9 14.5h6"/></svg></button>
@@ -395,24 +398,29 @@ body.walking .navhud{display:none}
     <div class="pbody">
       <div class="group">
         <h3>Luminaires</h3>
+        <div class="seg" id="lightRoomSeg">
+          <button data-lr="studio" aria-pressed="true">Salle</button>
+          <button data-lr="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-lr="bath" aria-pressed="false">Salle de bain</button>
+        </div>
         <p class="note">Clique sur un luminaire pour l'allumer ou l'éteindre ; le curseur règle son intensité.</p>
         <div class="lights">
-          <div class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
+          <div data-lroom="studio" class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
             <input type="range" data-dim="spots" min="5" max="100" step="5" aria-label="Intensité des spots"><span class="pct" data-pct="spots"></span></div>
-          <div class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
-          <div class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
+          <div data-lroom="studio" class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
+          <div data-lroom="studio" class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
             <input type="range" data-dim="bed" min="5" max="100" step="5" aria-label="Intensité des spots sous le lit"><span class="pct" data-pct="bed"></span></div>
-          <div class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
+          <div data-lroom="studio" class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
             <input type="range" data-dim="fan" min="5" max="100" step="5" aria-label="Intensité de la lampe du ventilateur"><span class="pct" data-pct="fan"></span></div>
-          <div class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
+          <div data-lroom="kitchen" class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
             <input type="range" data-dim="kCeil" min="5" max="100" step="5" aria-label="Intensité du plafonnier de la cuisine"><span class="pct" data-pct="kCeil"></span></div>
-          <div class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
+          <div data-lroom="kitchen" class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
             <input type="range" data-dim="kUnder" min="5" max="100" step="5" aria-label="Intensité des lumières sous les meubles hauts de la cuisine"><span class="pct" data-pct="kUnder"></span></div>
-          <div class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
+          <div data-lroom="bath" class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
             <input type="range" data-dim="bath" min="5" max="100" step="5" aria-label="Intensité des spots de la salle de bain"><span class="pct" data-pct="bath"></span></div>
         </div>
       </div>
-      <div class="group">
+      <div class="group" data-lroom="studio">
         <h3>Ventilateur</h3>
         <button id="fanBtn" aria-pressed="false" class="toggle">Mettre en marche le ventilateur</button>
       </div>
@@ -435,16 +443,22 @@ body.walking .navhud{display:none}
     <div class="pbody">
       <div class="group">
         <h3>Sol</h3>
-        <p class="swlabel">Salle</p>
-        <div class="seg">
-          <button id="floorGranito" aria-pressed="true">Granito</button>
-          <button id="floorParquet" aria-pressed="false">Parquet</button>
+        <div class="froom" data-froom="studio">
+          <p class="swlabel">Salle</p>
+          <div class="seg">
+            <button id="floorGranito" aria-pressed="true">Granito</button>
+            <button id="floorParquet" aria-pressed="false">Parquet</button>
+          </div>
+          <div class="swatches" id="floorSwatches"></div>
         </div>
-        <div class="swatches" id="floorSwatches"></div>
-        <p class="swlabel">Cuisine</p>
-        <div class="swatches" id="kitchenFloorSw"></div>
-        <p class="swlabel">Salle de bain</p>
-        <div class="swatches" id="bathFloorSw"></div>
+        <div class="froom" data-froom="kitchen" hidden>
+          <p class="swlabel">Cuisine</p>
+          <div class="swatches" id="kitchenFloorSw"></div>
+        </div>
+        <div class="froom" data-froom="bath" hidden>
+          <p class="swlabel">Salle de bain</p>
+          <div class="swatches" id="bathFloorSw"></div>
+        </div>
       </div>
       <div class="group">
         <h3>Murs</h3>

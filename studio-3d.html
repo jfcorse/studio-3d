@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 951aa6a58fd32c11b0bd4c90d9ad2cf4af8fd5cc -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : d2fdcdc52ca9935e9df616e45699e16fc209468f -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vision Plan 3D</title>
+<title>Vision 3D</title>
 <style>
 /* ======================================================================
    Interface : barre du haut, barre latérale à onglets, vue 3D, inspecteur
@@ -215,6 +215,7 @@ body.walking .navhud{display:none}
 .swatches input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:transparent;cursor:pointer}
 .swlabel{font-size:12px;color:var(--muted);margin:0 0 6px}
 .swlabel.wall-all{font-weight:600;color:var(--ink)}
+.light[data-lroom][hidden],.actions[data-lroom][hidden],.group[data-lroom][hidden],.froom[hidden]{display:none}
 .wroom .wall-all+.swatches{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
 #wardColors,.colorset{display:none}#wardColors.on,.colorset.on{display:block}
 .seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;margin:0 0 12px}
@@ -279,6 +280,8 @@ body.walking .navhud{display:none}
 .appdlg ul.ghlist li button.del{width:auto;flex:none;color:var(--danger);font-size:12px;padding:4px 10px}
 .appdlg li .d{color:var(--muted);font-size:12px;white-space:nowrap}
 .appdlg table{width:100%;border-collapse:collapse}
+.appdlg .newsarch{margin:4px 0 8px;border-bottom:1px solid var(--line)}
+.appdlg .newsarch summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
 .appdlg .setscroll{max-height:60vh;overflow:auto;padding-right:6px}
 .appdlg .setsec{margin:16px 0 6px;font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:12px}
 .appdlg .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:6px 0}
@@ -327,7 +330,7 @@ body.walking .navhud{display:none}
 <header class="topbar" id="topbar">
   <div class="tbhalf">
   <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div></div>
-  <div class="doc"><span class="app">Vision Plan 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
+  <div class="doc"><span class="app">Vision 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
   <span class="tsep"></span>
   <div class="tgroup" role="group" aria-label="Fichier">
     <button class="ib" id="fNew" title="Nouveau plan (Ctrl+N)" aria-label="Nouveau plan"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11.5v6M9 14.5h6"/></svg></button>
@@ -396,24 +399,29 @@ body.walking .navhud{display:none}
     <div class="pbody">
       <div class="group">
         <h3>Luminaires</h3>
+        <div class="seg" id="lightRoomSeg">
+          <button data-lr="studio" aria-pressed="true">Salle</button>
+          <button data-lr="kitchen" aria-pressed="false">Cuisine</button>
+          <button data-lr="bath" aria-pressed="false">Salle de bain</button>
+        </div>
         <p class="note">Clique sur un luminaire pour l'allumer ou l'éteindre ; le curseur règle son intensité.</p>
         <div class="lights">
-          <div class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
+          <div data-lroom="studio" class="light"><button id="spotBtn" aria-pressed="false">Spots du plafond</button>
             <input type="range" data-dim="spots" min="5" max="100" step="5" aria-label="Intensité des spots"><span class="pct" data-pct="spots"></span></div>
-          <div class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
-          <div class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
+          <div data-lroom="studio" class="actions" style="margin:-2px 0 2px 2px"><button id="spotCountBtn" class="ghost" title="Changer le nombre de spots du plafond">6 spots</button></div>
+          <div data-lroom="studio" class="light"><button id="bedSpotBtn" aria-pressed="false">Spots sous le lit</button>
             <input type="range" data-dim="bed" min="5" max="100" step="5" aria-label="Intensité des spots sous le lit"><span class="pct" data-pct="bed"></span></div>
-          <div class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
+          <div data-lroom="studio" class="light"><button id="fanLampBtn" aria-pressed="false">Lampe du ventilateur</button>
             <input type="range" data-dim="fan" min="5" max="100" step="5" aria-label="Intensité de la lampe du ventilateur"><span class="pct" data-pct="fan"></span></div>
-          <div class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
+          <div data-lroom="kitchen" class="light"><button id="kCeilBtn" aria-pressed="false">Plafonnier cuisine</button>
             <input type="range" data-dim="kCeil" min="5" max="100" step="5" aria-label="Intensité du plafonnier de la cuisine"><span class="pct" data-pct="kCeil"></span></div>
-          <div class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
+          <div data-lroom="kitchen" class="light"><button id="kUnderBtn" aria-pressed="false">Sous meubles hauts</button>
             <input type="range" data-dim="kUnder" min="5" max="100" step="5" aria-label="Intensité des lumières sous les meubles hauts de la cuisine"><span class="pct" data-pct="kUnder"></span></div>
-          <div class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
+          <div data-lroom="bath" class="light"><button id="bathBtn" aria-pressed="false">Spots salle de bain</button>
             <input type="range" data-dim="bath" min="5" max="100" step="5" aria-label="Intensité des spots de la salle de bain"><span class="pct" data-pct="bath"></span></div>
         </div>
       </div>
-      <div class="group">
+      <div class="group" data-lroom="studio">
         <h3>Ventilateur</h3>
         <button id="fanBtn" aria-pressed="false" class="toggle">Mettre en marche le ventilateur</button>
       </div>
@@ -436,16 +444,22 @@ body.walking .navhud{display:none}
     <div class="pbody">
       <div class="group">
         <h3>Sol</h3>
-        <p class="swlabel">Salle</p>
-        <div class="seg">
-          <button id="floorGranito" aria-pressed="true">Granito</button>
-          <button id="floorParquet" aria-pressed="false">Parquet</button>
+        <div class="froom" data-froom="studio">
+          <p class="swlabel">Salle</p>
+          <div class="seg">
+            <button id="floorGranito" aria-pressed="true">Granito</button>
+            <button id="floorParquet" aria-pressed="false">Parquet</button>
+          </div>
+          <div class="swatches" id="floorSwatches"></div>
         </div>
-        <div class="swatches" id="floorSwatches"></div>
-        <p class="swlabel">Cuisine</p>
-        <div class="swatches" id="kitchenFloorSw"></div>
-        <p class="swlabel">Salle de bain</p>
-        <div class="swatches" id="bathFloorSw"></div>
+        <div class="froom" data-froom="kitchen" hidden>
+          <p class="swlabel">Cuisine</p>
+          <div class="swatches" id="kitchenFloorSw"></div>
+        </div>
+        <div class="froom" data-froom="bath" hidden>
+          <p class="swlabel">Salle de bain</p>
+          <div class="swatches" id="bathFloorSw"></div>
+        </div>
       </div>
       <div class="group">
         <h3>Murs</h3>
@@ -3515,10 +3529,18 @@ function renderWallAll(room){
   const R=WALL_ROOMS[room],c0=colors[R.keys[0]],same=R.keys.every(k=>colors[k].toLowerCase()===c0.toLowerCase());
   renderSwatches(R.sw,COLOR_PRESETS.wall,same?c0:null,c=>{R.keys.forEach(k=>{colors[k]=c;applyColor(k);});save();});
 }
-document.querySelectorAll('[data-wroom]').forEach(b=>{if(b.tagName!=='BUTTON')return;b.addEventListener('click',()=>{
-  document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-  document.querySelectorAll('.wroom').forEach(d=>d.hidden=d.dataset.wroom!==b.dataset.wroom);
-});});
+// Finitions et Éclairage : seule la pièce choisie est affichée (sol, murs, luminaires). Elle change avec le sélecteur Salle / Cuisine / Salle de bain
+// du panneau, ou avec les boutons de cadrage de la vue (Tout ne change rien).
+function setFinishRoom(r){
+  document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.wroom===r)));
+  document.querySelectorAll('.wroom').forEach(d=>d.hidden=d.dataset.wroom!==r);
+  document.querySelectorAll('.froom').forEach(d=>d.hidden=d.dataset.froom!==r);
+  document.querySelectorAll('[data-lroom]').forEach(d=>d.hidden=d.dataset.lroom!==r);
+  document.querySelectorAll('#lightRoomSeg [data-lr]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.lr===r)));
+}
+document.querySelectorAll('#lightRoomSeg [data-lr]').forEach(b=>b.addEventListener('click',()=>setFinishRoom(b.dataset.lr)));
+setFinishRoom('studio');
+document.querySelectorAll('#wallRoomSeg [data-wroom]').forEach(b=>b.addEventListener('click',()=>setFinishRoom(b.dataset.wroom)));
 function renderSwatches(id,presets,current,onPick){
   const el=document.getElementById(id);el.innerHTML='';
   let matched=false;
@@ -8736,7 +8758,7 @@ const EN={
   'Mises à jour automatiques':'Automatic updates','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.':'Checks for new versions at start-up and every 4 hours.',
   'Rechercher une mise à jour':'Check for updates','Voir les nouveautés':'See what\'s new','Version installée':'Installed version','Réinitialiser les réglages':'Reset settings',
   'Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).':'Puts this window\'s settings back to their original values (the plans folder is unchanged).',
-  'Nouveautés':'What\'s new','Ouvrir':'Open','Renommer':'Rename'
+  'Nouveautés':'What\'s new','Archives':'Archive','Ouvrir':'Open','Renommer':'Rename'
 };
 const EN_REV={};Object.keys(EN).forEach(k=>{EN_REV[EN[k]]=k;});
 const EN_ATTR={'Annuler':'Undo'},EN_ATTR_REV={'Undo':'Annuler'};   // dans une infobulle, « Annuler » est le bouton d'annulation
@@ -8780,7 +8802,7 @@ async function exportShot(){
   try{
     if(typeof renderer==='undefined'||!renderer)throw new Error('la vue 3D n\u2019est pas disponible');
     renderer.render(scene,camera);   // dessiné juste avant la lecture : sinon le canvas peut être vide
-    const data=renderer.domElement.toDataURL('image/png'),name=(window.currentPlanName&&currentPlanName())||'Studio 3D';
+    const data=renderer.domElement.toDataURL('image/png'),name=(window.currentPlanName&&currentPlanName())||'Vision 3D';
     if(window.studioApp&&studioApp.saveImage){const r=await studioApp.saveImage(name,data);say('Image enregistrée : '+r.path);}
     else{const a=document.createElement('a');a.href=data;a.download=name.replace(/[\\/:*?"<>|]+/g,' ')+'.png';a.click();say('Image téléchargée.');}
   }catch(e){say('Export de l\u2019image impossible : '+(e&&e.message||e));}
@@ -8790,6 +8812,12 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:24,date:'15 décembre 2026',t:'Finitions et Éclairage : une pièce à la fois',l:[
+    'Les panneaux Finitions et Éclairage n’affichent que la pièce choisie (Salle, Cuisine ou Salle de bain) : sols, murs et luminaires. Elle se choisit dans le panneau ou avec les boutons de cadrage en haut de la vue.',
+    'Nouveautés : les trois dernières sont affichées (la plus récente en bas), les plus anciennes sont dans « Archives ».']},
+  {id:23,date:'15 décembre 2026',t:'Le logiciel s’appelle Vision 3D',l:[
+    'Vision Plan 3D devient Vision 3D (titre, menus, installateur, raccourci).',
+    'Le dossier des plans passe de « Studio 3D\\Plans » à « Vision 3D\\Plans » (Documents, OneDrive, Google Drive, Dropbox). L’ancien dossier est renommé tout seul au démarrage : tes plans sont conservés.']},
   {id:22,date:'15 décembre 2026',t:'Paramètres complets',l:[
     'Affichage : thème clair, sombre ou automatique ; taille du texte des cotes ; langue (français ou anglais pour les textes principaux).',
     'Plan 2D : pas de l’aimantation, grille (affichage et pas), épaisseur et hauteur des nouveaux murs, dimensions proposées des portes et des fenêtres.',
@@ -8808,7 +8836,7 @@ const NEWS=[
     'Plan importé › Détecter les murs utilise un nouveau modèle, entraîné plus longtemps sur des milliers de plans réels et de plans dessinés pour l’occasion : il reconnaît mieux les cloisons fines, les portes et les fenêtres.',
     'Le plan n’est plus déformé avant la détection : les marges blanches sont retirées et ses proportions sont gardées.']},
   {id:18,date:'15 décembre 2026',t:'Enregistrer sur ce PC ou sur un drive, et Paramètres',l:[
-    'Les plans s’enregistrent maintenant sur ce PC (Documents › Studio 3D › Plans), sans passer par GitHub.',
+    'Les plans s’enregistrent maintenant sur ce PC (Documents › Vision 3D › Plans), sans passer par GitHub.',
     'Nouveau bouton Paramètres (roue dentée, en haut à droite, aussi dans le plan 2D) : choisis où enregistrer les plans. OneDrive, Google Drive et Dropbox sont proposés quand leur application est installée : elle synchronise le dossier, tes plans sont alors sauvegardés en ligne et se retrouvent sur tes autres PC.',
     'Fichier › Ouvrir liste les plans du dossier, avec Renommer et Supprimer ; « Ouvrir le dossier » l’affiche dans l’explorateur.',
     'GitHub reste possible dans Paramètres. Tes plans GitHub peuvent être copiés dans le dossier choisi en un clic (Paramètres › Copier mes plans GitHub).']},
@@ -8876,7 +8904,7 @@ const NEWS=[
   {id:4,date:'11 décembre 2026',t:'Finitions des murs',l:[
     'Matière des murs de chaque pièce : peinture, brique, lambris ou faïence (teintées par la couleur choisie).',
     'Plinthes au bas des murs, avec leur couleur, interrompues par les portes.',
-    'Fichier > Exporter une image de la vue 3D (Ctrl+Maj+P) : image PNG enregistrée dans Documents\\Studio 3D\\Images.',
+    'Fichier > Exporter une image de la vue 3D (Ctrl+Maj+P) : image PNG enregistrée dans Documents\\Vision 3D\\Images.',
     'Fichier > Ouvrir > Versions > Renommer : change le nom d\u2019un plan GitHub.']},
   {id:3,date:'11 décembre 2026',t:'Sauvegarde plus sûre, couleur de chaque mur',l:[
     'Finitions : la couleur de chaque mur d’une pièce se règle séparément (« Mur par mur »).',
@@ -8898,10 +8926,15 @@ function showNews(all){
   if(!list.length)return;
   if(!newsDlg){newsDlg=document.createElement('dialog');newsDlg.className='appdlg news';document.body.appendChild(newsDlg);}
   const e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  newsDlg.innerHTML='<h3>Nouveautés</h3>'+list.map(n=>'<h4>'+e(n.t)+' <small>'+e(n.date)+'</small></h4><ul>'+n.l.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>').join('')+
+  // les 3 dernières nouveautés (la plus récente en bas) ; toutes les autres sont dans l'archive, repliée, en haut
+  const recent=list.slice(0,3).reverse(),rest=NEWS.filter(n=>!recent.includes(n)&&n.id<recent[0].id).reverse();
+  const block=n=>'<h4>'+e(n.t)+' <small>'+e(n.date)+'</small></h4><ul>'+n.l.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>';
+  newsDlg.innerHTML='<h3>Nouveautés</h3>'+
+    (rest.length?'<details class="newsarch"><summary>Archives ('+rest.length+')</summary>'+rest.map(block).join('')+'</details>':'')+
+    recent.map(block).join('')+
     '<div class="dlgbtns"><button aria-pressed="true" data-a="ok">Compris</button></div>';
   newsDlg.querySelector('[data-a=ok]').onclick=()=>newsDlg.close();
-  newsDlg.showModal();
+  newsDlg.showModal();newsDlg.scrollTop=newsDlg.scrollHeight;   // la plus récente est en bas
   try{localStorage.setItem(NEWS_KEY,String(NEWS[0].id));}catch(x){}
 }
 // au lancement : seulement si rien d'autre n'est affiché (sinon ce sera pour la prochaine fois)
@@ -9215,7 +9248,7 @@ function toggleTop(){
 }
 const rotateBy=a=>flyTo(endTarget(),{theta:endSph().theta+a,ms:350});
 const zoomBy=f=>flyTo(endTarget(),{dist:endSph().radius*f,ms:250});
-frameSeg.addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b)frameRoom(b.dataset.frame);});
+frameSeg.addEventListener('click',e=>{const b=e.target.closest('[data-frame]');if(b){frameRoom(b.dataset.frame);if(b.dataset.frame!=='all')setFinishRoom(b.dataset.frame);}});
 navTop.addEventListener('click',toggleTop);
 $('navRotL').addEventListener('click',()=>rotateBy(-Math.PI/4));
 $('navRotR').addEventListener('click',()=>rotateBy(Math.PI/4));

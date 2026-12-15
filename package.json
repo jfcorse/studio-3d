@@ -1,8 +1,8 @@
 {
   "name": "studio-3d",
-  "productName": "Vision Plan 3D",
+  "productName": "Vision 3D",
   "version": "1.0.0",
-  "description": "Vision Plan 3D : studio 3,73 × 4,04 m en 3D : aménagement, mobilier, couleurs et plans.",
+  "description": "Vision 3D : studio 3,73 × 4,04 m en 3D : aménagement, mobilier, couleurs et plans.",
   "author": "jfcorse",
   "license": "UNLICENSED",
   "private": true,
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "com.jfcorse.studio3d",
-    "productName": "Vision Plan 3D",
+    "productName": "Vision 3D",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -51,11 +51,11 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Vision Plan 3D",
-      "artifactName": "Vision-Plan-3D-Setup-${version}.${ext}"
+      "shortcutName": "Vision 3D",
+      "artifactName": "Vision-3D-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Vision-Plan-3D-portable-${version}.${ext}"
+      "artifactName": "Vision-3D-portable-${version}.${ext}"
     },
     "publish": [
       {
