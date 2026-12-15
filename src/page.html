@@ -82,6 +82,9 @@ kbd{font:600 11px/1 "Segoe UI",system-ui,sans-serif;padding:2px 5px;border:1px s
 .tsep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
 .tgroup{display:flex;align-items:center;gap:2px;flex:none}
 .spacer{flex:1;min-width:8px}
+/* deux moitiés de même largeur : le sélecteur Vue 3D | Plan 2D reste au milieu de la barre */
+.tbhalf{flex:1 1 0;display:flex;align-items:center;gap:6px}
+.tsep.csep{height:26px;background:var(--line-strong);margin:0 6px}
 .modes{display:flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
 .modes button{border:0;background:transparent;color:var(--muted);min-height:30px;padding:4px 12px;border-radius:6px}
 .modes button:hover{color:var(--ink);background:transparent}
@@ -306,6 +309,7 @@ body.walking .navhud{display:none}
 
 <!-- ============ Barre du haut ============ -->
 <header class="topbar" id="topbar">
+  <div class="tbhalf">
   <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div></div>
   <div class="doc"><span class="app">Vision Plan 3D</span><span class="name"><span id="docName">Plan sans titre</span><span class="state" id="docState"></span></span></div>
   <span class="tsep"></span>
@@ -320,17 +324,22 @@ body.walking .navhud{display:none}
     <button class="ib" id="undoBtn" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="ib" id="redoBtn" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
   </div>
-  <div class="spacer"></div>
-  <div class="modes" role="group" aria-label="Mode d'affichage">
+  </div>
+  <div class="modes" id="viewSel" role="group" aria-label="Vue">
     <button id="modeOrbit" aria-pressed="true" title="Vue 3D : tourner autour du studio"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span>Vue 3D</span></button>
+  </div>
+  <div class="tbhalf">
+  <span class="tsep csep"></span>
+  <div class="modes" role="group" aria-label="Mode d'affichage">
     <button id="walkBtn" aria-pressed="false" title="Se promener à hauteur d'yeux"><svg class="i" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5L14 17v4M8 11l3-3.5h3l2.5 3.5 2.5 1M11.5 14.5 12 7.5"/></svg><span>Promenade</span></button>
     <span id="elecSlot"></span>
   </div>
   <div class="spacer"></div>
-  <div class="tgroup" role="group" aria-label="Vue">
+  <div class="tgroup" role="group" aria-label="Affichage">
     <button class="ib" id="dimsBtn" aria-pressed="true" title="Masquer les cotes (distances aux murs)" aria-label="Masquer les cotes (distances aux murs)"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 16.5 16.5 2.5l5 5-14 14z"/><path d="M6 13l2 2M8.5 10.5l1.5 1.5M11 8l2 2M13.5 5.5l1.5 1.5"/></svg></button>
     <span class="tsep optional"></span>
     <button class="ib" id="helpBtn" title="Aide et raccourcis clavier (F1)" aria-label="Aide et raccourcis clavier"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6" class="fill"/></svg></button>
+  </div>
   </div>
 </header>
 

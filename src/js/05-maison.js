@@ -429,18 +429,24 @@ const css=document.createElement('style');css.textContent=`
 #hOv{position:fixed;inset:0;z-index:900;background:#e9edee;color:#1f2a2e;display:none;flex-direction:column;font:14px/1.35 system-ui,Segoe UI,sans-serif}
 #hOv.on{display:flex}
 #hOv button,#hOv select,#hOv input{font:inherit;color:inherit}
-#hOv .eh{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid #c4cdd1;flex-wrap:wrap}
-#hOv .eh h2{margin:0 12px 0 0;font-size:16px}
-#hOv .eh .ehg button{display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;cursor:pointer}
-#hOv .eh .ehg button svg.i{width:18px;height:18px}
-#hOv .eh .ehg button[aria-pressed=false]{color:var(--muted)}
+#hOv .eh{display:flex;align-items:center;gap:6px;height:var(--top);flex:none;padding:0 10px 0 0;background:var(--chrome);color:var(--ink);border-bottom:1px solid var(--line);min-width:0}
+#hOv .eh .doc .ctx{font-size:11px;color:var(--accent);font-weight:600}
+#hOv .eh .modes button{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+#hOv .eh .modes button svg.i{width:18px;height:18px}
+#hOv .eh .ib,#hOv .eh .modes button{color:var(--muted)}
+#hOv .eh .ib:hover,#hOv .eh .modes button:hover,#hOv .eh .modes button[aria-pressed=true]{color:var(--ink)}
+#hOv .eh .ib[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+#hOv .eh .ib:disabled{opacity:.42}
+#hOv .cotes{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px;margin:2px 0 4px}#hOv .cotes span{color:#56666c}#hOv .cotes b{font-weight:600;text-align:right;white-space:nowrap}
+#hOv .eh .tbhalf:last-child{min-width:0}
+#hOv .eh .lvbox.modes{flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+@media (max-width:1180px){#viewSel button span,#hOv .eh>.modes button span{display:none}#hOv .eh .doc{max-width:150px}}
 #hOv .eh .lvbox.modes{gap:2px;flex-wrap:nowrap}
 #hOv .eh .lvbox.modes .lvchip{border:0;border-radius:6px;background:transparent;color:var(--muted);min-height:30px;padding:4px 12px;border-bottom:0!important}
 #hOv .eh .lvbox.modes .lvchip svg.i{color:var(--lvc,currentColor)}
 #hOv .eh .lvbox.modes .lvchip[aria-pressed=true]:not(.vis){background:var(--surface);color:var(--ink);border:0;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 #hOv .eh .lvbox.modes .lvchip.add,#hOv .eh .lvbox.modes .lvchip.vis{border:0;color:var(--muted)}
 #hOv .eh .lvbox.modes .lvchip.vis[aria-pressed=true]{color:var(--accent)}
-#hOv .eh .ehback{display:flex;align-items:center;gap:6px}#hOv .eh .ehback svg.i{width:18px;height:18px}
 .lvchip{display:inline-flex;align-items:center;gap:6px}.lvchip svg.i{width:16px;height:16px}
 #hOv .eb{display:flex;flex:1;min-height:0;position:relative}
 #hOv .tools{width:68px;flex:none;overflow:auto;padding:6px 0;background:#fff;border-right:1px solid #c4cdd1;display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -547,22 +553,61 @@ document.head.appendChild(css);
 
 const ov=he('div',{id:'hOv',role:'dialog','aria-label':'Plan 2D'},document.body);
 const head=he('div',{class:'eh'},ov);
-he('h2',{},head,'Plan 2D');
-// barre du haut, dans le style des modes de la vue 3D : groupes de boutons à icône
+// barre du haut rangée comme celle de la vue 3D : identité, fichier, annuler | sélecteur Vue 3D | Plan 2D | niveaux, réglages, aide
+const IC={
+  plan:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5h4v5"/></svg>',
+  cube:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>',
+  save:'<svg class="i" viewBox="0 0 24 24"><path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/></svg>',
+  more:'<svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>',
+  undo:'<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  redo:'<svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
+  magnet:'<svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/><path d="M10 4v8a2 2 0 0 0 4 0V4"/></svg>',
+  cotes:'<svg class="i" viewBox="0 0 24 24"><path d="M3 8v8M21 8v8M3 12h18"/><path d="m6 9.5-3 2.5 3 2.5M18 9.5l3 2.5-3 2.5"/></svg>',
+  fit:'<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  help:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><circle cx="12" cy="17" r=".6"/></svg>'};
+// bouton à icône seule (le nom reste dans l'infobulle et pour les lecteurs d'écran)
+const ehIb=(parent,label,ic,fn,title)=>{const b=he('button',{type:'button',class:'ib',title:title||label,'aria-label':label},parent);b.innerHTML=ic;b.addEventListener('click',fn);return b;};
 const ehBtn=(parent,txt,ic,fn,title)=>{const b=he('button',{type:'button',title:title||txt},parent);b.innerHTML=ic;he('span',{},b,txt);b.addEventListener('click',fn);return b;};
-const tools2=he('div',{class:'modes ehg',role:'group','aria-label':'Outils du plan'},head);
-const snapB=ehBtn(tools2,'Aimantation','<svg class="i" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/><path d="M10 4v8a2 2 0 0 0 4 0V4"/></svg>',()=>{st.snap=!st.snap;snapB.setAttribute('aria-pressed',String(st.snap));},
+const $3=id=>document.getElementById(id);
+const hL=he('div',{class:'tbhalf'},head);
+he('div',{class:'brand'},hL).innerHTML='<div class="logo" aria-hidden="true">'+IC.plan+'</div>';
+const hDoc=he('div',{class:'doc'},hL);he('span',{class:'ctx'},hDoc,'Plan 2D');
+const hName=he('span',{class:'name'},hDoc),hNameT=he('span',{},hName),hState=he('span',{class:'state'},hName);
+// nom du plan et « modifié » : repris de la barre 3D
+const syncName=()=>{const n=$3('docName'),d=$3('docState');hNameT.textContent=n?n.textContent:'';hState.textContent=d?d.textContent:'';hState.classList.toggle('dirty',!!(d&&d.classList.contains('dirty')));};
+he('span',{class:'tsep'},hL);
+const hFile=he('div',{class:'tgroup',role:'group','aria-label':'Fichier'},hL);
+ehIb(hFile,'Enregistrer',IC.save,()=>{const b=$3('fSave');if(b)b.click();},'Enregistrer (Ctrl+S)');
+const hMore=ehIb(hFile,'Plus d\u2019options de fichier',IC.more,e=>{e.stopPropagation();if(window.fileMenuAt)window.fileMenuAt(hMore);});hMore.setAttribute('aria-haspopup','menu');
+he('span',{class:'tsep'},hL);
+const hHist=he('div',{class:'tgroup',role:'group','aria-label':'Historique'},hL);
+const hUndo=ehIb(hHist,'Annuler',IC.undo,()=>{const b=$3('undoBtn');if(b)b.click();},'Annuler (Ctrl+Z)');
+const hRedo=ehIb(hHist,'Rétablir',IC.redo,()=>{const b=$3('redoBtn');if(b)b.click();},'Rétablir (Ctrl+Y)');
+const syncHist2=()=>{const u=$3('undoBtn'),r=$3('redoBtn');hUndo.disabled=!!(u&&u.disabled);hRedo.disabled=!!(r&&r.disabled);};
+{ // on suit le nom du plan et l'historique de la barre 3D
+  const mo=new MutationObserver(()=>{syncName();syncHist2();});
+  ['docName','docState'].forEach(id=>{const n=$3(id);if(n)mo.observe(n,{childList:true,characterData:true,subtree:true,attributes:true});});
+  ['undoBtn','redoBtn'].forEach(id=>{const n=$3(id);if(n)mo.observe(n,{attributes:true,attributeFilter:['disabled']});});
+  syncName();syncHist2();
+}
+const hSel=he('div',{class:'modes',role:'group','aria-label':'Vue'},head);
+ehBtn(hSel,'Vue 3D',IC.cube,()=>close(),'Vue 3D : revenir à la maquette en 3D').setAttribute('aria-pressed','false');
+ehBtn(hSel,'Plan 2D',IC.plan,()=>{},'Plan 2D (affiché)').setAttribute('aria-pressed','true');
+const hR=he('div',{class:'tbhalf'},head);
+he('span',{class:'tsep csep'},hR);
+const lv2=he('div',{class:'lvbox modes',role:'group','aria-label':'Niveaux'},hR);lvRegister(lv2);
+he('div',{class:'spacer'},hR);
+const tools2=he('div',{class:'tgroup',role:'group','aria-label':'Outils du plan'},hR);
+const snapB=ehIb(tools2,'Aimantation',IC.magnet,()=>{st.snap=!st.snap;snapB.setAttribute('aria-pressed',String(st.snap));},
   'Aimantation : les points se calent sur une grille de 5 cm (et sur les murs et angles existants). Maintenir Alt pendant le geste : positionnement libre.');
 snapB.setAttribute('aria-pressed','true');
 st.dims=(()=>{try{return localStorage.getItem('studio3d-2d-cotes')==='1';}catch(e){return false;}})();
-const dimsB=ehBtn(tools2,'Cotes','<svg class="i" viewBox="0 0 24 24"><path d="M3 8v8M21 8v8M3 12h18"/><path d="m6 9.5-3 2.5 3 2.5M18 9.5l3 2.5-3 2.5"/></svg>',()=>{st.dims=!st.dims;dimsB.setAttribute('aria-pressed',String(st.dims));try{localStorage.setItem('studio3d-2d-cotes',st.dims?'1':'0');}catch(e){}renderMain();},
-  'Afficher ou masquer la longueur de tous les murs');
+const dimsB=ehIb(tools2,'Cotes',IC.cotes,()=>{st.dims=!st.dims;dimsB.setAttribute('aria-pressed',String(st.dims));try{localStorage.setItem('studio3d-2d-cotes',st.dims?'1':'0');}catch(e){}renderMain();},
+  'Cotes : afficher ou masquer la longueur de tous les murs');
 dimsB.setAttribute('aria-pressed',String(st.dims));
-ehBtn(tools2,'Recentrer','<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>',()=>fit(),'Recentrer la vue sur le plan');
-he('span',{style:'flex:1'},head);
-const lv2=he('div',{class:'lvbox modes ehg',role:'group','aria-label':'Niveaux'},head);lvRegister(lv2);
-he('span',{style:'flex:1'},head);
-const back3=ehBtn(head,'Vue 3D','<svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>',()=>close(),'Revenir à la vue 3D');back3.className='hb pri ehback';
+ehIb(tools2,'Recentrer',IC.fit,()=>fit(),'Recentrer la vue sur le plan');
+he('span',{class:'tsep'},hR);
+ehIb(hR,'Aide',IC.help,()=>{const b=$3('helpBtn');if(b)b.click();},'Aide et raccourcis clavier (F1)');
 const body=he('div',{class:'eb'},ov);
 const bgFile=he('input',{type:'file',id:'bgFile',accept:'image/png,image/jpeg,image/webp,application/pdf,.pdf',style:'display:none'},ov);
 // image (ou page de PDF déjà dessinée) -> calque du niveau affiché, réduit pour rester léger dans le fichier du plan
@@ -2306,7 +2351,7 @@ window.addEventListener('resize',()=>{if(ov.classList.contains('on')&&st.view)fi
 const btn=he('button',{id:'houseBtn',title:'Plan 2D : dessiner les pièces, poser portes, fenêtres et meubles','aria-pressed':'false'});
 btn.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5h4v5"/></svg><span>Plan 2D</span>';
 btn.addEventListener('click',open);
-const eb=document.getElementById('elecBtn');if(eb)eb.before(btn);
+const mo=document.getElementById('modeOrbit');if(mo)mo.after(btn);   // sélecteur Vue 3D | Plan 2D, au milieu de la barre
 // panneaux latéraux : message pour les plans personnalisés
 document.querySelectorAll('.pane').forEach(p=>{
   const n=he('div',{class:'customnote'},p);

@@ -14,6 +14,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:16,date:'15 décembre 2026',t:'Barres du haut harmonisées, cotes et murs droits',l:[
+    'La barre du plan 2D est rangée comme celle de la vue 3D : nom du plan, Enregistrer et Annuler à gauche, le sélecteur « Vue 3D | Plan 2D » au milieu, puis les niveaux, les outils et l’aide.',
+    'On passe de la vue 3D au plan 2D (et inversement) avec ce sélecteur, au même endroit dans les deux barres ; on peut enregistrer sans quitter le plan 2D.',
+    'Le bouton « Cotes » du plan 2D affiche la longueur de tous les murs.',
+    'En tirant un mur, son angle s’affiche en direct (« horizontal ✓ » ou « penché de 0,3° ») ; un mur droit se place au centimètre (position de son axe).']},
   {id:15,date:'15 décembre 2026',t:'Plan 2D : grille, règles, meubles et barre du haut',l:[
     'La grille s’affine avec le zoom (de 5 cm à quelques mètres) et des règles graduées en mètres bordent le plan en haut et à gauche.',
     'Les meubles sont dessinés vus de dessus, comme sur un plan d’architecte (coussins, oreillers, cuvette, feux, marches d’escalier…), sur le plan comme dans le tiroir des meubles.',
@@ -299,20 +304,22 @@ const menu=document.createElement('div');menu.className='menu';menu.hidden=true;
 menu.innerHTML='<button role="menuitem" data-m="saveas">Enregistrer sous…<kbd>Ctrl+Maj+S</kbd></button>'+
   '<hr><button role="menuitem" data-m="folder">Ouvrir le dossier des plans sur GitHub</button>';
 document.body.appendChild(menu);
-const fMore=$('fMore');
-function closeMenu(){menu.hidden=true;fMore.setAttribute('aria-expanded','false');}
-fMore.addEventListener('click',e=>{
-  e.stopPropagation();
-  if(!menu.hidden){closeMenu();return;}
-  const r=fMore.getBoundingClientRect();menu.style.left=Math.max(8,r.left-8)+'px';menu.style.top=(r.bottom+4)+'px';
-  menu.hidden=false;fMore.setAttribute('aria-expanded','true');menu.querySelector('button').focus();
-});
+const fMore=$('fMore');let menuAt=fMore;
+function closeMenu(){menu.hidden=true;menuAt.setAttribute('aria-expanded','false');}
+// ouvre le menu sous le bouton cliqué (barre 3D, ou barre du plan 2D par-dessus laquelle il doit passer)
+window.fileMenuAt=b=>{
+  if(!menu.hidden){const same=b===menuAt;closeMenu();if(same)return;}
+  menuAt=b;menu.style.zIndex=b===fMore?'':'1000';
+  const r=b.getBoundingClientRect();menu.style.left=Math.max(8,r.left-8)+'px';menu.style.top=(r.bottom+4)+'px';
+  menu.hidden=false;b.setAttribute('aria-expanded','true');menu.querySelector('button').focus();
+};
+fMore.addEventListener('click',e=>{e.stopPropagation();window.fileMenuAt(fMore);});
 menu.addEventListener('click',e=>{
   const b=e.target.closest('[data-m]');if(!b)return;closeMenu();
   if(b.dataset.m==='saveas')githubDialog('save');else githubFolder();
 });
-document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==fMore)closeMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();fMore.focus();}});
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!menuAt.contains(e.target))closeMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();menuAt.focus();}});
 
 /* --- Annuler / Rétablir : chaque modification de l'agencement (hors vue) devient une étape --- */
 const hist={past:[],future:[],cur:null,lock:false,t:0};
