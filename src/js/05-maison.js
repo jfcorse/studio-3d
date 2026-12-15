@@ -2047,13 +2047,16 @@ function wdImage(bg){   // pixels de l'image du calque (décodés une fois)
   });
 }
 /* ---- modèle appris (vendor/model/murs.onnx, exécuté hors ligne par onnxruntime-web dans vendor/ort/) ----
-   Réseau U-Net entraîné sur CubiCasa5k : image réduite à 512×512 (déformée, comme à l'entraînement) -> 3 masques (murs, portes/fenêtres, intérieur).
+   Réseau U-Net (version 2) entraîné sur CubiCasa5k et des plans synthétiques. Comme à l'entraînement, le plan (marges blanches
+   retirées) est réduit sans déformation pour que son grand côté fasse 640 px, puis centré sur un fond blanc de 640×640 ;
+   pixels RVB 0..255. Sortie : 3 masques de probabilité (murs, portes/fenêtres, intérieur).
    Le masque des murs, privé des ouvertures, remplace le seuillage ; le reste de la détection (axes, jonctions, vides) est inchangé.
    Si le modèle ne se charge pas (page ouverte dans un navigateur, fichier absent), la détection classique prend le relais. */
 let mlLoading=null,mlErr='';
 // interrupteur de secours : localStorage['studio3d-ml']='0' désactive le modèle appris (détection classique seule)
 function mlOn(D){let off=false;try{off=localStorage.getItem('studio3d-ml')==='0';}catch(e){}return D.ml!==false&&!off;}
-const ML={wall:0.3,open:0.5,close:0.1,minT:4,cnt:0.4};   // réglages du masque : seuils de probabilité, fermeture (m), épaisseur minimale (cm), remplissage minimal d'un trait
+// réglages : seuils de probabilité (d'après le tableau de l'entraînement : murs 0,4, ouvertures 0,6), fermeture (m), épaisseur minimale (cm), remplissage minimal d'un trait
+const ML={S:640,wall:0.4,open:0.6,close:0.1,minT:4,cnt:0.4};
 function mlSession(){
   if(!mlLoading)mlLoading=(async()=>{
     if(!window.ort)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/ort/ort.wasm.min.js';s.onload=ok;s.onerror=()=>ko(new Error('onnxruntime introuvable'));document.head.appendChild(s);});
@@ -2063,22 +2066,36 @@ function mlSession(){
   })().catch(e=>{mlLoading=null;throw e;});
   return mlLoading;
 }
+// cadre du dessin : pixels pas presque blancs (les marges blanches sont retirées), avec une petite marge
+function mlFrame(data,W,H){
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0,p=y*W*4;x<W;x++,p+=4){
+    if(data[p+3]<16)continue;   // transparent : fond
+    if(data[p]*0.299+data[p+1]*0.587+data[p+2]*0.114<235){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  }
+  if(x1<0)return{x:0,y:0,w:W,h:H};
+  const m=Math.round(Math.max(x1-x0,y1-y0)*0.02)+2;
+  x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(W-1,x1+m);y1=Math.min(H-1,y1+m);
+  return{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+}
 // retourne le masque binaire des murs (Uint8Array W*H) ou null si le modèle est indisponible
 async function mlWalls(img){
   if(img.ml!==null&&img.ml!==undefined)return img.ml||null;
   try{
-    const sess=await mlSession(),S=512,W=img.W,H=img.H;
+    const sess=await mlSession(),S=ML.S,W=img.W,H=img.H,fr=mlFrame(img.data,W,H);
+    const k=S/Math.max(fr.w,fr.h),nw=Math.max(1,Math.round(fr.w*k)),nh=Math.max(1,Math.round(fr.h*k)),ox=Math.floor((S-nw)/2),oy=Math.floor((S-nh)/2);
     const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data),W,H),0,0);
     const c=document.createElement('canvas');c.width=S;c.height=S;const g=c.getContext('2d');
-    g.fillStyle='#fff';g.fillRect(0,0,S,S);g.imageSmoothingQuality='high';g.drawImage(src,0,0,S,S);   // fond blanc sous les zones transparentes
+    g.fillStyle='#fff';g.fillRect(0,0,S,S);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    g.drawImage(src,fr.x,fr.y,fr.w,fr.h,ox,oy,nw,nh);   // fond blanc autour et sous les zones transparentes
     const px=g.getImageData(0,0,S,S).data,n=S*S,inp=new Float32Array(3*n);
     for(let i=0;i<n;i++){inp[i]=px[i*4];inp[n+i]=px[i*4+1];inp[2*n+i]=px[i*4+2];}
     const out=(await sess.run({input:new ort.Tensor('float32',inp,[1,3,S,S])})).output.data;
-    const b=new Uint8Array(W*H),sx=S/W,sy=S/H;
-    for(let y=0;y<H;y++){
-      const fy=Math.min(S-1,Math.max(0,(y+0.5)*sy-0.5)),y0=Math.floor(fy),y1=Math.min(S-1,y0+1),ty=fy-y0;
-      for(let x=0;x<W;x++){
-        const fx=Math.min(S-1,Math.max(0,(x+0.5)*sx-0.5)),x0=Math.floor(fx),x1=Math.min(S-1,x0+1),tx=fx-x0;
+    const b=new Uint8Array(W*H);
+    for(let y=fr.y;y<fr.y+fr.h;y++){   // hors du cadre : pas de mur
+      const fy=Math.min(S-1,Math.max(0,oy+(y-fr.y+0.5)*k-0.5)),y0=Math.floor(fy),y1=Math.min(S-1,y0+1),ty=fy-y0;
+      for(let x=fr.x;x<fr.x+fr.w;x++){
+        const fx=Math.min(S-1,Math.max(0,ox+(x-fr.x+0.5)*k-0.5)),x0=Math.floor(fx),x1=Math.min(S-1,x0+1),tx=fx-x0;
         const bl=ch=>{const o=ch*n;return(out[o+y0*S+x0]*(1-tx)+out[o+y0*S+x1]*tx)*(1-ty)+(out[o+y1*S+x0]*(1-tx)+out[o+y1*S+x1]*tx)*ty;};
         b[y*W+x]=bl(0)>ML.wall&&bl(1)<=ML.open?1:0;   // mur, sauf là où le modèle voit une porte ou une fenêtre
       }

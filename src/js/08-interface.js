@@ -14,6 +14,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:19,date:'15 décembre 2026',t:'Détection des murs : nouveau modèle appris',l:[
+    'Plan importé › Détecter les murs utilise un nouveau modèle, entraîné plus longtemps sur des milliers de plans réels et de plans dessinés pour l’occasion : il reconnaît mieux les cloisons fines, les portes et les fenêtres.',
+    'Le plan n’est plus déformé avant la détection : les marges blanches sont retirées et ses proportions sont gardées.']},
   {id:18,date:'15 décembre 2026',t:'Enregistrer sur ce PC ou sur un drive, et Paramètres',l:[
     'Les plans s’enregistrent maintenant sur ce PC (Documents › Studio 3D › Plans), sans passer par GitHub.',
     'Nouveau bouton Paramètres (roue dentée, en haut à droite, aussi dans le plan 2D) : choisis où enregistrer les plans. OneDrive, Google Drive et Dropbox sont proposés quand leur application est installée : elle synchronise le dossier, tes plans sont alors sauvegardés en ligne et se retrouvent sur tes autres PC.',
