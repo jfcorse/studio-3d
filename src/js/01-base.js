@@ -117,6 +117,7 @@ canvas.addEventListener('pointermove',e=>{
   clampItem(drag.it);
   if(drag.it.gen){furnSnap(drag.it);furnClamp(drag.it);}
 });
+let openingPick=null,openingPanelOpen=null;   // branchés par le plan personnalisé (05-maison.js)
 function endDrag(e){
   if(walk.on){
     walk.look=null;
@@ -127,8 +128,12 @@ function endDrag(e){
   const click=!!(down&&e&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<4);
   if(click&&down.door)toggleOpenable(down.door);
   if(drag){drag=null;controls.enabled=true;save();down=null;return;}
-  if(click&&down.pick)select(down.pick);
-  else if(click&&!down.door)select(null);
+  if(click&&down.pick){select(down.pick);if(window.opPanelClose)window.opPanelClose();}
+  else if(click&&!down.door){
+    const op=openingPick?openingPick():null;   // porte ou fenêtre d'un plan personnalisé
+    select(null);
+    if(op)openingPanelOpen(op);else if(window.opPanelClose)window.opPanelClose();
+  }
   down=null;
 }
 canvas.addEventListener('pointerup',endDrag);

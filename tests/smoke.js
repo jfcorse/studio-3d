@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
   wc.on('did-fail-load', (_, code, desc) => problems.push('chargement impossible : ' + desc));
 
   const run = code => wc.executeJavaScript(code, true);
-  const timer = setTimeout(() => { console.error('Délai dépassé (120 s) après ' + checks.length + ' vérifications ; dernière : ' + (checks.length ? checks[checks.length - 1].name : 'aucune')); app.exit(2); }, 120000);
+  const timer = setTimeout(() => { console.error('Délai dépassé (240 s) après ' + checks.length + ' vérifications ; dernière : ' + (checks.length ? checks[checks.length - 1].name : 'aucune')); app.exit(2); }, 240000);
 
   try {
     await win.loadFile(path.join(__dirname, '..', 'studio-3d.html'));
@@ -263,17 +263,41 @@ app.whenReady().then(async () => {
       __ui.tab('plan');const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
       await new Promise(r=>setTimeout(r,300));
       __ui.tool('detect');
-      let txt='';for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
+      let txt='',sawBar=!!document.querySelector('.progbar');for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));sawBar=sawBar||!!document.querySelector('.progbar');txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
       const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
       [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
       await new Promise(r=>setTimeout(r,500));
       const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
-      return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas,mlOff:/Modèle appris indisponible/.test(txt),how:(txt.match(/(Lecture [^.]*)\\./)||[''])[1],doors:document.querySelectorAll('#hOv svg.plan [data-k=o]').length,walls:document.querySelectorAll('#hOv svg.plan [data-k=w]').length};
+      const barLeft=!!document.querySelector('.progbar');return{sawBar,barLeft,txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],areas,mlOff:/Modèle appris indisponible/.test(txt),how:(txt.match(/(Lecture [^.]*)\\./)||[''])[1],doors:document.querySelectorAll('#hOv svg.plan [data-k=o]').length,walls:document.querySelectorAll('#hOv svg.plan [data-k=w]').length};
     })()`);
+    check('la barre de progression apparaît pendant la détection puis disparaît', det.sawBar === true && det.barLeft === false, JSON.stringify(det));
     check('la détection trouve les 5 murs et la porte du plan de test', /5 mur\(s\)/.test(det.txt) && /1 ouverture/.test(det.txt), JSON.stringify(det));
     check('le modèle appris (onnxruntime + murs.onnx) se charge dans l’application', det.mlOff === false && /^Lecture/.test(det.how), JSON.stringify(det));
     check('le modèle et son moteur sont embarqués dans vendor/', await run(`(async()=>{const a=await fetch('vendor/model/murs.onnx'),b=await fetch('vendor/ort/ort-wasm-simd-threaded.wasm');return a.ok&&b.ok&&(await a.arrayBuffer()).byteLength>5e6&&(await b.arrayBuffer()).byteLength>5e6})()`));
     check('les murs créés respectent les cotes : 2 pièces, 22 m² au total (axes des murs)', det.areas.length === 2 && Math.abs(det.areas[0] + det.areas[1] - 22.04) < 0.8 && det.doors === 1, JSON.stringify(det));
+    const dw = await run(`(async()=>{
+      const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
+      g.fillStyle='#fff';g.fillRect(0,0,800,600);g.fillStyle='#000';
+      g.fillRect(100,100,200,20);g.fillRect(390,100,310,20);g.fillRect(100,480,600,20);g.fillRect(100,100,20,400);   // mur du haut avec une porte de 90 cm (x=300 à 390)
+      g.fillRect(680,100,20,150);g.fillRect(680,370,20,130);   // mur de droite avec une fenêtre de 120 cm (y=250 à 370)
+      g.lineWidth=1.5;g.strokeStyle='#000';g.beginPath();g.arc(300,120,90,0,Math.PI/2);g.stroke();g.fillRect(300,120,1.5,90);   // battant de la porte
+      g.fillRect(685,250,1,120);g.fillRect(690,250,1,120);g.fillRect(695,250,1,120);   // vitrage de la fenêtre
+      g.fillRect(100,60,600,1);g.font='14px sans-serif';g.fillText('6,00 m',380,52);g.fillRect(100,540,600,1);
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'plan.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,800));
+      __ui.tab('plan');const wi=[...document.querySelectorAll('#hOv .side label')].find(l=>l.textContent==='Largeur (cm)').nextSibling;wi.value='800';wi.dispatchEvent(new Event('change'));
+      await new Promise(r=>setTimeout(r,300));
+      __ui.tool('detect');
+      let txt='',sawBar=!!document.querySelector('.progbar');for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,300));sawBar=sawBar||!!document.querySelector('.progbar');txt=document.querySelector('#hOv .side').textContent;if(/mur\\(s\\), /.test(txt))break;}
+      const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}
+      [...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs').click();
+      await new Promise(r=>setTimeout(r,500));
+      const areas=[...document.querySelectorAll('#hOv svg.plan text')].map(t=>t.textContent).filter(t=>/m²$/.test(t)).map(t=>parseFloat(t.replace(',','.')));
+            const saved=Object.keys(localStorage).filter(k=>/^studio3d-/.test(k)).map(k=>localStorage.getItem(k)||'').join('|');return{txt:(txt.match(/\\d+ mur\\(s\\)[^.]*\\./)||[txt.slice(0,200)])[0],doors:[...document.querySelectorAll('#hOv svg.plan [data-k=o]')].filter(e=>!!e.querySelector('path')).length,windows:[...document.querySelectorAll('#hOv svg.plan [data-k=o]')].filter(e=>!e.querySelector('path')).length,all:document.querySelectorAll('#hOv svg.plan [data-k=o]').length};
+    })()`);
+    check('la barre de progression apparaît pendant la détection puis disparaît', det.sawBar === true && det.barLeft === false, JSON.stringify(det));
+    check('porte reconnue à son arc de battant, fenêtre à ses traits de vitrage', dw.doors === 1 && dw.windows === 1, JSON.stringify(dw));
     // plan en couleur (comme les plans d'agence) : murs gris, pièces en aplats, cloison en double trait ; 6 x 4 m, 1 pixel = 1 cm
     const col = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');

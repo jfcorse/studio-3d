@@ -101,7 +101,7 @@ async function ghHistory(cfg,file){
 }
 const ghDlg=document.createElement('dialog');ghDlg.className='appdlg';document.body.appendChild(ghDlg);
 const ghEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function ghShow(html){ghDlg.innerHTML=html;if(!ghDlg.open)ghDlg.showModal();ghDlg.querySelectorAll('[data-a=cancel]').forEach(b=>b.onclick=()=>ghDlg.close());}
+function ghShow(html){ghDlg.classList.remove('setwide');ghDlg.innerHTML=html;if(!ghDlg.open)ghDlg.showModal();ghDlg.querySelectorAll('[data-a=cancel]').forEach(b=>b.onclick=()=>ghDlg.close());}
 // plan GitHub en cours (dernier créé, enregistré ou ouvert) : gardé d'une séance à l'autre pour « Enregistrer »
 const LAST_PLAN_KEY='studio3d-lastplan';
 let ghCurName='';try{ghCurName=localStorage.getItem(LAST_PLAN_KEY)||'';}catch(e){}
@@ -429,7 +429,8 @@ async function openSettings(){
   const NUM=(id,v,lo,hi)=>'<input type="number" id="'+id+'" min="'+lo+'" max="'+hi+'" value="'+v+'" style="width:64px">';
   const CHK=(id,on)=>'<input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>';
   const ROW=(t,h,c)=>'<div class="setrow"><span><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</span><span class="setctl">'+c+'</span></div>';
-  const SEC=t=>'<p class="setsec">'+t+'</p>';
+  const SPID={'Affichage et cotes':'disp','Plan 2D (nouveaux éléments)':'plan','Détection des murs':'det','Sauvegarde et versions':'save2','Vue 3D et performances':'v3d','Mises à jour et version':'upd'};
+  const SEC=t=>'\u0001'+SPID[t]+'\u0001';   // repère de début de page (découpé plus bas)
   const prefsHtml=SEC('Affichage et cotes')+
     ROW('Langue','Les textes connus passent en anglais ; les autres restent en français.',SEL('pfLang',PREFS.lang,[['fr','français'],['en','anglais']]))+
     ROW('Thème','Apparence de l’interface',SEL('pfTheme',PREFS.theme,[['auto','automatique (comme Windows)'],['light','clair'],['dark','sombre']]))+
@@ -461,17 +462,37 @@ async function openSettings(){
     (info&&info.canUpdate?ROW('Mises à jour automatiques','Vérifie les nouvelles versions au démarrage et toutes les 4 heures.',CHK('pfUpd',info.autoUpdate!==false))+
       '<div class="setrow"><button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button><button type="button" class="ghost" data-a="news">Voir les nouveautés</button></div>':
       '<div class="setrow"><button type="button" class="ghost" data-a="news">Voir les nouveautés</button>'+(info?'<button type="button" class="ghost" data-a="upd">Rechercher une mise à jour</button>':'')+'</div>')+
-    '<div class="setrow"><span><b>Réinitialiser les réglages</b><small>Remet les réglages de cette fenêtre à leur valeur d’origine (le dossier des plans ne change pas).</small></span><button type="button" class="ghost" data-a="reset">Réinitialiser les réglages</button></div>';
-  ghShow('<h3>Paramètres</h3><div class="setscroll"><p class="setsec" style="margin-top:0">Enregistrement des plans</p>'+
-    '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
+    '';
+  const storeHtml=    '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
     '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
       (o.other?'<input type="text" id="setDir" placeholder="Chemin du dossier, ex. D:\\Plans" value="'+ghEsc(sel==='other'?cur.dir:'')+'" spellcheck="false">':'')+
       (o.v==='github'?'<button type="button" class="ghost" data-a="ghsetup" style="margin-top:4px">'+(ghOk?'Changer de dépôt ou de jeton':'Se connecter à GitHub')+'</button>':'')+'</span></label>').join('')+'</div>'+
     (APP?'<p class="note" style="margin:8px 0 0">Avec OneDrive, Google Drive ou Dropbox, leur application synchronise ce dossier : tes plans sont sauvegardés en ligne et se retrouvent sur tes autres PC. Ces dossiers ne sont proposés que si l’application du drive est installée sur ce PC.</p>':'')+
-    (APP&&ghOk?'<p style="margin:10px 0 0"><button type="button" class="ghost" data-a="ghcopy">Copier mes plans GitHub dans le dossier choisi</button></p>':'')+
-    prefsHtml+'</div>'+
+    (APP&&ghOk?'<p style="margin:10px 0 0"><button type="button" class="ghost" data-a="ghcopy">Copier mes plans GitHub dans le dossier choisi</button></p>':'')+'';
+  const pg={};{const a=prefsHtml.split('\u0001');for(let i=1;i<a.length;i+=2)pg[a[i]]=a[i+1];}
+  // pages : [id, titre dans le menu, titre de la page, icône, contenu]
+  const IC_=d=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+d+'</svg>';
+  const PAGES=[
+    ['disp','Affichage et cotes','Apparence de l’application et façon d’écrire les longueurs sur le plan.',IC_('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'),pg.disp],
+    ['plan','Plan 2D','Valeurs proposées quand tu dessines : aimantation, grille, murs, portes et fenêtres.',IC_('<path d="M4 20 20 4M4 20h6M4 20v-6"/>'),pg.plan],
+    ['det','Détection des murs','Lecture d’un plan importé (image ou PDF).',IC_('<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>'),pg.det],
+    ['store','Enregistrement','Où vont les plans, sauvegarde automatique et anciennes versions.',IC_('<path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/>'),storeHtml+pg.save2],
+    ['v3d','Vue 3D','Qualité, vitesse de promenade et souris.',IC_('<path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5"/>'),pg.v3d],
+    ['upd','Mises à jour','Version installée et nouveautés.',IC_('<path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2.3-2.3A5.5 5.5 0 1 0 17.5 14"/>'),pg.upd]
+  ];
+  ghShow('<div class="setdlg"><nav class="setnav" aria-label="Catégories"><h3>Paramètres</h3>'+
+    PAGES.map((q,i)=>'<button type="button" class="snav" data-sn="'+q[0]+'" aria-pressed="'+(i===0)+'">'+q[3]+q[1]+'</button>').join('')+
+    '<span class="grow"></span><button type="button" class="snav danger" data-a="reset">'+IC_('<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>')+'Réinitialiser…</button></nav>'+
+    '<section class="setmain"><div class="setscroll">'+
+    PAGES.map((q,i)=>'<div class="setpane" data-sp="'+q[0]+'"'+(i?' hidden':'')+'><h2>'+q[1]+'</h2><p class="sdesc">'+q[2]+'</p>'+q[4]+'</div>').join('')+'</div>'+
     '<p class="warn" id="setWarn" hidden></p>'+
-    '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div>');
+    '<div class="dlgbtns"><span class="setver">'+(info?'Version '+ghEsc(info.version):'')+'</span><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div></section></div>');
+  ghDlg.classList.add('setwide');
+  ghDlg.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{
+    ghDlg.querySelectorAll('[data-sn]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    ghDlg.querySelectorAll('.setpane').forEach(d=>d.hidden=d.dataset.sp!==b.dataset.sn);
+    ghDlg.querySelector('.setscroll').scrollTop=0;
+  });
   const warn=ghDlg.querySelector('#setWarn'),dirIn=ghDlg.querySelector('#setDir');
   const say=(t,bad)=>{warn.hidden=false;warn.textContent=t;warn.style.color=bad?'':'var(--muted)';};
   if(dirIn)dirIn.addEventListener('focus',()=>{ghDlg.querySelector('input[value=other]').checked=true;});
@@ -503,7 +524,11 @@ async function openSettings(){
   const bt=a=>ghDlg.querySelector('[data-a='+a+']');
   if(bt('upd'))bt('upd').onclick=()=>{APP.checkUpdates();say('Recherche d’une mise à jour… (une fenêtre indiquera le résultat)');};
   if(bt('news'))bt('news').onclick=()=>{ghDlg.close();showNews(true);};
-  if(bt('reset'))bt('reset').onclick=()=>{prefsSet(PREFS_DEF);autoSaveStart();openSettings();};
+  if(bt('reset'))bt('reset').onclick=()=>{
+    const b=bt('reset');
+    if(!b.dataset.sure){b.dataset.sure='1';b.lastChild.textContent='Confirmer ? (clique encore)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.lastChild.textContent='Réinitialiser…';}},4000);return;}
+    prefsSet(PREFS_DEF);autoSaveStart();openSettings();
+  };
   const cp=ghDlg.querySelector('[data-a=ghcopy]');
   if(cp)cp.onclick=async()=>{
     const c=choice();if(c.store!=='pc'||!c.dir){say('Choisis d’abord un dossier (pas GitHub).',true);return;}

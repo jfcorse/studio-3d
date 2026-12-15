@@ -14,6 +14,13 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
+    'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',
+    'La fenêtre Paramètres a une navigation par catégories à gauche (Affichage, Plan 2D, Détection, Enregistrement, Vue 3D, Mises à jour).',
+    'Éclairage : un bouton « Des spots dans cette pièce » ajoute des spots encastrés en plus du plafonnier.',
+    'Portes et fenêtres : mieux distinguées à l’import d’un plan (arc de battant = porte). En 3D, un clic sur une porte ou une fenêtre ouvre un panneau : type, largeur, hauteur, allège et couleur.',
+    'Mobilier : un meuble posé au sol ne peut plus traverser un mur.',
+    'Plan personnalisé : les panneaux Finitions et Éclairage ont des boutons pour choisir la pièce, et n’affichent que celle-ci.']},
   {id:24,date:'15 décembre 2026',t:'Finitions et Éclairage : une pièce à la fois',l:[
     'Les panneaux Finitions et Éclairage n’affichent que la pièce choisie (Salle, Cuisine ou Salle de bain) : sols, murs et luminaires. Elle se choisit dans le panneau ou avec les boutons de cadrage en haut de la vue.',
     'Nouveautés : les trois dernières sont affichées (la plus récente en bas), les plus anciennes sont dans « Archives ».']},
@@ -921,12 +928,20 @@ window.addEventListener('keydown',e=>{
   const cLights=document.createElement('div');cLights.id='cLights';pbL.prepend(cLights);
   const cFinish=document.createElement('div');cFinish.id='cFinish';pbF.prepend(cFinish);
   const roomName=it=>{const r=furnRoomOf(it);return r?r.n:'Hors des pièces';};
+  // Finitions et Éclairage : une seule pièce à la fois, choisie avec les boutons du haut du panneau
+  let curRoom=null;
+  const chips=(sel,out)=>house.rooms.length?'<div class="rchips" role="group" aria-label="Pièce">'+house.rooms.map(r=>'<button type="button" data-rsel="'+esc(r.id)+'" aria-pressed="'+(r.id===sel)+'">'+esc(r.n)+'</button>').join('')+(out?'<button type="button" data-rsel="" aria-pressed="'+(sel==='')+'">Hors des pièces</button>':'')+'</div>':'';
+  const finRoom=()=>house.rooms.find(r=>r.id===curRoom)||house.rooms[0];
+  let lightSel='';
+  const pickRoomChip=e=>{const b=e.target.closest('[data-rsel]');if(!b)return false;curRoom=b.dataset.rsel;renderCLights();renderCFinish();return true;};
   function renderCLights(){
-    const fx=furnItems.filter(it=>it.lv===house.cur&&FURN_KINDS[it.f.k].li);
-    let h='<h3>Luminaires du plan</h3>';
+    const all=furnItems.filter(it=>it.lv===house.cur&&FURN_KINDS[it.f.k].li),out=all.some(it=>!furnRoomOf(it));
+    lightSel=house.rooms.some(r=>r.id===curRoom)||(curRoom===''&&out)?curRoom:(house.rooms[0]?house.rooms[0].id:'');
+    const fx=all.filter(it=>{const r=furnRoomOf(it);return(r?r.id:'')===lightSel;});
+    let h='<h3>Luminaires du plan</h3>'+chips(lightSel,out);
     if(!fx.length)h+='<p class="note">Aucun luminaire pour l’instant. Ajoute-en depuis l’onglet Objets (catégorie Luminaires), ou place un plafonnier dans chaque pièce.</p>';
     else h+='<p class="note">Clique sur un luminaire pour l’allumer ou l’éteindre ; le curseur règle son intensité. Pour le jour et la nuit, utilise « Lumière du jour » plus bas.</p>';
-    h+='<div class="lact"><button type="button" data-la="plaf">Un plafonnier par pièce</button>'+(fx.length?'<button type="button" data-la="on">Tout allumer</button><button type="button" data-la="off">Tout éteindre</button>':'')+'</div>';
+    h+='<div class="lact"><button type="button" data-la="plaf">Un plafonnier dans cette pièce</button><button type="button" data-la="spots">Des spots dans cette pièce</button>'+(fx.length?'<button type="button" data-la="on">Tout allumer</button><button type="button" data-la="off">Tout éteindre</button>':'')+'</div>';
     const by=new Map();fx.forEach(it=>{const k=roomName(it);if(!by.has(k))by.set(k,[]);by.get(k).push(it);});
     by.forEach((its,room)=>{
       h+='<p class="lh">'+esc(room)+'</p>';
@@ -935,18 +950,32 @@ window.addEventListener('keydown',e=>{
     cLights.innerHTML=h;
   }
   cLights.addEventListener('click',e=>{
+    if(pickRoomChip(e))return;
     const b=e.target.closest('[data-lf]');
     if(b){const it=furnItem(b.dataset.lf);if(it)furnToggle(it);return;}
     const a=e.target.closest('[data-la]');if(!a)return;
     if(a.dataset.la==='plaf'){
-      house.rooms.forEach(r=>{
+      house.rooms.filter(r=>r.id===lightSel).forEach(r=>{
         if(furnItems.some(it=>it.lv===house.cur&&it.f.k==='ceil'&&furnRoomOf(it)===r))return;
         let cx=0,cz=0;r.pts.forEach(p=>{cx+=p[0];cz+=p[1];});cx/=r.pts.length;cz/=r.pts.length;
         if(!houseInPoly(cx,cz,r.pts)){const xs=r.pts.map(p=>p[0]),zs=r.pts.map(p=>p[1]);cx=(Math.min(...xs)+Math.max(...xs))/2;cz=(Math.min(...zs)+Math.max(...zs))/2;}
         furnAdd('ceil',{x:cx,z:cz});
       });
       select(null);
-    }else{const on=a.dataset.la==='on';furnItems.forEach(it=>{if(it.lv===house.cur&&FURN_KINDS[it.f.k].li){it.f.on=on;furnLightApply(it);}});save();renderCLights();}
+    }else if(a.dataset.la==='spots'){   // des spots encastrés répartis dans la pièce, en plus d'un éventuel plafonnier
+      house.rooms.filter(r=>r.id===lightSel).forEach(r=>{
+        if(furnItems.some(it=>it.lv===house.cur&&it.f.k==='spots'&&furnRoomOf(it)===r))return;
+        const xs=r.pts.map(p=>p[0]),zs=r.pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+        let cx=(x0+x1)/2,cz=(z0+z1)/2;
+        if(!houseInPoly(cx,cz,r.pts)){cx=0;cz=0;r.pts.forEach(p=>{cx+=p[0];cz+=p[1];});cx/=r.pts.length;cz/=r.pts.length;}
+        const it=furnAdd('spots',{x:cx,z:cz});if(!it)return;
+        const f=it.f,cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+        f.w=Math.round(cl(x1-x0-0.8,0.4,6)*100)/100;f.d=Math.round(cl(z1-z0-0.8,0.4,6)*100)/100;
+        f.o=Object.assign({},f.o,{n:cl(Math.round(areaOf(r.pts)/1.5),2,24)});   // environ un spot pour 1,5 m²
+        furnSync();const it2=furnItem(f.id);if(it2){furnBound(it2);furnClamp(it2);}
+      });
+      select(null);save();
+    }else{const on=a.dataset.la==='on';furnItems.forEach(it=>{if(it.lv===house.cur&&FURN_KINDS[it.f.k].li&&((furnRoomOf(it)||{id:''}).id)===lightSel){it.f.on=on;furnLightApply(it);}});save();renderCLights();}
   });
   cLights.addEventListener('input',e=>{
     const r=e.target.closest('[data-li]');if(!r)return;
@@ -990,7 +1019,7 @@ window.addEventListener('keydown',e=>{
   }
   function renderCFinish(){
     if(!house.rooms.length){cFinish.innerHTML='<p class="note">Dessine d’abord des pièces avec le bouton « Plan 2D ».</p>';return;}
-    cFinish.innerHTML='<p class="note">Choisis le revêtement du sol et la peinture des murs de chaque pièce, tous ensemble ou mur par mur (le nord est en haut du plan 2D). Un mur mitoyen prend la couleur de la pièce qu’il regarde de chaque côté.</p>'+house.rooms.map(r=>{
+    cFinish.innerHTML=chips(finRoom().id)+'<p class="note">Choisis la pièce, puis le revêtement du sol et la peinture de ses murs, tous ensemble ou mur par mur (le nord est en haut du plan 2D). Un mur mitoyen prend la couleur de la pièce qu’il regarde de chaque côté.</p>'+[finRoom()].map(r=>{
       const fin=r.f||'plain',wc=r.wc||WALLC[0];
       return'<div class="cfroom" data-r="'+esc(r.id)+'"><h4>'+esc(r.n)+' <small>'+String(Math.round(areaOf(r.pts)*100)/100).replace('.',',')+' m²</small></h4>'+
         '<p class="swlabel">Sol</p><div class="seg">'+[['plain','Uni'],['wood','Parquet'],['tile','Carrelage']].map(([k,t])=>'<button type="button" data-ff="'+k+'" aria-pressed="'+(fin===k)+'">'+t+'</button>').join('')+'</div>'+
@@ -1018,6 +1047,7 @@ window.addEventListener('keydown',e=>{
   let rb=0;const rebuild=()=>{if(rb)return;rb=requestAnimationFrame(()=>{rb=0;houseBuild();});};
   const roomOfEl=el=>{const d=el.closest('[data-r]');return d&&house.rooms.find(r=>r.id===d.dataset.r);};
   cFinish.addEventListener('click',e=>{
+    if(pickRoomChip(e))return;
     const r=roomOfEl(e.target);if(!r)return;
     const wm=e.target.closest('[data-wm]'),pt=e.target.closest('[data-pbt]');
     if(wm){

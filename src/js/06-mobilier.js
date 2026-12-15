@@ -645,11 +645,25 @@ function furnOverlap(a,b){   // vecteur minimal pour sortir a de b, ou null
   return best;
 }
 function furnHits(it){return furnSolid(it)?furnItems.filter(o=>o!==it&&o.lv===it.lv&&o.obj.visible&&furnSolid(o)&&furnOverlap(it,o)):[];}
+// un meuble posé au sol ne traverse pas un mur : il est repoussé du côté où se trouve son centre
+function furnWallPush(it){
+  if(it.lv!==house.cur||(it.f.y||0)>=0.25)return false;
+  let moved=false;const o=it.obj.position;
+  house.walls.forEach(w=>{
+    const dx=w.x2-w.x1,dz=w.z2-w.z1,L=Math.hypot(dx,dz);if(L<0.05)return;
+    const ux=dx/L,uz=dz/L,px=o.x-w.x1,pz=o.z-w.z1,u=px*ux+pz*uz,sd=-px*uz+pz*ux;
+    const sg=sd>=0?1:-1,nx=-uz*sg,nz=ux*sg,eu=furnExt(it,ux,uz),en=furnExt(it,nx,nz);
+    if(u+eu<=0.01||u-eu>=L-0.01)return;
+    const depth=w.t/2+en-Math.abs(sd);
+    if(depth>0.004){o.x+=nx*(depth+0.002);o.z+=nz*(depth+0.002);moved=true;}
+  });
+  return moved;
+}
 function furnClamp(it){
   furnBound(it);
   if(!furnSolid(it))return;
   for(let k=0;k<8;k++){
-    let moved=false;
+    let moved=furnWallPush(it);
     for(const o of furnItems){
       if(o===it||o.lv!==it.lv||!o.obj.visible||!furnSolid(o))continue;
       const v=furnOverlap(it,o);if(!v)continue;

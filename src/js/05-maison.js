@@ -42,7 +42,7 @@ function houseLoad(h){
       if(q&&typeof q.s==='string'&&q.s.trim()&&[q.x,q.z].every(isFinite))house.levels[li].tx.push({id:String(q.id),s:q.s.slice(0,300),x:+q.x,z:+q.z,h:cl(q.h,0.05,2,0.25),c:/^#[0-9a-f]{6}$/i.test(q.c)?q.c:'#1f2a2e',r:cl(q.r,0,359,0),b:!!q.b});
     });
     (s.walls||[]).forEach(w=>{if(w&&[w.x1,w.z1,w.x2,w.z2].every(isFinite))house.walls.push({id:String(w.id),x1:+w.x1,z1:+w.z1,x2:+w.x2,z2:+w.z2,t:cl(w.t,0.03,0.6,0.1),h:cl(w.h,0.5,6,2.5),rm:Array.isArray(w.rm)?w.rm.map(String):[]});});
-    (s.ops||[]).forEach(o=>{if(o&&house.walls.some(w=>w.id===String(o.w)))house.ops.push({id:String(o.id),w:String(o.w),d:cl(o.d,0,50,1),ow:cl(o.ow,0.3,5,0.9),oh:cl(o.oh,0.3,3,2.04),sill:cl(o.sill,0,2.5,0),k:['door','window','french'].includes(o.k)?o.k:'door',n:String(o.n||'').slice(0,40),fl:o.fl?1:0,hg:o.hg?1:0});});
+    (s.ops||[]).forEach(o=>{if(o&&house.walls.some(w=>w.id===String(o.w)))house.ops.push({id:String(o.id),w:String(o.w),d:cl(o.d,0,50,1),ow:cl(o.ow,0.3,5,0.9),oh:cl(o.oh,0.3,3,2.04),sill:cl(o.sill,0,2.5,0),k:['door','window','french'].includes(o.k)?o.k:'door',n:String(o.n||'').slice(0,40),fl:o.fl?1:0,hg:o.hg?1:0,c:/^#[0-9a-f]{6}$/i.test(String(o.c))?String(o.c):''});});
     (s.furn||[]).forEach(q=>{
       const K=q&&FURN_KINDS[q.k];if(!K||![q.x,q.z].every(isFinite))return;
       const Lm=K.lim;
@@ -251,7 +251,8 @@ function houseBuildLevel(li,lg,cx,cz){
   house.walls.forEach(w=>{
     const dx=w.x2-w.x1,dz=w.z2-w.z1,L=Math.hypot(dx,dz);if(L<0.02)return;
     const g=new THREE.Group();g.position.set(w.x1,0,w.z1);g.rotation.y=-Math.atan2(dz,dx);g.userData.wall=w.id;lg.add(g);
-    const mf=HM.frame.clone(),md=HM.door.clone(),mg=HM.glass.clone();
+    const mf=HM.frame.clone(),md=HM.door.clone(),mg=HM.glass.clone(),extraM=[];
+    const tint=(m,c)=>{const x=m.clone();x.color.set(c);extraM.push(x);return x;};   // couleur propre à une ouverture
     const bx=(m,u0,u1,v0,v1,z0,z1)=>{
       if(u1-u0<1e-4||v1-v0<1e-4)return;
       const me=new THREE.Mesh(new THREE.BoxGeometry(u1-u0,v1-v0,z1-z0),m);
@@ -296,21 +297,23 @@ function houseBuildLevel(li,lg,cx,cz){
       bw(u,q.a,0,h);u=q.b;
       const o=q.o,sill=Math.max(0,Math.min(o.sill,h-0.3)),top=Math.min(h,sill+o.oh);
       bw(q.a,q.b,top,h);bw(q.a,q.b,0,sill);
-      bx(mf,q.a,q.a+fr,sill,top,-ft/2,ft/2);bx(mf,q.b-fr,q.b,sill,top,-ft/2,ft/2);bx(mf,q.a,q.b,top-fr,top,-ft/2,ft/2);
+      const n0=g.children.length,mfo=o.c?tint(mf,o.c):mf,mdo=o.c?tint(md,o.c):md;
+      bx(mfo,q.a,q.a+fr,sill,top,-ft/2,ft/2);bx(mfo,q.b-fr,q.b,sill,top,-ft/2,ft/2);bx(mfo,q.a,q.b,top-fr,top,-ft/2,ft/2);
       if(o.k==='door'){
         const lw=q.b-q.a-fr*2,s=o.fl?-1:1,hgB=!!o.hg,leaf=new THREE.Group();leaf.position.set(hgB?q.b-fr:q.a+fr,0,0);leaf.rotation.y=hgB?Math.PI+s*1.309:-s*1.309;g.add(leaf);
-        const m=new THREE.Mesh(new THREE.BoxGeometry(lw,top-fr,0.04),md);m.position.set(lw/2,(top-fr)/2,0);m.castShadow=true;leaf.add(m);   // le vantail part de la charnière vers l'autre bout
+        const m=new THREE.Mesh(new THREE.BoxGeometry(lw,top-fr,0.04),mdo);m.position.set(lw/2,(top-fr)/2,0);m.castShadow=true;leaf.add(m);   // le vantail part de la charnière vers l'autre bout
       }else{
-        if(sill>0.01)bx(mf,q.a,q.b,sill,sill+fr,-ft/2,ft/2);
+        if(sill>0.01)bx(mfo,q.a,q.b,sill,sill+fr,-ft/2,ft/2);
         const y0=sill>0.01?sill+fr:0,gh=top-fr-y0;
         if(gh>0.05){const gl=new THREE.Mesh(new THREE.PlaneGeometry(q.b-q.a-2*fr,gh),mg);gl.position.set((q.a+q.b)/2,y0+gh/2,0);g.add(gl);}
-        if(o.k==='french')bx(mf,(q.a+q.b)/2-0.015,(q.a+q.b)/2+0.015,y0,top-fr,-ft/2,ft/2);   // montant central
+        if(o.k==='french')bx(mfo,(q.a+q.b)/2-0.015,(q.a+q.b)/2+0.015,y0,top-fr,-ft/2,ft/2);   // montant central
       }
+      for(let i=n0;i<g.children.length;i++)g.children[i].traverse(x=>{x.userData.op=o;});   // repère pour la sélection en 3D
     });
     bw(u,L+e,0,h);
     // normale sortante (côté opposé au centre du plan) : sert au fondu des murs entre la caméra et la pièce
     let nx=-dz/L,nz=dx/L;if(nx*((w.x1+w.x2)/2-cx)+nz*((w.z1+w.z2)/2-cz)<0){nx=-nx;nz=-nz;}
-    houseRT.push({mats:[...wmats.values(),mf,md],gl:mg,n:new THREE.Vector2(nx,nz),op:1});
+    houseRT.push({mats:[...wmats.values(),mf,md,...extraM],gl:mg,n:new THREE.Vector2(nx,nz),op:1});
   });
 }
 const hDir=new THREE.Vector2();
@@ -657,8 +660,10 @@ async function pdfPageCanvas(doc,n,maxSide){
   return c;
 }
 async function pdfImport(doc,n){
+  prog('Lecture du PDF…',null);await progTick();
   try{const c=await pdfPageCanvas(doc,n,1600);bgPlace(c,c.width,c.height);}
   catch(err){st.msg='Page du PDF illisible.';st.pdf=null;render();}
+  finally{progEnd();}
 }
 /* ---- lecture du texte du plan : cotes, noms de pièces, surfaces (reconnaissance de caractères hors ligne, vendor/ocr/) ---- */
 let ocrLoading=null,ocrTok=0,ocrLast=null,ocrNote='',ocrPass=0;   // ocrPass : 1 = échelle provisoire, à corriger d'après les surfaces imprimées
@@ -760,12 +765,15 @@ function ocrLabels(words){
 async function ocrRead(img){
   const lib=await ocrLib();
   const base=new URL('vendor/ocr',document.baseURI).href;
-  const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:()=>{}});
+  let phase=[0.05,0.4,'Lecture du texte du plan…'];   // part de la barre et libellé de la lecture en cours
+  const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(m&&m.status==='recognizing text'&&typeof m.progress==='number')prog(phase[2],phase[0]+(phase[1]-phase[0])*m.progress);}});
   try{
     const c=document.createElement('canvas');c.width=img.W;c.height=img.H;
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data),img.W,img.H),0,0);
     const grab=(res,S)=>{const a=[];(res.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(x=>a.push([x.text,Math.round(x.confidence),Math.round(x.bbox.x0/S),Math.round(x.bbox.y0/S),Math.round(x.bbox.x1/S),Math.round(x.bbox.y1/S)])))));return a;};
+    prog(phase[2],phase[0]);
     const text=grab(await w.recognize(c,{},{blocks:true}),1);
+    phase=[0.4,0.8,'Lecture des cotes (chiffres)…'];prog(phase[2],0.4);
     // cotes : petits chiffres, lus sur une image agrandie
     const S=2.5,c2=document.createElement('canvas');c2.width=Math.round(img.W*S);c2.height=Math.round(img.H*S);
     const g2=c2.getContext('2d');g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,c2.width,c2.height);
@@ -778,13 +786,13 @@ async function ocrRead(img){
 async function ocrAuto(){
   const tok=++ocrTok,bg=house.levels[house.cur].bg;if(!bg)return;
   ocrLast=null;ocrNote='';ocrPass=0;
-  st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();
+  st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();prog('Lecture du plan…',0.02);await progTick();
   let res=null,img=null;
   try{img=await wdImage(bg);res=await ocrRead(img);}catch(e){res=null;}
   if(tok!==ocrTok||house.levels[house.cur].bg!==bg)return;
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
-  if(bg.cal){st.note='';render();return;}   // mise à l'échelle déjà faite à la main
-  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';render();return;}
+  if(bg.cal){st.note='';progEnd();render();return;}   // mise à l'échelle déjà faite à la main
+  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
@@ -794,7 +802,7 @@ async function ocrAuto(){
   if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
     bg.w=Math.max(4,12*Math.min(1,img.W/img.H));bg.cal=1;ocrPass=1;st.tool='select';commit();detAuto();return;
   }
-  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';render();
+  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
 }
 // rapport surface imprimée / surface dessinée de chaque pièce qui porte une surface lisible
 function ocrRatios(bg){
@@ -1088,6 +1096,43 @@ function autoRooms(){
   return fresh.length;
 }
 function clampOps(){house.ops.forEach(o=>{const w=wallById(o.w);if(!w)return;const L=wallLen(w);o.ow=Math.min(o.ow,Math.max(0.3,L-0.1));o.d=Math.min(L-o.ow/2-0.02,Math.max(o.ow/2+0.02,o.d));});}
+/* ---- ouvertures sélectionnables en 3D : clic sur une porte ou une fenêtre → couleur et taille ---- */
+openingPick=()=>{
+  if(!house.on)return null;
+  for(const h of ray.intersectObject(houseG,true)){
+    let o=h.object,op=null;while(o&&!op){op=o.userData&&o.userData.op;o=o.parent;}
+    if(op)return op;
+    const m=h.object.material,op1=Array.isArray(m)?m[0].opacity:(m?m.opacity:1);
+    if(op1>=0.5)return null;   // un mur plein est devant : on ne traverse pas ; un mur estompé laisse passer le clic
+  }
+  return null;
+};
+let opPanel=null,opSel=null;
+const OP_COL=['#f4f1ea','#ffffff','#c9a777','#8a6f55','#444b50','#8fa3b5','#b7c4b0'];
+function opPanelClose(){if(opPanel){opPanel.remove();opPanel=null;}opSel=null;}
+window.opPanelClose=opPanelClose;
+function opPanelOpen(o){
+  opPanelClose();opSel=o;
+  const w=wallById(o.w);if(!w)return;
+  const d=document.createElement('div');d.className='oppanel';d.setAttribute('role','dialog');d.setAttribute('aria-label','Ouverture');opPanel=d;document.body.appendChild(d);
+  const apply=()=>{clampOps();houseBuild();save();};
+  const row=(t,node)=>{const l=document.createElement('label');l.className='oprow';const s=document.createElement('span');s.textContent=t;l.appendChild(s);l.appendChild(node);d.appendChild(l);return node;};
+  const hd=document.createElement('div');hd.className='ophd';const h=document.createElement('b');h.textContent=KINDS[o.k].n;hd.appendChild(h);
+  const x=document.createElement('button');x.type='button';x.className='ib';x.setAttribute('aria-label','Fermer');x.textContent='✕';x.onclick=opPanelClose;hd.appendChild(x);d.appendChild(hd);
+  const ks=document.createElement('select');Object.keys(KINDS).forEach(k=>{const op=document.createElement('option');op.value=k;op.textContent=KINDS[k].n;if(k===o.k)op.selected=true;ks.appendChild(op);});
+  row('Type',ks).onchange=()=>{o.k=ks.value;if(o.k==='door')o.sill=0;h.textContent=KINDS[o.k].n;apply();opPanelOpen(o);};
+  const num=(t,v,lo,hi,set)=>{const i=document.createElement('input');i.type='number';i.min=lo;i.max=hi;i.step=1;i.value=Math.round(v*100);row(t+' (cm)',i).onchange=()=>{const n=parseFloat(i.value);if(!isFinite(n))return;set(Math.min(hi,Math.max(lo,n))/100);apply();opPanelOpen(o);};};
+  num('Largeur',o.ow,30,500,v=>{o.ow=v;});
+  num('Hauteur',o.oh,30,300,v=>{o.oh=Math.min(v,Math.max(0.3,w.h-o.sill-0.05));});
+  if(o.k!=='door')num('Allège',o.sill,0,200,v=>{o.sill=v;o.oh=Math.min(o.oh,Math.max(0.3,w.h-v-0.05));});
+  const cw=document.createElement('div');cw.className='opsw';
+  const sw=c=>{const b=document.createElement('button');b.type='button';b.style.background=c;b.title=c;b.setAttribute('aria-label','Couleur '+c);if((o.c||'').toLowerCase()===c)b.className='on';b.onclick=()=>{o.c=c;apply();opPanelOpen(o);};cw.appendChild(b);};
+  OP_COL.forEach(sw);
+  const ci=document.createElement('input');ci.type='color';ci.value=o.c||'#f4f1ea';ci.setAttribute('aria-label','Autre couleur');ci.oninput=()=>{o.c=ci.value;clampOps();houseBuild();};ci.onchange=()=>{apply();};cw.appendChild(ci);
+  row('Couleur',cw);
+  const rb=document.createElement('button');rb.type='button';rb.className='ghost';rb.textContent='Couleur d’origine';rb.onclick=()=>{o.c='';apply();opPanelOpen(o);};d.appendChild(rb);
+}
+openingPanelOpen=opPanelOpen;
 // déplace un sommet : tous les murs et pièces qui y sont attachés le suivent
 function moveVertex(ox,oz,nx,nz){
   const o=[ox,oz];
@@ -1519,6 +1564,20 @@ function openFurn(){
 }
 document.addEventListener('pointerdown',e=>{if(flyEl&&!(e.target.closest&&e.target.closest('.rpop,.fdrawer,#hOv .tools')))closeFly();},true);
 /* ---- fenêtre d'information : erreurs d'import, cotes illisibles, murs créés… (bouton Fermer) ---- */
+/* ---- barre de progression : import d'un plan, lecture du texte, détection des murs et ouvertures ---- */
+let progEl=null;
+function prog(label,p){   // p : 0 à 1, ou null si la durée est inconnue
+  if(!progEl){
+    progEl=document.createElement('div');progEl.className='progbar';progEl.setAttribute('role','progressbar');progEl.setAttribute('aria-valuemin','0');progEl.setAttribute('aria-valuemax','100');
+    progEl.innerHTML='<div class="pt"><span></span><b></b></div><div class="pb"><i></i></div>';document.body.appendChild(progEl);
+  }
+  const t=progEl.querySelector('.pt span'),b=progEl.querySelector('.pt b'),bar=progEl.querySelector('.pb i');
+  t.textContent=label;
+  if(p===null||p===undefined){progEl.classList.add('ind');b.textContent='';bar.style.width='';progEl.removeAttribute('aria-valuenow');}
+  else{p=Math.max(0,Math.min(1,p));progEl.classList.remove('ind');b.textContent=Math.round(p*100)+' %';bar.style.width=(p*100)+'%';progEl.setAttribute('aria-valuenow',String(Math.round(p*100)));}
+}
+function progEnd(){if(progEl){progEl.remove();progEl=null;}}
+const progTick=()=>new Promise(r=>setTimeout(r,25));   // laisse le navigateur redessiner la barre
 const PROGRESS=/^Lecture des cotes/;
 let noticeEl=null;
 function closeNotice(){if(noticeEl){noticeEl.remove();noticeEl=null;}st.msg='';if(st.note&&!PROGRESS.test(st.note))st.note='';renderSide();}
@@ -2322,6 +2381,29 @@ function wdColorRects(data,W,H,mpp){
   return{hs:R.hs.map(c=>({a:c.x0,b:c.x1,c:(c.y0+c.y1)/2,t:c.y1-c.y0})),vs:R.vs.map(c=>({a:c.y0,b:c.y1,c:(c.x0+c.x1)/2,t:c.x1-c.x0}))};
 }
 // P = {minT (cm), hollow, ops} ; bg : calque (échelle, position, rotation) ; retourne {walls:[{x1,z1,x2,z2,t}], ops:[{w,d,ow,oh,sill,k}]} en mètres
+// porte ou fenêtre ? d'après le dessin de l'image : une porte a son arc de battant (et son vantail), une fenêtre des traits fins dans l'épaisseur du mur
+function gapKind(img,w,g){
+  const W=img.W,H=img.H,d=img.data,R=g.to-g.from;if(R<4)return null;
+  const ink=(x,y,r)=>{x=Math.round(x);y=Math.round(y);for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<W&&Y<H){const i=(Y*W+X)*4;if(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11<170)return true;}}return false;};
+  const at=(u,v,r)=>w.h?ink(u,w.c+v,r):ink(w.c+v,u,r);
+  let best=0;
+  [R,R*0.9,R/2,R*1.15,R*1.3,R*1.4].forEach(rad=>[g.from,g.to].forEach((hu,hi)=>{
+    const dir=hi===0?1:-1;
+    [1,-1].forEach(sd=>{
+      let n=0,m=0,l=0,lm=0;
+      for(let a=0;a<=90;a+=6){m++;const r=a*Math.PI/180;if(at(hu+dir*rad*Math.cos(r),sd*(w.t/2+rad*Math.sin(r)),1))n++;}   // arc du battant
+      for(let t=0.2;t<=1.001;t+=0.1){lm++;if(at(hu,sd*(w.t/2+rad*t),1))l++;}   // vantail ouvert à 90°
+      best=Math.max(best,Math.max(n/m,(n/m)*0.7+(l/lm)*0.3));
+    });
+  }));
+  if(best>=0.6)return'door';
+  const band=Math.max(1,Math.round(w.t/2));let lines=0,prev=false;   // traits qui traversent toute l'ouverture dans l'épaisseur du mur
+  for(let v=-band;v<=band;v++){
+    let n=0,m=0;for(let u=g.from+2;u<=g.to-2;u+=2){m++;if(at(u,v,0))n++;}
+    const on=m>0&&n/m>=0.85;if(on&&!prev)lines++;prev=on;
+  }
+  return lines>=1?'window':null;
+}
 function wdDetect(img,bg,P){
   const W=img.W,H=img.H,mpp=bg.w/W;
   let hs=[],vs=[];
@@ -2395,7 +2477,7 @@ function wdDetect(img,bg,P){
     const p1=w.h?wp(w.a,w.c):wp(w.c,w.a),p2=w.h?wp(w.b,w.c):wp(w.c,w.b),idx=walls.length;
     walls.push({x1:r3x(p1[0]),z1:r3x(p1[1]),x2:r3x(p2[0]),z2:r3x(p2[1]),t:Math.min(0.5,Math.max(0.05,Math.round(w.t*mpp*100)/100))});
     w.gaps.forEach(g=>{
-      const ow=(g.to-g.from)*mpp,k=ow<=1.15?'door':'window',K=KINDS[k];
+      const ow=(g.to-g.from)*mpp,k=gapKind(img,w,g)||(ow>=0.7&&ow<=1.0?'door':'window'),K=KINDS[k];   // sans indice dans l'image : largeur d'une porte simple, sinon fenêtre
       ops.push({w:idx,d:r3x(((g.from+g.to)/2-w.a)*mpp),ow:Math.round(ow*100)/100,oh:K.oh,sill:K.sill,k});
     });
   });
@@ -2406,10 +2488,14 @@ function detRun(){
   const D=st.det;if(!D)return;
   const bg=house.levels[house.cur].bg;if(!bg){st.det=null;render();return;}
   const tok=++detTok;D.busy=true;D.err='';render();
+  const lo=D.auto?0.8:0,pp=async(f,t)=>{prog(t||'Détection des murs, portes et fenêtres…',lo+(1-lo)*f);await progTick();};   // à la suite de la lecture du texte : dernière part de la barre
   setTimeout(async()=>{
     try{
+      await pp(0.05,'Préparation de l’image…');
       const img=await wdImage(bg);if(tok!==detTok||st.det!==D)return;
-      if(mlOn(D))await mlWalls(img);if(tok!==detTok||st.det!==D)return;
+      if(mlOn(D)){await pp(0.2,'Chargement du modèle de détection…');await mlSession().catch(()=>{});await pp(0.4,'Analyse du plan par le modèle…');await mlWalls(img);}
+      if(tok!==detTok||st.det!==D)return;
+      await pp(0.8,'Recherche des murs, portes et fenêtres…');
       // les deux détections sont calculées ; la classique l'emporte quand elle trouve nettement plus de murs (plan net, que le modèle lit mal) ou autant de murs et plus d'ouvertures
       const useMl=mlOn(D)&&!!img.ml;
       D.res=wdDetect(Object.assign({},img,{ml:useMl?img.ml:null}),bg,D);D.usedMl=useMl;
@@ -2417,9 +2503,10 @@ function detRun(){
         const c=wdDetect(Object.assign({},img,{ml:null}),bg,D),m=D.res;
         if(c.walls.length>=1.5*m.walls.length||(c.walls.length>=m.walls.length&&c.ops.length>m.ops.length)){D.res=c;D.usedMl=false;}
       }
-      D.busy=false;
-      if(D.auto&&D.res.walls.length&&!house.walls.length&&!house.rooms.length){detCreate();return;}   // niveau vide : les murs sont créés directement
+      D.busy=false;await pp(0.95,'Création des murs…');
+      if(D.auto&&D.res.walls.length&&!house.walls.length&&!house.rooms.length){progEnd();detCreate();return;}   // niveau vide : les murs sont créés directement
     }catch(e){D.res=null;D.busy=false;D.err='Analyse impossible : '+(e&&e.message||e);}
+    if(tok===detTok)progEnd();
     if(st.det===D)render();
   },30);
 }
