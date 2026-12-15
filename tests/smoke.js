@@ -87,6 +87,8 @@ app.whenReady().then(async () => {
         b.click();},
       tab(n){document.querySelector('#hOv .stabs [data-tab="'+n+'"]').click();}};0`);
     check('le plan 2D a un rail d’outils à gauche et trois onglets à droite (Sélection, Plan, Niveaux)', await run("document.querySelectorAll('#hOv .tools .rb').length>=8&&[...document.querySelectorAll('#hOv .stabs button')].map(b=>b.textContent).join('|')==='Sélection|Plan|Niveaux'"));
+    const rule = await run(`(()=>{const t=[...document.querySelectorAll('#hOv g.rule text')].map(e=>e.textContent);return{n:t.length,m:t.includes('m'),t:t.slice(0,6)}})()`);
+    check('le plan 2D affiche des règles graduées en mètres', rule.n > 6 && rule.m, JSON.stringify(rule));
     await run('__ui.tab("niv")');
     check('le plan 2D gère les niveaux dans l’onglet Niveaux', await run("document.querySelectorAll('#hOv .side .lvcard').length") === 2);
     await run('__ui.tab("sel")');
