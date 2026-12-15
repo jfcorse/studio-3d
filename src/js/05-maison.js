@@ -610,6 +610,7 @@ const dimsB=ehIb(tools2,'Cotes',IC.cotes,()=>{st.dims=!st.dims;dimsB.setAttribut
   'Cotes : afficher ou masquer la longueur de tous les murs');
 dimsB.setAttribute('aria-pressed',String(st.dims));
 ehIb(tools2,'Recentrer',IC.fit,()=>fit(),'Recentrer la vue sur le plan');
+ehIb(tools2,'Paramètres',($3('settingsBtn')||{}).innerHTML||IC.help,()=>{const b=$3('settingsBtn');if(b)b.click();},'Paramètres : où enregistrer les plans');
 he('span',{class:'tsep'},hR);
 ehIb(hR,'Aide',IC.help,()=>{const b=$3('helpBtn');if(b)b.click();},'Aide et raccourcis clavier (F1)');
 const body=he('div',{class:'eb'},ov);

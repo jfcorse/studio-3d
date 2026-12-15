@@ -250,20 +250,217 @@ function ghSetup(cfg,err,mode){
   const fg=ghDlg.querySelector('[data-a=forget]');
   if(fg)fg.onclick=async()=>{await ghStore.set(null);ghDlg.close();};
 }
-document.getElementById('planGithub').addEventListener('click',()=>githubDialog('open'));
-document.getElementById('planGithubSaveAs').addEventListener('click',()=>githubDialog('save'));
-document.getElementById('planGithubSave').addEventListener('click',githubSaveQuick);
+document.getElementById('planGithub').addEventListener('click',()=>planOpenDlg());
+document.getElementById('planGithubSaveAs').addEventListener('click',()=>planSaveAsDlg());
+document.getElementById('planGithubSave').addEventListener('click',()=>planSaveQuick());
 async function githubFolder(){   // ouvre le dossier des plans du dépôt dans le navigateur
   const cfg=await ghStore.get();
   if(!cfg||!cfg.repo){ghSetup();return;}
   window.open('https://github.com/'+cfg.repo+'/tree/HEAD/plans','_blank');
 }
-document.getElementById('planGithubFolder').addEventListener('click',githubFolder);
-// navigateur : Ctrl+S / Ctrl+O passent aussi par GitHub (dans l'application, c'est le menu Fichier)
-if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='s'||e.key==='o')){e.preventDefault();(e.key==='s'?githubSaveQuick:()=>githubDialog('open'))();}});
+document.getElementById('planGithubFolder').addEventListener('click',()=>planFolder());
+
+/* ---------- Où enregistrer les plans (Paramètres) : un dossier sur ce PC, ou GitHub ----------
+   Application : un dossier au choix (Documents par défaut, ou celui de OneDrive, Google Drive, Dropbox… que leur application
+   synchronise). Navigateur : le plan est téléchargé en fichier .json, et « Ouvrir » relit un fichier choisi. */
+const APP=window.studioApp&&window.studioApp.planList?window.studioApp:null;
+const STORE_KEY='studio3d-store';
+let storeMode='pc';try{if(!APP&&localStorage.getItem(STORE_KEY)==='github')storeMode='github';}catch(e){}
+async function storeGet(){
+  if(APP){try{const r=await APP.storeGet();storeMode=r.store;return r;}catch(e){}}
+  return{store:storeMode,dir:'',places:[]};
+}
+async function storeSet(v){
+  if(APP){const r=await APP.storeSet(v);if(r&&r.error)throw new Error(r.error);storeMode=r.store;return r;}
+  storeMode=v.store==='github'?'github':'pc';try{localStorage.setItem(STORE_KEY,storeMode);}catch(e){}
+  return{store:storeMode};
+}
+const storeReady=storeGet();   // le mode est connu avant le premier « Enregistrer »
+const planJson=name=>JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
+const autoNote=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
+const planDate=ms=>new Date(ms).toLocaleString('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function planOpened(name,how){setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);else if(window.setDocTitle)window.setDocTitle(name,false);autoNote(how);}
+// navigateur : téléchargement d'un fichier .json, et lecture d'un fichier choisi
+function dlPlan(name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([planJson(name)],{type:'application/json'}));a.download=ghFileName(name);
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function pickPlanFile(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;const rd=new FileReader();
+    rd.onload=()=>{try{const j=readPlan(String(rd.result));applyPlan(j.st);planOpened(j.name||f.name.replace(/\.json$/i,''),'Plan « '+f.name+' » ouvert.');}catch(e){ghShow('<h3>Ouvrir un plan</h3><p class="warn">'+ghEsc(e&&e.message||e)+'</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');}};
+    rd.readAsText(f);};
+  inp.click();
+}
+async function pcSave(name){
+  if(!APP){dlPlan(name);planOpened(name,'Plan « '+name+' » téléchargé (dossier Téléchargements).');return;}
+  const r=await APP.planSave(name,planJson(name));
+  planOpened(name,'Plan « '+name+' » enregistré dans '+r.path+'.');
+}
+async function pcSaveQuick(){
+  const name=ghPlanName();if(!name){pcDialog('save');return;}
+  try{autoNote('Enregistrement du plan « '+name+' »…');await pcSave(name);}
+  catch(e){autoNote('Enregistrement impossible : '+(e&&e.message||e));pcDialog('save',String(e&&e.message||e));}
+}
+async function pcOpen(f){
+  const j=readPlan(await APP.planRead(f.file));applyPlan(j.st);
+  planOpened(j.name||f.name,'Plan « '+(j.name||f.name)+' » ouvert.');
+}
+// fenêtre « Ouvrir » (liste des plans du dossier) ou « Enregistrer sous » (nom du plan)
+async function pcDialog(mode,err){
+  if(!APP){if(mode==='save'){const def=ghPlanName()||'Plan du studio';
+      ghShow('<h3>Enregistrer le plan sous</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'"><p class="note" style="margin:0">Dans le navigateur, le plan est téléchargé en fichier .json : pour le rouvrir, Ouvrir › choisis ce fichier.</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Télécharger</button></div>');
+      const inp=ghDlg.querySelector('#pcName'),go=ghDlg.querySelector('#pcGo');inp.focus();inp.select();
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
+      go.onclick=()=>{const n=inp.value.trim();if(!n){inp.focus();return;}ghDlg.close();pcSave(n);};
+    }else pickPlanFile();
+    return;}
+  const title=mode==='save'?'Enregistrer le plan sous':'Ouvrir un plan';
+  ghShow('<h3>'+title+'</h3><p>Lecture du dossier des plans…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
+  let L;try{L=await APP.planList();}catch(e){ghShow('<h3>'+title+'</h3><p class="warn">Le dossier des plans ne répond pas : '+ghEsc(e&&e.message||e)+'</p><div class="dlgbtns"><button class="ghost left" data-a="set">Paramètres…</button><button class="ghost" data-a="cancel">Fermer</button></div>');ghDlg.querySelector('[data-a=set]').onclick=()=>openSettings();return;}
+  if(!ghDlg.open)return;
+  const files=L.files,gh=await ghStore.get();
+  const foot='<p class="note" style="margin:10px 0 0">Dossier des plans : '+ghEsc(L.dir)+'</p>'+
+    '<div class="dlgbtns"><button class="ghost left" data-a="folder">Ouvrir le dossier</button><button class="ghost" data-a="set">Paramètres…</button>'+(mode==='save'?'<button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Enregistrer</button>':'<button class="ghost" data-a="cancel">Fermer</button>')+'</div>';
+  if(mode==='save'){
+    const def=ghPlanName()||'Plan du studio';
+    ghShow('<h3>'+title+'</h3><input type="text" id="pcName" maxlength="80" aria-label="Nom du plan" value="'+ghEsc(def)+'">'+
+      '<p class="warn" id="pcWarn"'+(err?'':' hidden')+'>'+ghEsc(err?'Problème : '+err:'')+'</p>'+
+      (files.length?'<p class="note" style="margin:0 0 4px">Plans existants : '+files.map(f=>ghEsc(f.name)).join(' · ')+'</p>':'')+foot);
+    const inp=ghDlg.querySelector('#pcName'),warn=ghDlg.querySelector('#pcWarn'),go=ghDlg.querySelector('#pcGo');
+    let confirmFor=null;inp.focus();inp.select();
+    inp.addEventListener('input',()=>{confirmFor=null;warn.hidden=true;go.textContent='Enregistrer';});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
+    go.onclick=async()=>{
+      const name=inp.value.trim();if(!name){inp.focus();return;}
+      if(confirmFor!==name&&await APP.planExists(name)){confirmFor=name;warn.hidden=false;warn.textContent='Un plan « '+name+' » existe déjà : clique encore sur « Remplacer » pour l’écraser.';go.textContent='Remplacer';return;}
+      go.disabled=true;go.textContent='Enregistrement…';
+      try{await pcSave(name);ghDlg.close();}
+      catch(e){warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);go.disabled=false;go.textContent='Enregistrer';}
+    };
+  }else{
+    ghShow('<h3>'+title+'</h3>'+(files.length
+      ?'<ul class="ghlist">'+files.map((f,i)=>'<li><button class="open" data-i="'+i+'"><span>'+ghEsc(f.name)+'</span><span class="d">'+planDate(f.mtime)+'</span></button><button class="hist" data-i="'+i+'" title="Renommer ce plan">Renommer</button><button class="del" data-i="'+i+'" title="Supprimer ce plan" aria-label="Supprimer ce plan">Supprimer</button></li>').join('')+'</ul>'
+      :'<p>Aucun plan dans ce dossier pour l’instant. Utilise « Enregistrer sous » pour en créer un.</p>')+
+      (gh&&gh.repo&&gh.token?'<p class="note" style="margin:8px 0 0">Tes plans sur GitHub : <a href="#" data-a="gh">les ouvrir</a> ou les copier ici depuis Paramètres.</p>':'')+
+      '<p class="warn" id="pcWarn" hidden></p>'+foot);
+    const warn=ghDlg.querySelector('#pcWarn'),fail=e=>{warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);};
+    ghDlg.querySelectorAll('button.open').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await pcOpen(files[+b.dataset.i]);ghDlg.close();}catch(e){b.disabled=false;fail(e);}});
+    ghDlg.querySelectorAll('button.hist').forEach(b=>b.onclick=()=>pcRenameDlg(files[+b.dataset.i]));
+    ghDlg.querySelectorAll('button.del').forEach(b=>b.onclick=async()=>{
+      const f=files[+b.dataset.i];
+      if(b.dataset.c!=='1'){ghDlg.querySelectorAll('button.del').forEach(x=>{x.dataset.c='';x.textContent='Supprimer';});
+        b.dataset.c='1';b.textContent='Confirmer';warn.hidden=false;warn.textContent='Supprimer définitivement le plan « '+f.name+' » ? Clique sur « Confirmer ».';return;}
+      b.disabled=true;b.textContent='…';
+      try{await APP.planDelete(f.file);if(ghPlanName()===f.name){setCurPlan('');if(window.onPlanOpened)window.onPlanOpened('');}autoNote('Plan « '+f.name+' » supprimé.');pcDialog('open');}
+      catch(e){b.disabled=false;b.textContent='Supprimer';fail(e);}
+    });
+    const g=ghDlg.querySelector('[data-a=gh]');if(g)g.onclick=e=>{e.preventDefault();githubDialog('open');};
+  }
+  ghDlg.querySelector('[data-a=folder]').onclick=()=>APP.planFolder();
+  ghDlg.querySelector('[data-a=set]').onclick=()=>openSettings();
+}
+function pcRenameDlg(f){
+  ghShow('<h3>Renommer « '+ghEsc(f.name)+' »</h3><input type="text" id="pcNew" maxlength="80" aria-label="Nouveau nom" value="'+ghEsc(f.name)+'"><p class="warn" id="pcWarn" hidden></p>'+
+    '<div class="dlgbtns"><button class="ghost left" data-a="back">Retour</button><button class="ghost" data-a="cancel">Annuler</button><button id="pcGo" aria-pressed="true">Renommer</button></div>');
+  const inp=ghDlg.querySelector('#pcNew'),warn=ghDlg.querySelector('#pcWarn'),go=ghDlg.querySelector('#pcGo');
+  inp.focus();inp.select();inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
+  ghDlg.querySelector('[data-a=back]').onclick=()=>pcDialog('open');
+  go.onclick=async()=>{
+    const nn=inp.value.trim();if(!nn){inp.focus();return;}
+    go.disabled=true;
+    try{await APP.planRename(f.file,nn);if(ghPlanName()===f.name){setCurPlan(nn);if(window.renameCurrentPlan)window.renameCurrentPlan(nn);}pcDialog('open');}
+    catch(e){warn.hidden=false;warn.textContent='Problème : '+(e&&e.message||e);go.disabled=false;}
+  };
+}
+// commandes du menu Fichier et des boutons de la barre du haut : vers le dossier ou vers GitHub selon les Paramètres
+async function planOpenDlg(){await storeReady;return storeMode==='github'?githubDialog('open'):pcDialog('open');}
+async function planSaveQuick(){await storeReady;return storeMode==='github'?githubSaveQuick():pcSaveQuick();}
+async function planSaveAsDlg(){await storeReady;return storeMode==='github'?githubDialog('save'):pcDialog('save');}
+async function planFolder(){
+  await storeReady;if(storeMode==='github')return githubFolder();
+  if(APP){const r=await APP.planFolder();if(r&&r.error)autoNote('Dossier des plans : '+r.error);}
+  else autoNote('Dans le navigateur, les plans enregistrés sont dans le dossier Téléchargements.');
+}
+// un plan de ce nom existe-t-il déjà là où l'on enregistre ? (pour ne pas l'écraser sans le vouloir)
+async function planNameTaken(name){
+  await storeReady;
+  try{
+    if(storeMode!=='github')return APP?await APP.planExists(name):false;
+    const cfg=await ghStore.get();if(!cfg||!cfg.repo||!cfg.token)return false;const fn=ghFileName(name);return(await ghList(cfg)).some(f=>f.name===fn);
+  }catch(e){return false;}
+}
+// copie des plans GitHub dans le dossier (ceux qui y sont déjà ne sont pas remplacés)
+async function ghCopyToFolder(cfg,report){
+  const list=await ghList(cfg);let n=0,kept=0;
+  for(const f of list){
+    const name=f.name.replace(/\.json$/i,'');
+    report('Copie de « '+name+' » ('+(n+kept+1)+'/'+list.length+')…');
+    if(await APP.planExists(name)){kept++;continue;}
+    const c=await ghCall(cfg,'plans/'+encodeURIComponent(f.name));
+    await APP.planSave(name,b64dec(c.content));n++;
+  }
+  return{n,kept,total:list.length};
+}
+/* ---- fenêtre Paramètres ---- */
+async function openSettings(){
+  ghShow('<h3>Paramètres</h3><p>Lecture des réglages…</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');
+  const cur=await storeGet(),gh=await ghStore.get(),ghOk=!!(gh&&gh.repo&&gh.token);
+  if(!ghDlg.open)return;
+  const opts=[];let sel;
+  if(APP){
+    cur.places.forEach(p=>opts.push({v:'dir:'+p.dir,t:p.label,d:p.dir}));
+    const other=!cur.places.some(p=>p.dir.toLowerCase()===cur.dir.toLowerCase());   // dossier choisi à la main
+    opts.push({v:'other',t:'Autre dossier',d:'',other:true});
+    sel=cur.store==='github'?'github':other?'other':'dir:'+cur.dir;
+  }else{
+    opts.push({v:'pc',t:'Sur ce PC',d:'le plan est téléchargé en fichier .json (dossier Téléchargements)'});
+    sel=cur.store==='github'?'github':'pc';
+  }
+  opts.push({v:'github',t:'GitHub (dépôt privé)',d:ghOk?'connecté : '+gh.repo+' ; chaque enregistrement garde une version':'pas encore connecté'});
+  ghShow('<h3>Paramètres</h3><p style="margin:0 0 6px;font-weight:600;color:var(--ink)">Enregistrement des plans</p>'+
+    '<p class="note" style="margin:0 0 8px">Où vont les plans quand tu cliques sur Enregistrer (Ctrl+S), et où « Ouvrir » les cherche.</p>'+
+    '<div class="setlist">'+opts.map(o=>'<label class="setopt"><input type="radio" name="store" value="'+ghEsc(o.v)+'"'+(o.v===sel?' checked':'')+'><span><b>'+ghEsc(o.t)+'</b>'+(o.d?'<small>'+ghEsc(o.d)+'</small>':'')+
+      (o.other?'<input type="text" id="setDir" placeholder="Chemin du dossier, ex. D:\\Plans" value="'+ghEsc(sel==='other'?cur.dir:'')+'" spellcheck="false">':'')+
+      (o.v==='github'?'<button type="button" class="ghost" data-a="ghsetup" style="margin-top:4px">'+(ghOk?'Changer de dépôt ou de jeton':'Se connecter à GitHub')+'</button>':'')+'</span></label>').join('')+'</div>'+
+    (APP?'<p class="note" style="margin:8px 0 0">Avec OneDrive, Google Drive ou Dropbox, leur application synchronise ce dossier : tes plans sont sauvegardés en ligne et se retrouvent sur tes autres PC. Ces dossiers ne sont proposés que si l’application du drive est installée sur ce PC.</p>':'')+
+    (APP&&ghOk?'<p style="margin:10px 0 0"><button type="button" class="ghost" data-a="ghcopy">Copier mes plans GitHub dans le dossier choisi</button></p>':'')+
+    '<p class="warn" id="setWarn" hidden></p>'+
+    '<div class="dlgbtns"><button class="ghost" data-a="cancel">Annuler</button><button data-a="ok" aria-pressed="true">Enregistrer</button></div>');
+  const warn=ghDlg.querySelector('#setWarn'),dirIn=ghDlg.querySelector('#setDir');
+  const say=(t,bad)=>{warn.hidden=false;warn.textContent=t;warn.style.color=bad?'':'var(--muted)';};
+  if(dirIn)dirIn.addEventListener('focus',()=>{ghDlg.querySelector('input[value=other]').checked=true;});
+  const choice=()=>{const r=ghDlg.querySelector('input[name=store]:checked');const v=r?r.value:'pc';
+    if(v==='github')return{store:'github',dir:cur.custom||''};
+    if(v==='other')return{store:'pc',dir:dirIn.value.trim()};
+    if(v.startsWith('dir:'))return{store:'pc',dir:v.slice(4)};
+    return{store:'pc'};};
+  const gs=ghDlg.querySelector('[data-a=ghsetup]');if(gs)gs.onclick=()=>ghSetup(gh,'','open');
+  const ok=ghDlg.querySelector('[data-a=ok]');
+  ok.onclick=async()=>{
+    const c=choice();
+    if(c.store==='pc'&&APP&&!c.dir){say('Indique le chemin du dossier.',true);if(dirIn)dirIn.focus();return;}
+    if(c.store==='github'&&!ghOk){ghSetup(gh,'','open');await storeSet(c).catch(()=>{});return;}
+    ok.disabled=true;
+    try{const r=await storeSet(c);ghDlg.close();autoNote(r.store==='github'?'Les plans s’enregistrent maintenant sur GitHub.':'Les plans s’enregistrent maintenant '+(r.dir?'dans '+r.dir:'sur ce PC')+'.');}
+    catch(e){say('Problème : '+(e&&e.message||e),true);ok.disabled=false;}
+  };
+  const cp=ghDlg.querySelector('[data-a=ghcopy]');
+  if(cp)cp.onclick=async()=>{
+    const c=choice();if(c.store!=='pc'||!c.dir){say('Choisis d’abord un dossier (pas GitHub).',true);return;}
+    cp.disabled=ok.disabled=true;
+    try{await storeSet(c);const r=await ghCopyToFolder(gh,t=>say(t));
+      say(r.n+' plan(s) copié(s) dans le dossier'+(r.kept?', '+r.kept+' déjà présent(s) gardé(s) tel(s) quel(s)':'')+'.');}
+    catch(e){say('Copie interrompue : '+(e instanceof TypeError?'connexion indisponible':(e&&e.message||e)),true);}
+    cp.disabled=ok.disabled=false;
+  };
+}
+window.openSettings=openSettings;
+// navigateur : Ctrl+S / Ctrl+O (dans l'application, c'est le menu Fichier)
+if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='s'||e.key==='o')){e.preventDefault();(e.key==='s'?planSaveQuick:planOpenDlg)();}});
 
 /* ---------- Application Windows : les plans passent par le menu Fichier ----------
-   Fichier > Nouveau plan, Ouvrir, Enregistrer (Ctrl+S) et Enregistrer sous utilisent le dépôt GitHub (voir plus haut).
+   Fichier > Nouveau plan, Ouvrir, Enregistrer (Ctrl+S) et Enregistrer sous utilisent le dossier des plans ou GitHub (Paramètres, voir plus haut).
    Ici : titre de la fenêtre, état « modifié », copie de récupération, copie de secours sur ce PC. */
 const desktop=window.studioApp||null;
 if(desktop){
@@ -293,11 +490,7 @@ if(desktop){
     startPlan(name);showMsg('Plan vierge'+(name?' « '+name+' »':'')+' : dessine tes pièces.');
     if(window.heOpen)heOpen();
   }
-  // un plan GitHub de ce nom existe-t-il déjà ? (pour ne pas l'écraser sans le vouloir au premier Ctrl+S)
-  async function nameTaken(name){
-    try{const cfg=await ghStore.get();if(!cfg||!cfg.repo||!cfg.token)return false;const fn=ghFileName(name);return(await ghList(cfg)).some(f=>f.name===fn);}
-    catch(e){return false;}
-  }
+  const nameTaken=planNameTaken;   // un plan de ce nom existe-t-il déjà ? (pour ne pas l'écraser au premier Ctrl+S)
   function newDialog(){
     showDlg('<h3>Nouveau plan</h3>'+(dirty?'<p>Les modifications'+(curName?' du plan « '+esc(curName)+' »':'')+' qui n’ont pas été enregistrées seront perdues.</p>':'')+
       '<input type="text" id="dlgName" maxlength="80" placeholder="Nom du plan" aria-label="Nom du plan">'+
@@ -312,7 +505,7 @@ if(desktop){
       dlg.querySelectorAll('button').forEach(x=>x.disabled=true);
       const taken=await nameTaken(name);
       dlg.querySelectorAll('button').forEach(x=>x.disabled=false);
-      if(taken){warn.hidden=false;warn.textContent='Un plan « '+name+' » existe déjà sur GitHub : choisis un autre nom.';inp.focus();inp.select();return;}
+      if(taken){warn.hidden=false;warn.textContent='Un plan « '+name+' » existe déjà'+(storeMode==='github'?' sur GitHub':' dans le dossier des plans')+' : choisis un autre nom.';inp.focus();inp.select();return;}
       closeDlg();kind==='studio'?newPlan(name):newBlank(name);
     }
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go('blank');}});
@@ -320,17 +513,18 @@ if(desktop){
     dlg.querySelector('[data-a=blank]').onclick=()=>go('blank');
     dlg.querySelector('[data-a=studio]').onclick=e=>{e.preventDefault();go('studio');};
   }
-  // plan ouvert ou enregistré sur GitHub : il devient le plan courant (sans fichier sur le PC)
+  // plan ouvert ou enregistré : il devient le plan courant
   window.onPlanOpened=name=>{curPath=null;curName=name;dirty=false;markClean();syncTitle();};
   window.currentPlanName=()=>curName;
   if(!curName&&ghCurName){curName=ghCurName;syncTitle();}   // dernier plan de la séance précédente
   desktop.onMenu(async(cmd,arg)=>{
     try{
       if(cmd==='newDialog')newDialog();
-      else if(cmd==='githubDialog'||cmd==='githubOpen')await githubDialog('open');
-      else if(cmd==='githubSaveAs')await githubDialog('save');
-      else if(cmd==='githubSave')await githubSaveQuick();
-      else if(cmd==='githubFolder')await githubFolder();
+      else if(cmd==='planOpen'||cmd==='githubDialog'||cmd==='githubOpen')await planOpenDlg();
+      else if(cmd==='planSaveAs'||cmd==='githubSaveAs')await planSaveAsDlg();
+      else if(cmd==='planSave'||cmd==='githubSave')await planSaveQuick();
+      else if(cmd==='planFolder'||cmd==='githubFolder')await planFolder();
+      else if(cmd==='settings')await openSettings();
       else if(cmd==='closePlan')closePlan();
       else if(cmd==='new')newPlan();
       else if(cmd==='news')showNews(true);
@@ -340,7 +534,7 @@ if(desktop){
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
   const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
   markClean();
-  // copie de secours sur ce PC quand GitHub ne répond pas (le plan reste « non enregistré » : Ctrl+S réessaiera GitHub)
+  // mode GitHub : copie de secours sur ce PC quand GitHub ne répond pas (le plan reste « non enregistré » : Ctrl+S réessaiera GitHub)
   window.saveLocalCopy=async name=>{try{const t=await desktop.target(name);const r=await desktop.writeFile(t.path,planData(name));return r&&r.path||null;}catch(e){return null;}};
   window.renameCurrentPlan=n=>{curName=n;syncTitle();};   // plan ouvert renommé sur GitHub : le titre suit, l'état « modifié » est conservé
   window.markPlanDirty=()=>{dirty=true;syncTitle();scheduleRecovery();};

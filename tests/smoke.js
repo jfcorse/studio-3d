@@ -368,6 +368,35 @@ app.whenReady().then(async () => {
     const shot = (await run('studioApp.__calls()')).find(c => c[0] === 'saveImage');
     check('l’export d’image envoie un PNG', shot && shot[2] === 'data:image/png;base64,' && shot[3] > 2000, JSON.stringify(shot && shot.slice(0, 3)));
 
+    // plans enregistrés dans un dossier (sur ce PC, OneDrive…) : Enregistrer, Enregistrer sous, Ouvrir, Paramètres
+    const pc = await run(`(async()=>{
+      const wait=ms=>new Promise(r=>setTimeout(r,ms)),dlg=()=>[...document.querySelectorAll('dialog.appdlg')].find(d=>d.open);
+      const saves=async()=>(await studioApp.__calls()).filter(c=>c[0]==='planSave').map(c=>c[1]);
+      const name=document.getElementById('docName').textContent;
+      studioApp.__trigger('planSave');await wait(400);
+      const s1=await saves(),quiet=!dlg();
+      studioApp.__trigger('planSaveAs');await wait(400);
+      let d=dlg();if(!d)return{s1,err:'pas de fenêtre Enregistrer sous'};
+      d.querySelector('#pcName').value='Copie test';d.querySelector('#pcGo').click();await wait(400);
+      const s2=await saves(),title=document.getElementById('docName').textContent;
+      studioApp.__trigger('planOpen');await wait(400);
+      d=dlg();if(!d)return{s1,s2,err:'pas de fenêtre Ouvrir'};
+      const listed=[...d.querySelectorAll('ul.ghlist button.open span:first-child')].map(e=>e.textContent);
+      d.querySelector('ul.ghlist button.open').click();await wait(400);
+      const opened=!dlg();
+      studioApp.__trigger('settings');await wait(500);
+      d=dlg();if(!d)return{s1,s2,listed,err:'pas de fenêtre Paramètres'};
+      const opts=[...d.querySelectorAll('.setopt b')].map(e=>e.textContent);
+      const od=[...d.querySelectorAll('input[name=store]')].find(r=>/OneDrive/.test(r.value));if(od)od.checked=true;
+      d.querySelector('[data-a=ok]').click();await wait(400);
+      const set=(await studioApp.__calls()).filter(c=>c[0]==='storeSet').pop();
+      return{name,s1,quiet,s2,title,listed,opened,opts,set,closed:!dlg()};
+    })()`).catch(e => ({ err: String(e) }));
+    check('Enregistrer (Ctrl+S) écrit le plan nommé dans le dossier des plans, sans fenêtre', pc.s1 && pc.s1.includes(pc.name) && pc.quiet, JSON.stringify(pc));
+    check('Enregistrer sous : le plan est écrit sous le nouveau nom, qui devient le titre', pc.s2 && pc.s2.includes('Copie test') && pc.title === 'Copie test', JSON.stringify(pc));
+    check('Ouvrir : la liste montre les plans du dossier et en ouvre un', pc.listed && pc.listed.includes('Copie test') && pc.opened, JSON.stringify(pc));
+    check('Paramètres : choisir OneDrive comme dossier des plans', pc.opts && pc.opts.includes('OneDrive') && pc.opts.includes('GitHub (dépôt privé)') && pc.set && /OneDrive/.test(pc.set[1].dir) && pc.closed, JSON.stringify(pc));
+
     // Fichier > Fermer le plan : retour à l'agencement d'origine, sans nom
     check('avant la fermeture, le plan de test est ouvert (plan vierge nommé)', await run("document.body.classList.contains('custom')"));
     await run("studioApp.__trigger('closePlan')");

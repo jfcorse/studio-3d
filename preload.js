@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('studioApp', {
-  // commandes du menu (Fichier, Aide) : 'newDialog', 'githubOpen', 'githubSave', 'githubSaveAs', 'githubFolder', 'shot', 'news'
+  // commandes du menu (Fichier, Aide) : 'newDialog', 'planOpen', 'planSave', 'planSaveAs', 'planFolder', 'settings', 'closePlan', 'shot', 'news'
   onMenu: cb => ipcRenderer.on('menu', (_, cmd, arg) => cb(cmd, arg)),
   // la page sait gérer le menu Fichier
   ready: () => ipcRenderer.send('plan:ready'),
@@ -10,6 +10,17 @@ contextBridge.exposeInMainWorld('studioApp', {
   writeFile: (path, data) => ipcRenderer.invoke('plan:write', { path, data }),
   // chemin du fichier de secours d'un plan (dossier des plans de l'application)
   target: name => ipcRenderer.invoke('plan:target', name),
+  // où enregistrer les plans (Paramètres) : {store:'pc'|'github', dir, def, places:[{k,label,dir}]}
+  storeGet: () => ipcRenderer.invoke('store:get'),
+  storeSet: s => ipcRenderer.invoke('store:set', s),
+  // plans du dossier choisi
+  planList: () => ipcRenderer.invoke('plan:list'),
+  planRead: file => ipcRenderer.invoke('plan:read', file),
+  planExists: name => ipcRenderer.invoke('plan:exists', name),
+  planSave: (name, data) => ipcRenderer.invoke('plan:save', { name, data }),
+  planDelete: file => ipcRenderer.invoke('plan:delete', file),
+  planRename: (file, name) => ipcRenderer.invoke('plan:rename', { file, name }),
+  planFolder: () => ipcRenderer.invoke('plan:folder'),
   // nom du plan ouvert et modifications non enregistrées, pour le titre de la fenêtre
   setDocument: doc => ipcRenderer.send('plan:document', doc),
   // copie de récupération du plan non enregistré, proposée après un arrêt brutal

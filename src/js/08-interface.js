@@ -14,6 +14,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:18,date:'15 décembre 2026',t:'Enregistrer sur ce PC ou sur un drive, et Paramètres',l:[
+    'Les plans s’enregistrent maintenant sur ce PC (Documents › Studio 3D › Plans), sans passer par GitHub.',
+    'Nouveau bouton Paramètres (roue dentée, en haut à droite, aussi dans le plan 2D) : choisis où enregistrer les plans. OneDrive, Google Drive et Dropbox sont proposés quand leur application est installée : elle synchronise le dossier, tes plans sont alors sauvegardés en ligne et se retrouvent sur tes autres PC.',
+    'Fichier › Ouvrir liste les plans du dossier, avec Renommer et Supprimer ; « Ouvrir le dossier » l’affiche dans l’explorateur.',
+    'GitHub reste possible dans Paramètres. Tes plans GitHub peuvent être copiés dans le dossier choisi en un clic (Paramètres › Copier mes plans GitHub).']},
   {id:17,date:'15 décembre 2026',t:'Plan 2D : cotes de l’élément choisi et textes sur le plan',l:[
     'En sélectionnant un élément, la colonne de droite donne ses cotes : pour un mur, sa longueur sur l’axe, entre les murs voisins et hors tout ; pour une porte ou une fenêtre, l’écart jusqu’au mur de chaque côté ; pour un meuble, la distance aux murs autour.',
     'Ces écarts se modifient directement : tape 50 cm et la porte (ou le meuble) se place à 50 cm du mur.',
@@ -302,11 +307,11 @@ function fileNew(){
   applyPlan(DEFAULT_STATE);setCurPlan('');
 }
 $('fNew').addEventListener('click',fileNew);
-$('fOpen').addEventListener('click',()=>githubDialog('open'));
-$('fSave').addEventListener('click',()=>githubSaveQuick());
+$('fOpen').addEventListener('click',()=>planOpenDlg());
+$('fSave').addEventListener('click',()=>planSaveQuick());
 const menu=document.createElement('div');menu.className='menu';menu.hidden=true;menu.setAttribute('role','menu');
 menu.innerHTML='<button role="menuitem" data-m="saveas">Enregistrer sous…<kbd>Ctrl+Maj+S</kbd></button>'+
-  '<hr><button role="menuitem" data-m="folder">Ouvrir le dossier des plans sur GitHub</button>';
+  '<hr><button role="menuitem" data-m="folder">Ouvrir le dossier des plans</button><button role="menuitem" data-m="settings">Paramètres…</button>';
 document.body.appendChild(menu);
 const fMore=$('fMore');let menuAt=fMore;
 function closeMenu(){menu.hidden=true;menuAt.setAttribute('aria-expanded','false');}
@@ -320,7 +325,7 @@ window.fileMenuAt=b=>{
 fMore.addEventListener('click',e=>{e.stopPropagation();window.fileMenuAt(fMore);});
 menu.addEventListener('click',e=>{
   const b=e.target.closest('[data-m]');if(!b)return;closeMenu();
-  if(b.dataset.m==='saveas')githubDialog('save');else githubFolder();
+  if(b.dataset.m==='saveas')planSaveAsDlg();else if(b.dataset.m==='settings')openSettings();else planFolder();
 });
 document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!menuAt.contains(e.target))closeMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();menuAt.focus();}});
@@ -711,6 +716,7 @@ canvas.addEventListener('wheel',closeCtx,{passive:true});
 const helpDlg=$('helpDlg');
 function openHelp(){if(!helpDlg.open)helpDlg.showModal();}
 $('helpBtn').addEventListener('click',openHelp);
+$('settingsBtn').addEventListener('click',()=>openSettings());
 $('helpClose').addEventListener('click',()=>helpDlg.close());
 
 /* --- Raccourcis clavier --- */
@@ -721,7 +727,7 @@ window.addEventListener('keydown',e=>{
   if(mod&&!desktop&&!e.altKey){   // navigateur (dans l'application, les menus s'en chargent)
     if(k==='z'&&!typing()){e.preventDefault();(e.shiftKey?redo:undo)();return;}
     if(k==='y'&&!typing()){e.preventDefault();redo();return;}
-    if(k==='s'&&e.shiftKey){e.preventDefault();githubDialog('save');return;}
+    if(k==='s'&&e.shiftKey){e.preventDefault();planSaveAsDlg();return;}
   }
   if(mod||e.altKey||typing())return;
   if(window.elecIsOpen&&window.elecIsOpen())return;

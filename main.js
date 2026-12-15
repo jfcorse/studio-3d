@@ -29,15 +29,29 @@ const withTimeout = (p, ms, what) => Promise.race([
 
 /* ---------- Plans (menu Fichier) ---------- */
 // Les plans s'enregistrent en fichiers .json, par défaut dans « Documents\Studio 3D\Plans ».
-// Si ce dossier ne répond pas ou refuse l'écriture, ils vont dans un dossier de secours de l'application.
+// Paramètres : un autre dossier (OneDrive, Google Drive, Dropbox… : leur application le synchronise), ou GitHub (géré par la page).
+// Si le dossier par défaut ne répond pas ou refuse l'écriture, les plans vont dans un dossier de secours de l'application.
 const PLANS_DIR = path.join(USER_DIR, 'Plans');
 const FALLBACK_DIR = path.join(app.getPath('userData'), 'Plans');
+const SETTINGS_FILE = path.join(app.getPath('userData'), 'reglages.json');
+let settings = { store: 'pc', dir: '' };   // store : 'pc' (un dossier) ou 'github' ; dir vide = dossier par défaut
 let plansDir = PLANS_DIR;
+async function loadSettings() {
+  try {
+    const s = JSON.parse(await fsp.readFile(SETTINGS_FILE, 'utf8'));
+    if (s && typeof s === 'object') {
+      settings.store = s.store === 'github' ? 'github' : 'pc';
+      settings.dir = typeof s.dir === 'string' && path.isAbsolute(s.dir) ? s.dir : '';
+    }
+  } catch (e) { /* pas encore de réglages */ }
+  plansDir = settings.dir || PLANS_DIR;
+}
 async function ensurePlansDir() {
   try {
     await withTimeout(fsp.mkdir(plansDir, { recursive: true }), 5000, 'Création du dossier ' + plansDir);
   } catch (e) {
     log('dossier des plans indisponible :', e.message);
+    if (settings.dir) throw new Error('le dossier des plans « ' + plansDir + ' » ne répond pas (' + e.message + '). Choisis-en un autre dans Paramètres.');
     if (plansDir === FALLBACK_DIR) throw e;
     plansDir = FALLBACK_DIR;
     await withTimeout(fsp.mkdir(plansDir, { recursive: true }), 5000, 'Création du dossier ' + plansDir);
@@ -45,6 +59,27 @@ async function ensurePlansDir() {
   }
   return plansDir;
 }
+// dossiers proposés dans Paramètres : Documents, et ceux des applications de synchronisation installées
+async function detectPlaces() {
+  const home = app.getPath('home'), cands = [];
+  ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'].forEach(v => { if (process.env[v]) cands.push({ k: 'onedrive', base: process.env[v] }); });
+  cands.push({ k: 'onedrive', base: path.join(home, 'OneDrive') });
+  if (process.platform === 'win32') for (const L of 'DEFGHIJKLMNOPQRSTUVWXYZ') for (const n of ['Mon Drive', 'My Drive']) cands.push({ k: 'gdrive', base: L + ':\\' + n });
+  ['Google Drive', 'Mon Drive', 'My Drive'].forEach(n => cands.push({ k: 'gdrive', base: path.join(home, n) }));
+  cands.push({ k: 'dropbox', base: path.join(home, 'Dropbox') });
+  const ok = await Promise.all(cands.map(c => withTimeout(fsp.stat(c.base).then(st => st.isDirectory(), () => false), 1500, c.base).catch(() => false)));
+  const out = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: PLANS_DIR }], seen = new Set();
+  cands.forEach((c, i) => {
+    const key = c.base.toLowerCase();
+    if (!ok[i] || seen.has(key)) return;
+    seen.add(key);
+    const label = c.k === 'onedrive' ? path.basename(c.base).replace(/^OneDrive\s*-\s*/, 'OneDrive (') + (/ - /.test(path.basename(c.base)) ? ')' : '') : c.k === 'gdrive' ? 'Google Drive' : 'Dropbox';
+    out.push({ k: c.k, label, dir: path.join(c.base, 'Studio 3D', 'Plans') });
+  });
+  return out;
+}
+// fichier d'un plan du dossier : seulement un nom de fichier .json (jamais un chemin qui sortirait du dossier)
+const planFile = f => { const b = path.basename(String(f || '')); if (!/\.json$/i.test(b)) throw new Error('fichier de plan invalide'); return path.join(plansDir, b); };
 const exists = f => withTimeout(fsp.access(f).then(() => true, () => false), 5000, 'Accès à ' + f).catch(() => false);
 let doc = { name: '', path: null, dirty: false };   // plan ouvert, pour le titre de la fenêtre
 function updateTitle() {
@@ -68,7 +103,7 @@ async function confirmDiscard() {
   if (r.response === 2) return true;
   if (r.response === 1) {   // enregistre comme Ctrl+S ; l'application se ferme seulement si l'enregistrement réussit
     const saved = waitSaved(60000);
-    sendMenu('githubSave');
+    sendMenu('planSave');
     return saved;
   }
   return false;
@@ -89,7 +124,7 @@ function checkPage() {
 }
 
 const safeName = n => (String(n || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Plan du studio').slice(0, 80);
-const planDir = () => (doc.path ? path.dirname(doc.path) : plansDir);
+const planDir = () => plansDir;
 
 function newPlan() { log('menu : Nouveau plan'); if (checkPage()) sendMenu('newDialog'); }
 // Fermer le plan : même question que pour quitter s'il y a des modifications non enregistrées, puis retour à l'agencement d'origine sans nom
@@ -98,7 +133,7 @@ async function closePlan() { log('menu : Fermer le plan'); if (checkPage() && aw
 // fichier de plan correspondant à un nom, dans le dossier des plans
 ipcMain.handle('plan:target', async (_, name) => {
   log('cible', name);
-  if (!doc.path) await ensurePlansDir();
+  await ensurePlansDir();
   const file = path.join(planDir(), safeName(name) + '.json');
   const r = { path: file, exists: await exists(file), dir: planDir(), fallback: plansDir === FALLBACK_DIR };
   log('cible prête', r);
@@ -157,6 +192,54 @@ ipcMain.handle('plan:write', async (_, { path: file, data }) => {
     return null;
   }
 });
+// Paramètres : où enregistrer les plans
+ipcMain.handle('store:get', async () => ({ store: settings.store, dir: plansDir, custom: settings.dir, def: PLANS_DIR, places: await detectPlaces() }));
+ipcMain.handle('store:set', async (_, s) => {
+  const store = s && s.store === 'github' ? 'github' : 'pc';
+  let dir = s && typeof s.dir === 'string' ? s.dir.trim().replace(/^"|"$/g, '') : '';
+  if (dir && !path.isAbsolute(dir)) return { error: 'indique un chemin complet, par exemple C:\\Users\\…\\OneDrive\\Studio 3D\\Plans' };
+  if (dir && path.resolve(dir) === path.resolve(PLANS_DIR)) dir = '';
+  if (store === 'pc') {
+    const target = dir || PLANS_DIR;
+    try { await withTimeout(fsp.mkdir(target, { recursive: true }), 8000, 'Création du dossier ' + target); }
+    catch (e) { log('store:set', e.message); return { error: 'impossible d’utiliser ce dossier (' + e.message + ')' }; }
+  }
+  settings = { store, dir };
+  plansDir = dir || PLANS_DIR;
+  try { await writeAtomic(SETTINGS_FILE, JSON.stringify(settings, null, 2)); } catch (e) { log('réglages', e.message); return { error: 'réglages non enregistrés (' + e.message + ')' }; }
+  log('réglages', settings);
+  return { store, dir: plansDir };
+});
+// plans du dossier : liste, lecture, enregistrement, renommage, suppression
+ipcMain.handle('plan:list', async () => {
+  const dir = await ensurePlansDir();
+  const names = (await withTimeout(fsp.readdir(dir), 8000, 'Lecture du dossier ' + dir)).filter(n => /\.json$/i.test(n));
+  const list = await Promise.all(names.map(async n => {
+    try { const st = await fsp.stat(path.join(dir, n)); return { file: n, name: n.replace(/\.json$/i, ''), size: st.size, mtime: st.mtimeMs }; } catch (e) { return null; }
+  }));
+  return { dir, files: list.filter(Boolean).sort((a, b) => b.mtime - a.mtime) };
+});
+ipcMain.handle('plan:read', async (_, file) => withTimeout(fsp.readFile(planFile(file), 'utf8'), 10000, 'Lecture de ' + file));
+ipcMain.handle('plan:exists', async (_, name) => { await ensurePlansDir(); return exists(path.join(plansDir, safeName(name) + '.json')); });
+ipcMain.handle('plan:save', async (_, { name, data }) => {
+  const dir = await ensurePlansDir(), file = path.join(dir, safeName(name) + '.json');
+  log('enregistrement', file);
+  await withTimeout(writeAtomic(file, String(data)), 10000, 'Écriture de ' + file);
+  return { path: file, file: path.basename(file) };
+});
+ipcMain.handle('plan:delete', async (_, file) => { const f = planFile(file); log('suppression', f); await fsp.unlink(f); return true; });
+ipcMain.handle('plan:rename', async (_, { file, name }) => {
+  const from = planFile(file), to = path.join(plansDir, safeName(name) + '.json');
+  if (path.resolve(from).toLowerCase() === path.resolve(to).toLowerCase()) throw new Error('c’est déjà le nom actuel');
+  if (await exists(to)) throw new Error('un plan « ' + name + ' » existe déjà');
+  const j = JSON.parse(await fsp.readFile(from, 'utf8'));
+  j.name = String(name);
+  await writeAtomic(to, JSON.stringify(j, null, 2));
+  await fsp.unlink(from);
+  log('renommage', from, '->', to);
+  return { file: path.basename(to) };
+});
+ipcMain.handle('plan:folder', async () => { const dir = await ensurePlansDir(); const err = await shell.openPath(dir); return err ? { error: err } : { dir }; });
 ipcMain.on('plan:document', (_, d) => {
   doc = { name: String(d.name || ''), path: d.path || null, dirty: !!d.dirty }; updateTitle();
   if (!doc.dirty) savedWaiters.splice(0).forEach(res => res(true));
@@ -242,15 +325,16 @@ function buildMenu() {
     {
       label: 'Fichier',
       submenu: [
-        // les plans ne s'enregistrent que sur GitHub (dépôt privé) : plus d'enregistrement en fichier sur le PC
+        // les plans vont dans le dossier choisi dans Paramètres (sur ce PC, OneDrive, Google Drive…) ou sur GitHub
         { label: 'Nouveau plan', accelerator: 'CmdOrCtrl+N', click: newPlan },
-        { label: 'Ouvrir…', accelerator: 'CmdOrCtrl+O', click: () => { if (checkPage()) sendMenu('githubOpen'); } },
-        { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: () => { if (checkPage()) sendMenu('githubSave'); } },
-        { label: 'Enregistrer sous…', accelerator: 'CmdOrCtrl+Shift+S', click: () => { if (checkPage()) sendMenu('githubSaveAs'); } },
+        { label: 'Ouvrir…', accelerator: 'CmdOrCtrl+O', click: () => { if (checkPage()) sendMenu('planOpen'); } },
+        { label: 'Enregistrer', accelerator: 'CmdOrCtrl+S', click: () => { if (checkPage()) sendMenu('planSave'); } },
+        { label: 'Enregistrer sous…', accelerator: 'CmdOrCtrl+Shift+S', click: () => { if (checkPage()) sendMenu('planSaveAs'); } },
         { label: 'Fermer le plan', accelerator: 'CmdOrCtrl+W', click: closePlan },
         { type: 'separator' },
         { label: 'Exporter une image de la vue 3D', accelerator: 'CmdOrCtrl+Shift+P', click: () => { if (checkPage()) sendMenu('shot'); } },
-        { label: 'Ouvrir le dossier GitHub', click: () => { if (checkPage()) sendMenu('githubFolder'); } },
+        { label: 'Ouvrir le dossier des plans', click: () => { if (checkPage()) sendMenu('planFolder'); } },
+        { label: 'Paramètres…', click: () => { if (checkPage()) sendMenu('settings'); } },
         { type: 'separator' },
         { label: 'Recharger', accelerator: 'CmdOrCtrl+R', click: load },
         { type: 'separator' },
@@ -330,6 +414,6 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { log('démarrage, version', app.getVersion()); buildMenu(); createWindow(); setupUpdater(); });
+  app.whenReady().then(async () => { log('démarrage, version', app.getVersion()); await loadSettings(); buildMenu(); createWindow(); setupUpdater(); });
   app.on('window-all-closed', () => app.quit());
 }

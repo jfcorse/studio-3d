@@ -5,6 +5,8 @@ const { contextBridge } = require('electron');
 const calls = [];
 const menuCallbacks = [];
 const ok = async () => true;
+const PLACES = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: 'C:/faux/Plans' }, { k: 'onedrive', label: 'OneDrive', dir: 'C:/faux/OneDrive/Studio 3D/Plans' }];
+const store = { store: 'pc', dir: PLACES[0].dir }, files = {};
 
 contextBridge.exposeInMainWorld('studioApp', {
   onMenu: cb => { menuCallbacks.push(cb); },
@@ -18,6 +20,16 @@ contextBridge.exposeInMainWorld('studioApp', {
   saveImage: async (name, data) => { calls.push(['saveImage', name, String(data).slice(0, 22), String(data).length]); return { path: 'C:/faux/' + name + '.png' }; },
   alert: msg => { calls.push(['alert', String(msg)]); },
   log: () => {},
+  // dossier des plans simulé, en mémoire
+  storeGet: async () => ({ store: store.store, dir: store.dir, custom: store.dir === PLACES[0].dir ? '' : store.dir, def: PLACES[0].dir, places: PLACES }),
+  storeSet: async v => { calls.push(['storeSet', v]); store.store = v.store === 'github' ? 'github' : 'pc'; store.dir = v.dir || PLACES[0].dir; return { store: store.store, dir: store.dir }; },
+  planList: async () => ({ dir: store.dir, files: Object.keys(files).map(f => ({ file: f, name: f.replace(/\.json$/, ''), size: files[f].length, mtime: Date.now() })) }),
+  planRead: async f => { if (!(f in files)) throw new Error('introuvable'); return files[f]; },
+  planExists: async name => (name + '.json') in files,
+  planSave: async (name, data) => { calls.push(['planSave', name]); files[name + '.json'] = String(data); return { path: store.dir + '/' + name + '.json', file: name + '.json' }; },
+  planDelete: async f => { delete files[f]; return true; },
+  planRename: async (f, name) => { files[name + '.json'] = files[f]; delete files[f]; return { file: name + '.json' }; },
+  planFolder: async () => { calls.push(['planFolder']); return { dir: store.dir }; },
   secretGet: async () => null,
   secretSet: ok,
   // réservé aux tests
