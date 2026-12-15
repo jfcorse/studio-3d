@@ -147,6 +147,20 @@ app.whenReady().then(async () => {
     const r2 = await run(sim);
     check('deux pièces voisines puis une zone sans mur', r2.n1 === 2 && r2.n2 === 3, JSON.stringify(r2));
     check('supprimer le mur commun fusionne les deux pièces (la zone reste)', r2.after.length === 2 && r2.after.some(t => /^18 /.test(t)), JSON.stringify(r2.after));
+    // une cloison qui s'arrête à 35 cm du mur d'en face est prolongée : les deux pièces sont reconnues ; à 60 cm, c'est un passage : une seule pièce
+    const gap = await run(`(()=>{
+      const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
+      const cl=(x,z)=>{const p=svg.createSVGPoint();p.x=x;p.y=z;const q=p.matrixTransform(ctm);return[q.x,q.y];};
+      const down=(x,z)=>{const[cx,cy]=cl(x,z);svg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:cx,clientY:cy,button:0,pointerId:1}));};
+      const key=k=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+      const poly=(t,pts)=>{__ui.tool(t);pts.forEach(p=>down(p[0],p[1]));key('Enter');};
+      const rooms=()=>[...svg.querySelectorAll('text')].filter(t=>/m²$/.test(t.textContent)).map(t=>t.textContent);
+      poly('room',[[10,0],[16,0],[16,3],[10,3]]);poly('room',[[20,0],[26,0],[26,3],[20,3]]);
+      const a0=rooms().filter(t=>/^18 /.test(t)).length;   // la pièce de 18 m² d'avant + les deux nouvelles
+      poly('wall',[[13,0],[13,2.65]]);poly('wall',[[23,0],[23,2.4]]);
+      const r=rooms();return{a0,eighteen:r.filter(t=>/^18 /.test(t)).length,nine:r.filter(t=>/^(8|9)[ ,]/.test(t)).length,r};
+    })()`);
+    check('une cloison trop courte de 35 cm est prolongée : deux pièces reconnues', gap.a0 === 3 && gap.nine === 2 && gap.eighteen === 2, JSON.stringify(gap));
     // détection des murs d'une image : plan de 6 x 4 m (1 pixel = 1 cm), murs de 20 cm, cloison de 10 cm avec une porte de 90 cm, une cote et du texte
     const det = await run(`(async()=>{
       const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');

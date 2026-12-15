@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 674e54427e2edb7e974002acb66fb61a37b7f5af -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : c795e0255f6ad475a648901f0de207cb65eface6 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5365,6 +5365,30 @@ function autoRooms(){
     });
     if(best)s[k]=best.q;
   }));
+  // bouts restés libres (mur qui s'arrête avant le mur voisin, plan importé ou tracé approximatif) : le mur est prolongé en ligne droite
+  // jusqu'au premier mur rencontré (au plus GAP), ou rejoint un autre bout libre dans son prolongement. Un vide plus large reste un passage.
+  const GAP=0.4;
+  const free=(s,k)=>!segs.some(o=>o!==s&&proj(o,s[k]).d<=0.05);
+  const moves=[];
+  segs.forEach(s=>['a','b'].forEach(k=>{
+    if(!free(s,k))return;
+    const p=s[k],q0=s[k==='a'?'b':'a'],L=Math.hypot(p[0]-q0[0],p[1]-q0[1]);if(L<0.05)return;
+    const ux=(p[0]-q0[0])/L,uz=(p[1]-q0[1])/L;let best=null;
+    segs.forEach(o=>{
+      if(o===s)return;
+      const od=[o.b[0]-o.a[0],o.b[1]-o.a[1]],den=ux*od[1]-uz*od[0],c=[o.a[0]-p[0],o.a[1]-p[1]];
+      if(Math.abs(den)>1e-6){   // le prolongement coupe le mur voisin
+        const t=(c[0]*od[1]-c[1]*od[0])/den,v=(c[0]*uz-c[1]*ux)/den;
+        if(t>=0&&t<=GAP&&v>=-0.03&&v<=1.03&&(!best||t<best.t))best={t,q:[p[0]+ux*t,p[1]+uz*t]};
+      }
+      [['a','b'],['b','a']].forEach(([m,n])=>{   // ou un bout libre dans l'axe : les deux bouts se rejoignent à mi-chemin
+        if(!free(o,m))return;const r=o[m],dx=r[0]-p[0],dz=r[1]-p[1],t=dx*ux+dz*uz,perp=Math.abs(-dx*uz+dz*ux);
+        if(t>0&&t<=GAP&&perp<=0.12&&(!best||t<best.t))best={t,q:[(p[0]+r[0])/2,(p[1]+r[1])/2]};
+      });
+    });
+    if(best)moves.push([s,k,best.q]);
+  }));
+  moves.forEach(([s,k,q])=>{s[k]=q;});
   const len=s=>Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);
   const cuts=segs.map(()=>[]);
   for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){   // croisements francs
