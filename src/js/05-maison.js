@@ -797,9 +797,7 @@ async function ocrAuto(){
   if(!live()){if(tok===ocrTok)progEnd();return;}   // abandonnée sans nouvelle lecture : la barre ne doit pas rester affichée
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';if(!st.det)progEnd();render();return;}   // mise à l'échelle déjà faite à la main (la détection éventuelle retire elle-même sa barre)
-  // échelle à faire à la main : l'outil revient de lui-même si on était simplement en « Choisir » (plan déplacé pendant la lecture…)
-  const backToCalib=()=>{if(st.tool==='select'&&!st.sel&&!st.drag&&!st.det){st.tool='calib';st.calib=null;}};
-  if(PREFS.scale==='ask'){backToCalib();st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
+  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
@@ -809,7 +807,7 @@ async function ocrAuto(){
   if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
     bg.w=Math.max(4,12*Math.min(1,img.W/img.H));bg.cal=1;ocrPass=1;st.tool='select';commit();detAuto();return;
   }
-  backToCalib();st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
+  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
 }
 // rapport surface imprimée / surface dessinée de chaque pièce qui porte une surface lisible
 function ocrRatios(bg){

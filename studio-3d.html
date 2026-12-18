@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 9b9caec4e0b0a86b73be3d1c1bc3b24eac3eb3b5 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 1e6de33e730a9679aaaec994f5d97530d5a0f868 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5463,9 +5463,7 @@ async function ocrAuto(){
   if(!live()){if(tok===ocrTok)progEnd();return;}   // abandonnée sans nouvelle lecture : la barre ne doit pas rester affichée
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';if(!st.det)progEnd();render();return;}   // mise à l'échelle déjà faite à la main (la détection éventuelle retire elle-même sa barre)
-  // échelle à faire à la main : l'outil revient de lui-même si on était simplement en « Choisir » (plan déplacé pendant la lecture…)
-  const backToCalib=()=>{if(st.tool==='select'&&!st.sel&&!st.drag&&!st.det){st.tool='calib';st.calib=null;}};
-  if(PREFS.scale==='ask'){backToCalib();st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
+  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
@@ -5475,7 +5473,7 @@ async function ocrAuto(){
   if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
     bg.w=Math.max(4,12*Math.min(1,img.W/img.H));bg.cal=1;ocrPass=1;st.tool='select';commit();detAuto();return;
   }
-  backToCalib();st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
+  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
 }
 // rapport surface imprimée / surface dessinée de chaque pièce qui porte une surface lisible
 function ocrRatios(bg){
@@ -9067,7 +9065,7 @@ const NEWS=[
   {id:27,date:'18 décembre 2026',t:'Mise à l’échelle d’un plan importé',l:[
     'Mise à l’échelle (2 points) et Mesurer : faire glisser le plan le déplace sans poser de point ; seul un clic pose un point.',
     'Tant que l’image de plan n’est pas à l’échelle, un bouton « Mettre à l’échelle (2 points) » reste visible dans la colonne de droite : on peut y revenir après avoir déplacé l’image ou changé d’outil.',
-    'Si les cotes du plan n’ont pas pu être lues, l’outil de mise à l’échelle revient de lui-même, et la colonne de droite indique le point à cliquer.',
+    'Pendant la mise à l’échelle, la colonne de droite indique le point à cliquer (le premier, puis le deuxième), avec « Recommencer » et « Plus tard ».',
     'Corrigé : si l’image était mise à l’échelle à la main pendant la lecture des cotes, la barre « Lecture du texte du plan… » pouvait revenir après la détection des murs.']},
   {id:26,date:'18 décembre 2026',t:'Fermer le plan, choix de la pièce en 3D, corrections',l:[
     'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine. Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.',
