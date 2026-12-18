@@ -474,6 +474,30 @@ app.whenReady().then(async () => {
 
     // le titre de la fenêtre est tenu à jour (setDocument)
     check('le titre de la fenêtre est tenu à jour', (await run('studioApp.__calls()')).some(c => c[0] === 'setDocument'));
+
+    // redémarrage (coupure de courant) avec des modifications non enregistrées : le plan reste « modifié »,
+    // et « Revenir à la version enregistrée » rouvre bien le plan enregistré
+    const nItems = "((JSON.parse(localStorage.getItem('studio3d-layout-v4')||'{}').house||{}).levels||[]).reduce((n,L)=>n+(L.furn||[]).length,0)";   // meubles du plan
+    const lastDoc = async () => { const d = (await run('studioApp.__calls()')).filter(c => c[0] === 'setDocument').pop(); return d && d[1]; };
+    const restart = async () => { await wc.reload(); await sleep(3500); await run("document.querySelectorAll('dialog.news[open]').forEach(d=>d.close())"); };
+    await run("(async()=>{studioApp.__trigger('planSaveAs');await new Promise(r=>setTimeout(r,400));const d=[...document.querySelectorAll('dialog.appdlg')].find(d=>d.open);d.querySelector('#pcName').value='Reprise';d.querySelector('#pcGo').click();})()");
+    await sleep(600);
+    const savedN = await run(nItems);
+    await run("document.querySelector('#furnCat [data-fk]').click()");
+    await sleep(4800);   // la copie de récupération est écrite 4 s après la modification
+    const changedN = await run(nItems);
+    await restart();
+    const rs = await run("(()=>{const d=[...document.querySelectorAll('dialog.appdlg')].find(d=>d.open);return{dlg:!!d,btn:d&&(d.querySelector('[data-a=drop]')||{}).textContent}})()");
+    const docAfter = await lastDoc();
+    check('redémarrage : la copie non enregistrée est proposée', changedN === savedN + 1 && rs.dlg && /version enregistrée/.test(rs.btn), JSON.stringify({ savedN, changedN, rs }));
+    check('redémarrage : le plan repris de la sauvegarde automatique reste « modifié »', docAfter && docAfter.name === 'Reprise' && docAfter.dirty === true, JSON.stringify(docAfter));
+    await run("[...document.querySelectorAll('dialog.appdlg')].find(d=>d.open).querySelector('[data-a=drop]').click()");
+    await sleep(800);
+    const backN = await run(nItems), docBack = await lastDoc(), dlgGone = await run("![...document.querySelectorAll('dialog.appdlg')].some(d=>d.open)");
+    check('« Revenir à la version enregistrée » rouvre le plan enregistré', backN === savedN && dlgGone && docBack && docBack.name === 'Reprise' && docBack.dirty === false, JSON.stringify({ savedN, backN, dlgGone, docBack }));
+    await restart();
+    const docClean = await lastDoc(), noRec = await run("![...document.querySelectorAll('dialog.appdlg')].some(d=>d.open)");
+    check('redémarrage sans modification : le plan est « enregistré » et rien n’est proposé', docClean && docClean.name === 'Reprise' && docClean.dirty === false && noRec, JSON.stringify({ docClean, noRec }));
   } catch (e) {
     problems.push('exception du test : ' + (e && e.stack || e));
   }

@@ -22,6 +22,7 @@ const NEWS=[
     'Corrigé : juste après l’ouverture d’un plan, Ctrl+Z ramenait le plan précédent (et Ctrl+S pouvait alors écraser le plan ouvert). Ouvrir, créer ou fermer un plan remet maintenant l’historique à zéro.',
     'Corrigé : un plan copié ou renommé dans l’explorateur Windows s’ouvre sous le nom de son fichier ; Ctrl+S n’écrase plus le plan d’origine.',
     'Corrigé : Suppr et Échap n’agissent plus sur le plan 2D ou électrique quand une fenêtre (Paramètres, Enregistrer…) est ouverte par-dessus. Fichier › Recharger demande d’abord d’enregistrer les modifications.',
+    'Corrigé : après une coupure de courant (ou une fermeture sans enregistrer), le plan rouvert garde son état « modifié » au lieu d’être marqué comme enregistré. Dans la fenêtre « Plan non enregistré retrouvé », « Revenir à la version enregistrée » rouvre vraiment le plan enregistré.',
     'GitHub : les plans de plus de 1 Mo (avec une image de plan importée) s’ouvrent, se renomment et se copient correctement.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',

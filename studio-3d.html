@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : a93276df3f38e1ca88525d514559cfea4028d7a5 -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 47a5117024de506269e5654fe7e358b5ddbf583a -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -8640,6 +8640,19 @@ async function planNameTaken(name){
     const cfg=await ghStore.get();if(!cfg||!cfg.repo||!cfg.token)return false;const fn=ghFileName(name);return(await ghList(cfg)).some(f=>f.name===fn);
   }catch(e){return false;}
 }
+// rouvre la version enregistrée d'un plan (fenêtre « Plan non enregistré retrouvé ») ; false si elle n'existe pas
+async function reopenSaved(name){
+  await storeReady;
+  if(storeMode==='github'){
+    const cfg=await ghStore.get();if(!cfg||!cfg.repo||!cfg.token)return false;
+    const fn=ghFileName(name);if(!(await ghList(cfg)).some(f=>f.name===fn))return false;
+    await ghOpen(cfg,{name:fn});return true;
+  }
+  if(!APP)return false;
+  const fn=pcFileName(name).toLowerCase(),f=(await APP.planList()).files.find(x=>x.name.toLowerCase()===fn);
+  if(!f)return false;
+  await pcOpen(f);return true;
+}
 // copie des plans GitHub dans le dossier (ceux qui y sont déjà ne sont pas remplacés)
 async function ghCopyToFolder(cfg,report){
   const list=await ghList(cfg);let n=0,kept=0;
@@ -8809,7 +8822,13 @@ if(desktop){
   let recTimer=null,recWritten=false;   // copie de récupération (voir plus bas)
   // « modifié » = l'agencement diffère du dernier état ouvert ou enregistré (la vue seule ne compte pas)
   const viewless=()=>{const s=getState();delete s.view;return JSON.stringify(s);};
-  let clean=null;const markClean=()=>{clean=viewless();};
+  // l'empreinte du dernier état enregistré est gardée d'une séance à l'autre : au lancement suivant (après une coupure de courant,
+  // « Fermer sans enregistrer » ou Recharger), l'agencement repris de la sauvegarde automatique est comparé à cette empreinte
+  const CLEAN_KEY='studio3d-clean';
+  const fp=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(36)+'.'+s.length;};
+  let clean=null,cleanFp=null;   // clean : état enregistré (texte) ; s'il est inconnu (lancement), seule son empreinte sert
+  const markClean=()=>{clean=viewless();cleanFp=fp(clean);try{localStorage.setItem(CLEAN_KEY,cleanFp);}catch(e){}};
+  const isDirty=()=>{const v=viewless();return clean!==null?v!==clean:cleanFp?fp(v)!==cleanFp:true;};
   const syncTitle=()=>{if(!dirty)dropRecovery();desktop.setDocument({name:curName,path:curPath,dirty});if(window.setDocTitle)window.setDocTitle(curName,dirty);};
   const planData=name=>JSON.stringify({app:'studio-3d',name,savedAt:Date.now(),state:getState()},null,2);
   const showMsg=t=>{const el=document.getElementById('autosave');if(el)el.textContent=t;};
@@ -8874,8 +8893,11 @@ if(desktop){
     }catch(e){desktop.alert(e&&e.plan?e.message:'L\u2019opération n\u2019a pas abouti : '+(e&&e.message||e));}
   });
   // chaque modification marque le plan comme non enregistré (l'agencement reste sauvegardé automatiquement)
-  const _save=save;save=function(){_save();const d=clean===null||viewless()!==clean;if(d!==dirty){dirty=d;syncTitle();}};
-  markClean();
+  const _save=save;save=function(){_save();const d=isDirty();if(d!==dirty){dirty=d;syncTitle();}};
+  // lancement : l'agencement affiché vient de la sauvegarde automatique ; il n'est « enregistré » que s'il correspond au dernier enregistrement
+  {let was=null;try{was=localStorage.getItem(CLEAN_KEY);}catch(e){}
+    if(was&&was!==fp(viewless())){cleanFp=was;dirty=true;}   // modifications non enregistrées de la séance précédente
+    else markClean();}   // (sans empreinte : version d'avant cette vérification, l'état affiché sert de référence)
   // mode GitHub : copie de secours sur ce PC quand GitHub ne répond pas (le plan reste « non enregistré » : Ctrl+S réessaiera GitHub)
   window.saveLocalCopy=async name=>{try{const t=await desktop.target(name);const r=await desktop.writeFile(t.path,planData(name));return r&&r.path||null;}catch(e){return null;}};
   window.renameCurrentPlan=n=>{curName=n;syncTitle();};   // plan ouvert renommé sur GitHub : le titre suit, l'état « modifié » est conservé
@@ -8891,8 +8913,17 @@ if(desktop){
     if(!rec||!rec.state||!rec.state.items)return;
     const when=new Date(rec.savedAt).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
     showDlg('<h3>Plan non enregistré retrouvé</h3><p>Une copie'+(rec.name?' du plan « '+esc(rec.name)+' »':'')+' a été gardée le '+esc(when)+', mais n’a pas été enregistrée (arrêt brutal ou fermeture sans enregistrer).</p>'+
-      '<div class="dlgbtns"><button class="ghost" data-a="drop">Ignorer</button><button data-a="ok" aria-pressed="true">Reprendre cette copie</button></div>');
-    dlg.querySelector('[data-a=drop]').onclick=()=>{closeDlg();desktop.recoveryClear();};
+      '<p class="warn" id="dlgWarn" hidden></p>'+
+      '<div class="dlgbtns"><button class="ghost" data-a="drop">'+(rec.name?'Revenir à la version enregistrée':'Ignorer (plan vide)')+'</button><button data-a="ok" aria-pressed="true">Reprendre cette copie</button></div>');
+    // ignorer la copie : retour à la version enregistrée du plan (ou à un plan vide s'il n'a jamais été enregistré)
+    dlg.querySelector('[data-a=drop]').onclick=async()=>{
+      const btns=dlg.querySelectorAll('button'),warn=dlg.querySelector('#dlgWarn');
+      if(!rec.name){closeDlg();desktop.recoveryClear();closePlan();return;}
+      btns.forEach(b=>b.disabled=true);warn.hidden=false;warn.textContent='Ouverture de la version enregistrée…';
+      let err=null;try{if(!await reopenSaved(rec.name))err='plan « '+rec.name+' » introuvable';}catch(e){err=e&&e.message||String(e);}
+      if(!err){closeDlg();desktop.recoveryClear();return;}
+      btns.forEach(b=>b.disabled=false);warn.textContent='Version enregistrée impossible à ouvrir : '+err+'. Tu peux reprendre la copie.';
+    };
     dlg.querySelector('[data-a=ok]').onclick=()=>{
       closeDlg();applyPlan(rec.state);histReset();curPath=rec.path||null;curName=rec.name||'';
       dirty=true;recWritten=true;syncTitle();scheduleRecovery();
@@ -9014,6 +9045,7 @@ const NEWS=[
     'Corrigé : juste après l’ouverture d’un plan, Ctrl+Z ramenait le plan précédent (et Ctrl+S pouvait alors écraser le plan ouvert). Ouvrir, créer ou fermer un plan remet maintenant l’historique à zéro.',
     'Corrigé : un plan copié ou renommé dans l’explorateur Windows s’ouvre sous le nom de son fichier ; Ctrl+S n’écrase plus le plan d’origine.',
     'Corrigé : Suppr et Échap n’agissent plus sur le plan 2D ou électrique quand une fenêtre (Paramètres, Enregistrer…) est ouverte par-dessus. Fichier › Recharger demande d’abord d’enregistrer les modifications.',
+    'Corrigé : après une coupure de courant (ou une fermeture sans enregistrer), le plan rouvert garde son état « modifié » au lieu d’être marqué comme enregistré. Dans la fenêtre « Plan non enregistré retrouvé », « Revenir à la version enregistrée » rouvre vraiment le plan enregistré.',
     'GitHub : les plans de plus de 1 Mo (avec une image de plan importée) s’ouvrent, se renomment et se copient correctement.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',

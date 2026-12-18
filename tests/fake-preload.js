@@ -6,7 +6,14 @@ const calls = [];
 const menuCallbacks = [];
 const ok = async () => true;
 const PLACES = [{ k: 'pc', label: 'Documents (sur ce PC)', dir: 'C:/faux/Plans' }, { k: 'onedrive', label: 'OneDrive', dir: 'C:/faux/OneDrive/Vision 3D/Plans' }];
-const store = { store: 'pc', dir: PLACES[0].dir }, files = {};
+const store = { store: 'pc', dir: PLACES[0].dir };
+// plans et copie de récupération gardés dans sessionStorage : ils survivent à un rechargement de la page (redémarrage simulé)
+const keep = (k, v) => { try { v === undefined ? sessionStorage.removeItem('fake-' + k) : sessionStorage.setItem('fake-' + k, JSON.stringify(v)); } catch (e) {} };
+const kept = k => { try { return JSON.parse(sessionStorage.getItem('fake-' + k) || 'null'); } catch (e) { return null; } };
+const files = new Proxy(kept('files') || {}, {
+  set(o, k, v) { o[k] = v; keep('files', o); return true; },
+  deleteProperty(o, k) { delete o[k]; keep('files', o); return true; },
+});
 
 contextBridge.exposeInMainWorld('studioApp', {
   onMenu: cb => { menuCallbacks.push(cb); },
@@ -14,9 +21,9 @@ contextBridge.exposeInMainWorld('studioApp', {
   writeFile: async (p) => { calls.push(['writeFile', p]); return { path: p }; },
   target: async name => ({ path: 'C:/faux/' + name + '.json', exists: false, dir: 'C:/faux', fallback: false }),
   setDocument: doc => { calls.push(['setDocument', doc]); },
-  recoveryWrite: async () => { calls.push(['recoveryWrite']); return true; },
-  recoveryGet: async () => null,
-  recoveryClear: ok,
+  recoveryWrite: async rec => { calls.push(['recoveryWrite']); keep('rec', rec); return true; },
+  recoveryGet: async () => kept('rec'),
+  recoveryClear: async () => { calls.push(['recoveryClear']); keep('rec'); return true; },
   saveImage: async (name, data) => { calls.push(['saveImage', name, String(data).slice(0, 22), String(data).length]); return { path: 'C:/faux/' + name + '.png' }; },
   alert: msg => { calls.push(['alert', String(msg)]); },
   log: () => {},

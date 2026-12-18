@@ -147,7 +147,7 @@ const safeName = n => (String(n || '').replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' 
 const planDir = () => plansDir;
 
 function newPlan() { log('menu : Nouveau plan'); if (checkPage()) sendMenu('newDialog'); }
-// Fermer le plan : même question que pour quitter s'il y a des modifications non enregistrées, puis retour à l'agencement d'origine sans nom
+// Fermer le plan : même question que pour quitter s'il y a des modifications non enregistrées, puis plan vide sans nom
 async function closePlan() { log('menu : Fermer le plan'); if (checkPage() && await confirmDiscard()) sendMenu('closePlan'); }
 
 // fichier de plan correspondant à un nom, dans le dossier des plans
