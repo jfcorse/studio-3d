@@ -17,7 +17,8 @@ const NEWS=[
   {id:27,date:'18 décembre 2026',t:'Mise à l’échelle d’un plan importé',l:[
     'Mise à l’échelle (2 points) et Mesurer : faire glisser le plan le déplace sans poser de point ; seul un clic pose un point.',
     'Tant que l’image de plan n’est pas à l’échelle, un bouton « Mettre à l’échelle (2 points) » reste visible dans la colonne de droite : on peut y revenir après avoir déplacé l’image ou changé d’outil.',
-    'Si les cotes du plan n’ont pas pu être lues, l’outil de mise à l’échelle revient de lui-même, et la colonne de droite indique le point à cliquer.']},
+    'Si les cotes du plan n’ont pas pu être lues, l’outil de mise à l’échelle revient de lui-même, et la colonne de droite indique le point à cliquer.',
+    'Corrigé : si l’image était mise à l’échelle à la main pendant la lecture des cotes, la barre « Lecture du texte du plan… » pouvait revenir après la détection des murs.']},
   {id:26,date:'18 décembre 2026',t:'Fermer le plan, choix de la pièce en 3D, corrections',l:[
     'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine. Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.',
     'Panneaux Finitions et Éclairage ouverts : un clic sur un sol ou un mur de la vue 3D choisit la pièce.',

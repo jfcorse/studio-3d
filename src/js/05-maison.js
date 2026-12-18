@@ -762,11 +762,11 @@ function ocrLabels(words){
   });
   return out;
 }
-async function ocrRead(img,live){
+async function ocrRead(img,live,bar){
   const lib=await ocrLib();
   const base=new URL('vendor/ocr',document.baseURI).href;
   let phase=[0.05,0.4,'Lecture du texte du plan…'];   // part de la barre et libellé de la lecture en cours
-  const bar=(t,p)=>{if(live())prog(t,p);};   // une lecture abandonnée (autre image, image retirée, autre niveau) ne touche plus la barre
+  bar=bar||((t,p)=>{if(live())prog(t,p);});   // une lecture abandonnée (autre image, image retirée, autre niveau) ne touche plus la barre
   const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(m&&m.status==='recognizing text'&&typeof m.progress==='number')bar(phase[2],phase[0]+(phase[1]-phase[0])*m.progress);}});
   try{
     const c=document.createElement('canvas');c.width=img.W;c.height=img.H;
@@ -791,10 +791,12 @@ async function ocrAuto(){
   ocrLast=null;ocrNote='';ocrPass=0;
   st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();prog('Lecture du plan…',0.02);await progTick();
   let res=null,img=null;
-  try{img=await wdImage(bg);res=await ocrRead(img,live);}catch(e){res=null;}
+  // échelle faite à la main ou détection des murs lancée pendant la lecture : la lecture continue (noms, surfaces) mais la barre ne lui appartient plus
+  const bar=(t,p)=>{if(!live())return;if(!bg.cal&&!st.det)prog(t,p);else if(!st.det)progEnd();};
+  try{img=await wdImage(bg);res=await ocrRead(img,live,bar);}catch(e){res=null;}
   if(!live()){if(tok===ocrTok)progEnd();return;}   // abandonnée sans nouvelle lecture : la barre ne doit pas rester affichée
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
-  if(bg.cal){st.note='';progEnd();render();return;}   // mise à l'échelle déjà faite à la main
+  if(bg.cal){st.note='';if(!st.det)progEnd();render();return;}   // mise à l'échelle déjà faite à la main (la détection éventuelle retire elle-même sa barre)
   // échelle à faire à la main : l'outil revient de lui-même si on était simplement en « Choisir » (plan déplacé pendant la lecture…)
   const backToCalib=()=>{if(st.tool==='select'&&!st.sel&&!st.drag&&!st.det){st.tool='calib';st.calib=null;}};
   if(PREFS.scale==='ask'){backToCalib();st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
