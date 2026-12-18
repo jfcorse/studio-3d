@@ -321,6 +321,17 @@ app.whenReady().then(async () => {
     })()`);
     check('plan en couleur : 5 murs détectés (enveloppe grise + cloison en double trait)', /5 mur\(s\)/.test(col.txt), JSON.stringify(col));
     check('plan en couleur : 2 pièces, 22 m² au total', col.areas.length === 2 && Math.abs(col.areas[0] + col.areas[1] - 22.04) < 0.8, JSON.stringify(col));
+    // « Annuler » pendant la détection : la barre de progression ne reste pas affichée
+    const cancelDet = await run(`(async()=>{
+      __ui.tool('detect');
+      let ok=null;for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r,20));ok=[...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs');if(ok&&ok.disabled&&document.querySelector('.progbar'))break;ok=null;}
+      if(!ok)return{err:'détection en cours jamais vue'};
+      const no=[...ok.parentNode.querySelectorAll('button')].find(b=>b.textContent==='Annuler');if(!no)return{err:'bouton Annuler introuvable'};
+      const busy=(document.querySelector('.progbar .pt span')||{}).textContent;no.click();
+      await new Promise(r=>setTimeout(r,4000));
+      return{busy,left:!!document.querySelector('.progbar')};
+    })()`);
+    check('Annuler pendant la détection des murs retire la barre de progression', cancelDet.left === false && !cancelDet.err, JSON.stringify(cancelDet));
     // les tests de lecture des cotes et des surfaces qui suivent portent sur l'échelle et les noms, pas sur le modèle : détection classique seule
     await run("localStorage.setItem('studio3d-ml','0')");
     // import sans aucune mise à l'échelle manuelle : les cotes écrites sur le plan sont lues, l'échelle est posée seule, les murs créés, la pièce nommée

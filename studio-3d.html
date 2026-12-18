@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : fda6a64bc4ee81ee3feb18e5eb50dd5f51fb487b -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 5db534f21e8ffb66b21aef4902da5f3a093bfbcf -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5427,11 +5427,11 @@ function ocrLabels(words){
   });
   return out;
 }
-async function ocrRead(img,tok){
+async function ocrRead(img,live){
   const lib=await ocrLib();
   const base=new URL('vendor/ocr',document.baseURI).href;
   let phase=[0.05,0.4,'Lecture du texte du plan…'];   // part de la barre et libellé de la lecture en cours
-  const bar=(t,p)=>{if(tok===ocrTok)prog(t,p);};   // une lecture abandonnée (autre image importée entre-temps) ne touche plus la barre
+  const bar=(t,p)=>{if(live())prog(t,p);};   // une lecture abandonnée (autre image, image retirée, autre niveau) ne touche plus la barre
   const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(m&&m.status==='recognizing text'&&typeof m.progress==='number')bar(phase[2],phase[0]+(phase[1]-phase[0])*m.progress);}});
   try{
     const c=document.createElement('canvas');c.width=img.W;c.height=img.H;
@@ -5439,7 +5439,7 @@ async function ocrRead(img,tok){
     const grab=(res,S)=>{const a=[];(res.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(x=>a.push([x.text,Math.round(x.confidence),Math.round(x.bbox.x0/S),Math.round(x.bbox.y0/S),Math.round(x.bbox.x1/S),Math.round(x.bbox.y1/S)])))));return a;};
     bar(phase[2],phase[0]);
     const text=grab(await w.recognize(c,{},{blocks:true}),1);
-    if(tok!==ocrTok)return null;   // abandonnée : inutile de lire les cotes
+    if(!live())return null;   // abandonnée : inutile de lire les cotes
     phase=[0.4,0.8,'Lecture des cotes (chiffres)…'];bar(phase[2],0.4);
     // cotes : petits chiffres, lus sur une image agrandie
     const S=2.5,c2=document.createElement('canvas');c2.width=Math.round(img.W*S);c2.height=Math.round(img.H*S);
@@ -5452,11 +5452,12 @@ async function ocrRead(img,tok){
 // lancée à l'import : lit les cotes, met l'image à l'échelle toute seule, puis détecte les murs
 async function ocrAuto(){
   const tok=++ocrTok,bg=house.levels[house.cur].bg;if(!bg)return;
+  const live=()=>tok===ocrTok&&house.levels[house.cur].bg===bg;   // faux si une autre image est importée, l'image retirée ou le niveau changé
   ocrLast=null;ocrNote='';ocrPass=0;
   st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();prog('Lecture du plan…',0.02);await progTick();
   let res=null,img=null;
-  try{img=await wdImage(bg);res=await ocrRead(img,tok);}catch(e){res=null;}
-  if(tok!==ocrTok||house.levels[house.cur].bg!==bg)return;
+  try{img=await wdImage(bg);res=await ocrRead(img,live);}catch(e){res=null;}
+  if(!live()){if(tok===ocrTok)progEnd();return;}   // abandonnée sans nouvelle lecture : la barre ne doit pas rester affichée
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';progEnd();render();return;}   // mise à l'échelle déjà faite à la main
   if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
@@ -7163,12 +7164,13 @@ function detRun(){
   const bg=house.levels[house.cur].bg;if(!bg){st.det=null;render();return;}
   const tok=++detTok;D.busy=true;D.err='';render();
   const lo=D.auto?0.8:0,pp=async(f,t)=>{prog(t||'Détection des murs, portes et fenêtres…',lo+(1-lo)*f);await progTick();};   // à la suite de la lecture du texte : dernière part de la barre
+  const gone=()=>{if(tok!==detTok||st.det!==D){if(tok===detTok)progEnd();return true;}return false;};   // annulée (Annuler, Échap, autre outil) : plus de barre
   setTimeout(async()=>{
     try{
       await pp(0.05,'Préparation de l’image…');
-      const img=await wdImage(bg);if(tok!==detTok||st.det!==D)return;
-      if(mlOn(D)){await pp(0.2,'Chargement du modèle de détection…');await mlSession().catch(()=>{});await pp(0.4,'Analyse du plan par le modèle…');await mlWalls(img);}
-      if(tok!==detTok||st.det!==D)return;
+      const img=await wdImage(bg);if(gone())return;
+      if(mlOn(D)){await pp(0.2,'Chargement du modèle de détection…');await mlSession().catch(()=>{});if(gone())return;await pp(0.4,'Analyse du plan par le modèle…');await mlWalls(img);}
+      if(gone())return;
       await pp(0.8,'Recherche des murs, portes et fenêtres…');
       // les deux détections sont calculées ; la classique l'emporte quand elle trouve nettement plus de murs (plan net, que le modèle lit mal) ou autant de murs et plus d'ouvertures
       const useMl=mlOn(D)&&!!img.ml;
@@ -8989,9 +8991,11 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
-  {id:26,date:'18 décembre 2026',t:'Fermer le plan : plus de retour au studio',l:[
-    'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine.',
-    'Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.']},
+  {id:26,date:'18 décembre 2026',t:'Fermer le plan, choix de la pièce en 3D, corrections',l:[
+    'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine. Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.',
+    'Panneaux Finitions et Éclairage ouverts : un clic sur un sol ou un mur de la vue 3D choisit la pièce.',
+    'Import d’un plan : les fenêtres à deux vantaux dessinées en traits clairs sont reconnues comme des fenêtres.',
+    'La barre de progression ne reste plus affichée quand on annule la détection des murs, ou qu’on change d’étage pendant la lecture du plan.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',
     'La fenêtre Paramètres a une navigation par catégories à gauche (Affichage, Plan 2D, Détection, Enregistrement, Vue 3D, Mises à jour).',
