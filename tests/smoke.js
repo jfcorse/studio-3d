@@ -433,7 +433,7 @@ app.whenReady().then(async () => {
       d=dlg();if(!d)return{s1,s2,err:'pas de fenêtre Ouvrir'};
       const listed=[...d.querySelectorAll('ul.ghlist button.open span:first-child')].map(e=>e.textContent);
       d.querySelector('ul.ghlist button.open').click();await wait(400);
-      const opened=!dlg();
+      const opened=!dlg(),noUndo=document.getElementById('undoBtn').disabled;   // juste après l'ouverture : rien à annuler (pas de retour au plan précédent)
       studioApp.__trigger('settings');await wait(500);
       d=dlg();if(!d)return{s1,s2,listed,err:'pas de fenêtre Paramètres'};
       const opts=[...d.querySelectorAll('.setopt b')].map(e=>e.textContent);
@@ -442,11 +442,12 @@ app.whenReady().then(async () => {
       d.querySelector('[data-a=ok]').click();await wait(400);
       const set=(await studioApp.__calls()).filter(c=>c[0]==='storeSet').pop();
       let prefs=null;try{prefs=JSON.parse(localStorage.getItem('studio3d-prefs'));}catch(e){}
-      return{name,s1,quiet,s2,title,listed,opened,opts,set,prefs,hasGear:!!document.getElementById('settingsBtn'),closed:!dlg()};
+      return{name,s1,quiet,s2,title,listed,opened,noUndo,opts,set,prefs,hasGear:!!document.getElementById('settingsBtn'),closed:!dlg()};
     })()`).catch(e => ({ err: String(e) }));
     check('Enregistrer (Ctrl+S) écrit le plan nommé dans le dossier des plans, sans fenêtre', pc.s1 && pc.s1.includes(pc.name) && pc.quiet, JSON.stringify(pc));
     check('Enregistrer sous : le plan est écrit sous le nouveau nom, qui devient le titre', pc.s2 && pc.s2.includes('Copie test') && pc.title === 'Copie test', JSON.stringify(pc));
     check('Ouvrir : la liste montre les plans du dossier et en ouvre un', pc.listed && pc.listed.includes('Copie test') && pc.opened, JSON.stringify(pc));
+    check('Ouvrir : Ctrl+Z ne ramène pas le plan précédent (historique remis à zéro)', pc.noUndo === true, JSON.stringify(pc));
     check('Paramètres : unité, sensibilité et sauvegarde automatique sont retenues ; plus de roue dentée', pc.prefs && pc.prefs.unit === 'cm' && pc.prefs.detect === 'sensible' && pc.prefs.auto === 5 && !pc.hasGear, JSON.stringify(pc));
     // thème, langue, qualité 3D, valeurs par défaut, retour aux réglages d'origine
     const pf2 = await run(`(async()=>{

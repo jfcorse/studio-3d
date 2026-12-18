@@ -18,7 +18,11 @@ const NEWS=[
     'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine. Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.',
     'Panneaux Finitions et Éclairage ouverts : un clic sur un sol ou un mur de la vue 3D choisit la pièce.',
     'Import d’un plan : les fenêtres à deux vantaux dessinées en traits clairs sont reconnues comme des fenêtres.',
-    'La barre de progression ne reste plus affichée quand on annule la détection des murs, ou qu’on change d’étage pendant la lecture du plan.']},
+    'La barre de progression ne reste plus affichée quand on annule la détection des murs, ou qu’on change d’étage pendant la lecture du plan.',
+    'Corrigé : juste après l’ouverture d’un plan, Ctrl+Z ramenait le plan précédent (et Ctrl+S pouvait alors écraser le plan ouvert). Ouvrir, créer ou fermer un plan remet maintenant l’historique à zéro.',
+    'Corrigé : un plan copié ou renommé dans l’explorateur Windows s’ouvre sous le nom de son fichier ; Ctrl+S n’écrase plus le plan d’origine.',
+    'Corrigé : Suppr et Échap n’agissent plus sur le plan 2D ou électrique quand une fenêtre (Paramètres, Enregistrer…) est ouverte par-dessus. Fichier › Recharger demande d’abord d’enregistrer les modifications.',
+    'GitHub : les plans de plus de 1 Mo (avec une image de plan importée) s’ouvrent, se renomment et se copient correctement.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',
     'La fenêtre Paramètres a une navigation par catégories à gauche (Affichage, Plan 2D, Détection, Enregistrement, Vue 3D, Mises à jour).',
@@ -395,6 +399,8 @@ function restoreSnap(s){
 function undo(){if(hist.t)record();if(!hist.past.length)return;hist.future.push(hist.cur);restoreSnap(hist.past.pop());}
 function redo(){if(!hist.future.length)return;hist.past.push(hist.cur);restoreSnap(hist.future.pop());}
 undoBtn.addEventListener('click',undo);redoBtn.addEventListener('click',redo);syncHist();
+// plan ouvert, créé ou fermé : l'historique repart de zéro (sinon Ctrl+Z ramènerait le plan précédent sous le nom du nouveau, et Ctrl+S l'écraserait)
+window.histReset=()=>{clearTimeout(hist.t);hist.t=0;hist.past.length=0;hist.future.length=0;hist.cur=snap();syncHist();};
 // dans l'application, Ctrl+Z / Ctrl+Y passent par le menu Édition
 if(desktop)desktop.onMenu(cmd=>{
   if(cmd!=='undo'&&cmd!=='redo')return;

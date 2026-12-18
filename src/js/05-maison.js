@@ -2150,6 +2150,7 @@ document.addEventListener('pointerdown',e=>{if(ectx.style.display!=='none'&&!ect
 window.addEventListener('keydown',e=>{
   if(!ov.classList.contains('on'))return;
   if(e.ctrlKey||e.metaKey)return;   // Ctrl+Z, Ctrl+S… : comme d'habitude
+  if(document.querySelector('dialog[open]'))return;   // fenêtre ouverte par-dessus (Paramètres, Enregistrer…) : Suppr ou Échap ne touchent pas au plan derrière
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   e.stopImmediatePropagation();
   if(typing){if(e.key==='Escape'){document.activeElement.blur();closeFly();}return;}

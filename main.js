@@ -375,7 +375,8 @@ function buildMenu() {
         { label: 'Ouvrir le dossier des plans', click: () => { if (checkPage()) sendMenu('planFolder'); } },
         { label: 'Paramètres…', click: () => { if (checkPage()) sendMenu('settings'); } },
         { type: 'separator' },
-        { label: 'Recharger', accelerator: 'CmdOrCtrl+R', click: load },
+        // recharger oublierait que le plan a des modifications non enregistrées : même question que pour fermer
+        { label: 'Recharger', accelerator: 'CmdOrCtrl+R', click: async () => { if (await confirmDiscard()) load(); } },
         { type: 'separator' },
         { label: 'Quitter', role: 'quit' },
       ],

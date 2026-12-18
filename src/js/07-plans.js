@@ -55,6 +55,17 @@ async function ghCall(cfg,path,opt={}){
 }
 const ghList=async cfg=>((await ghCall(cfg,'plans'))||[]).filter(f=>f.type==='file'&&/\.json$/i.test(f.name));
 const ghFileName=name=>name.replace(/[\\/:*?"<>|#%]+/g,'-').trim().slice(0,80)+'.json';
+// texte d'un plan lu sur GitHub : au-delà de 1 Mo (plan avec image importée), « content » arrive vide et il faut passer par le blob
+async function ghText(cfg,f){
+  if(f&&f.content&&f.encoding!=='none')return b64dec(f.content);
+  if(f&&f.sha){const b=await ghCall(cfg,'/git/blobs/'+f.sha);if(b&&b.content)return b64dec(b.content);}
+  throw new Error('plan introuvable');
+}
+const histReset=()=>{if(window.histReset)window.histReset();};   // plan ouvert, créé ou fermé : plus d'annulation vers le plan précédent
+// nom d'un plan ouvert : celui du fichier fait foi (un fichier copié ou renommé dans l'explorateur garde l'ancien nom à l'intérieur ;
+// le reprendre ferait écraser l'autre plan au prochain Ctrl+S). Le nom intérieur ne sert que s'il donne bien ce fichier.
+const pcFileName=n=>(String(n||'').replace(/[<>:"/\\|?*\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim()||'Plan du studio').slice(0,80);   // = safeName de main.js
+function openedName(inner,fileBase,toFile){return inner&&toFile(inner).toLowerCase()===toFile(fileBase).toLowerCase()?inner:fileBase;}
 async function ghSave(cfg,name){
   const path='plans/'+encodeURIComponent(ghFileName(name));
   const old=await ghCall(cfg,path);
@@ -64,9 +75,9 @@ async function ghSave(cfg,name){
 }
 async function ghOpen(cfg,file){
   const f=await ghCall(cfg,'plans/'+encodeURIComponent(file.name));
-  const j=readPlan(b64dec(f.content));
-  applyPlan(j.st);
-  const name=j.name||file.name.replace(/\.json$/i,'');setCurPlan(name);
+  const j=readPlan(await ghText(cfg,f));
+  applyPlan(j.st);histReset();
+  const name=openedName(j.name,file.name.replace(/\.json$/i,''),n=>ghFileName(n));setCurPlan(name);
   if(window.onPlanOpened)window.onPlanOpened(name);
   const el=document.getElementById('autosave');if(el)el.textContent='Plan « '+name+' » ouvert.';
   return name;
@@ -91,8 +102,8 @@ async function ghHistory(cfg,file){
     try{
       const c=list[+b.dataset.i];
       const f=await ghCall(cfg,'plans/'+encodeURIComponent(file.name)+'?ref='+c.sha);
-      const j=readPlan(b64dec(f.content));
-      applyPlan(j.st);setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
+      const j=readPlan(await ghText(cfg,f));
+      applyPlan(j.st);histReset();setCurPlan(name);if(window.onPlanOpened)window.onPlanOpened(name);
       if(window.markPlanDirty)window.markPlanDirty();
       ghDlg.close();
       const el=document.getElementById('autosave');if(el)el.textContent='Version du '+fmt(c.commit.author.date)+' de « '+name+' » rouverte : enregistre pour la garder.';
@@ -127,7 +138,8 @@ async function ghRename(cfg,file,newName){
   if(await ghCall(cfg,'plans/'+encodeURIComponent(fn)))throw new Error('un plan « '+newName+' » existe déjà');
   const old=await ghCall(cfg,'plans/'+encodeURIComponent(file.name));
   if(!old)throw new Error('plan introuvable');
-  let j;try{j=JSON.parse(b64dec(old.content));}catch(e){throw new Error('plan illisible (fichier abîmé)');}
+  const txt=await ghText(cfg,old);
+  let j;try{j=JSON.parse(txt);}catch(e){throw new Error('plan illisible (fichier abîmé)');}
   j.name=newName;
   await ghCall(cfg,'plans/'+encodeURIComponent(fn),{method:'PUT',body:JSON.stringify({message:'Plan « '+newName+' » (renommé depuis « '+oldName+' »)',content:b64enc(JSON.stringify(j,null,2))})});
   try{await ghDelete(cfg,{name:file.name,sha:old.sha});}
@@ -288,7 +300,7 @@ function dlPlan(name){
 function pickPlanFile(){
   const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
   inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;const rd=new FileReader();
-    rd.onload=()=>{try{const j=readPlan(String(rd.result));applyPlan(j.st);planOpened(j.name||f.name.replace(/\.json$/i,''),'Plan « '+f.name+' » ouvert.');}catch(e){ghShow('<h3>Ouvrir un plan</h3><p class="warn">'+ghEsc(e&&e.message||e)+'</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');}};
+    rd.onload=()=>{try{const j=readPlan(String(rd.result));applyPlan(j.st);histReset();planOpened(j.name||f.name.replace(/\.json$/i,''),'Plan « '+f.name+' » ouvert.');}catch(e){ghShow('<h3>Ouvrir un plan</h3><p class="warn">'+ghEsc(e&&e.message||e)+'</p><div class="dlgbtns"><button class="ghost" data-a="cancel">Fermer</button></div>');}};
     rd.readAsText(f);};
   inp.click();
 }
@@ -309,8 +321,9 @@ async function pcSaveQuick(){
   catch(e){autoNote('Enregistrement impossible : '+(e&&e.message||e));pcDialog('save',String(e&&e.message||e));}
 }
 async function pcOpen(f){
-  const j=readPlan(await APP.planRead(f.file));applyPlan(j.st);
-  planOpened(j.name||f.name,'Plan « '+(j.name||f.name)+' » ouvert.');
+  const j=readPlan(await APP.planRead(f.file));applyPlan(j.st);histReset();
+  const name=openedName(j.name,f.name,pcFileName);
+  planOpened(name,'Plan « '+name+' » ouvert.');
 }
 // fenêtre « Ouvrir » (liste des plans du dossier) ou « Enregistrer sous » (nom du plan)
 async function pcDialog(mode,err){
@@ -404,7 +417,7 @@ async function ghCopyToFolder(cfg,report){
     report('Copie de « '+name+' » ('+(n+kept+1)+'/'+list.length+')…');
     if(await APP.planExists(name)){kept++;continue;}
     const c=await ghCall(cfg,'plans/'+encodeURIComponent(f.name));
-    await APP.planSave(name,b64dec(c.content));n++;
+    await APP.planSave(name,await ghText(cfg,c));n++;   // jamais un fichier vide (plan de plus de 1 Mo)
   }
   return{n,kept,total:list.length};
 }
@@ -575,7 +588,7 @@ if(desktop){
   function showDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();}
   function closeDlg(){if(dlg.open)dlg.close();}
   // le plan peut être nommé dès sa création : « Enregistrer » (Ctrl+S) l'enregistre alors sous ce nom
-  function startPlan(name){setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
+  function startPlan(name){histReset();setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
   function newPlan(name){applyPlan(DEFAULT_STATE);startPlan(name);showMsg('Nouveau plan'+(name?' « '+name+' »':'')+' (agencement d\u2019origine).');}
   const blankState=()=>Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}});
   // Fermer le plan : plan vide, sans nom (pas de retour au studio d'origine ; la confirmation « modifications non enregistrées » est posée par le menu)
@@ -650,7 +663,7 @@ if(desktop){
       '<div class="dlgbtns"><button class="ghost" data-a="drop">Ignorer</button><button data-a="ok" aria-pressed="true">Reprendre cette copie</button></div>');
     dlg.querySelector('[data-a=drop]').onclick=()=>{closeDlg();desktop.recoveryClear();};
     dlg.querySelector('[data-a=ok]').onclick=()=>{
-      closeDlg();applyPlan(rec.state);curPath=rec.path||null;curName=rec.name||'';
+      closeDlg();applyPlan(rec.state);histReset();curPath=rec.path||null;curName=rec.name||'';
       dirty=true;recWritten=true;syncTitle();scheduleRecovery();
       showMsg('Copie reprise'+(curName?' (« '+curName+' »)':'')+' : enregistre pour la garder.');
     };

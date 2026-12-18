@@ -756,6 +756,7 @@ window.addEventListener('resize',()=>{if(ov.classList.contains('on')&&st.view)fi
 window.addEventListener('keydown',e=>{
   if(!ov.classList.contains('on'))return;
   if(e.ctrlKey||e.metaKey)return;   // Ctrl+S, Ctrl+O : enregistrer / ouvrir un plan, comme d’habitude
+  if(document.querySelector('dialog[open]'))return;   // fenêtre ouverte par-dessus : les touches ne touchent pas au plan derrière
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   e.stopImmediatePropagation();
   if(typing){if(e.key==='Escape')document.activeElement.blur();return;}
