@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 4e799e706bf326b3b123199b818ba01a9d40ba8f -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : fda6a64bc4ee81ee3feb18e5eb50dd5f51fb487b -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -5427,18 +5427,20 @@ function ocrLabels(words){
   });
   return out;
 }
-async function ocrRead(img){
+async function ocrRead(img,tok){
   const lib=await ocrLib();
   const base=new URL('vendor/ocr',document.baseURI).href;
   let phase=[0.05,0.4,'Lecture du texte du plan…'];   // part de la barre et libellé de la lecture en cours
-  const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(m&&m.status==='recognizing text'&&typeof m.progress==='number')prog(phase[2],phase[0]+(phase[1]-phase[0])*m.progress);}});
+  const bar=(t,p)=>{if(tok===ocrTok)prog(t,p);};   // une lecture abandonnée (autre image importée entre-temps) ne touche plus la barre
+  const w=await lib.createWorker('fra',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true,logger:m=>{if(m&&m.status==='recognizing text'&&typeof m.progress==='number')bar(phase[2],phase[0]+(phase[1]-phase[0])*m.progress);}});
   try{
     const c=document.createElement('canvas');c.width=img.W;c.height=img.H;
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data),img.W,img.H),0,0);
     const grab=(res,S)=>{const a=[];(res.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(x=>a.push([x.text,Math.round(x.confidence),Math.round(x.bbox.x0/S),Math.round(x.bbox.y0/S),Math.round(x.bbox.x1/S),Math.round(x.bbox.y1/S)])))));return a;};
-    prog(phase[2],phase[0]);
+    bar(phase[2],phase[0]);
     const text=grab(await w.recognize(c,{},{blocks:true}),1);
-    phase=[0.4,0.8,'Lecture des cotes (chiffres)…'];prog(phase[2],0.4);
+    if(tok!==ocrTok)return null;   // abandonnée : inutile de lire les cotes
+    phase=[0.4,0.8,'Lecture des cotes (chiffres)…'];bar(phase[2],0.4);
     // cotes : petits chiffres, lus sur une image agrandie
     const S=2.5,c2=document.createElement('canvas');c2.width=Math.round(img.W*S);c2.height=Math.round(img.H*S);
     const g2=c2.getContext('2d');g2.imageSmoothingQuality='high';g2.drawImage(c,0,0,c2.width,c2.height);
@@ -5453,7 +5455,7 @@ async function ocrAuto(){
   ocrLast=null;ocrNote='';ocrPass=0;
   st.note='Lecture des cotes et du texte du plan… (quelques secondes)';render();prog('Lecture du plan…',0.02);await progTick();
   let res=null,img=null;
-  try{img=await wdImage(bg);res=await ocrRead(img);}catch(e){res=null;}
+  try{img=await wdImage(bg);res=await ocrRead(img,tok);}catch(e){res=null;}
   if(tok!==ocrTok||house.levels[house.cur].bg!==bg)return;
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';progEnd();render();return;}   // mise à l'échelle déjà faite à la main

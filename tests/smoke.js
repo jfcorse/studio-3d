@@ -336,7 +336,7 @@ app.whenReady().then(async () => {
       let txt='';
       for(let i=0;i<150;i++){
         await new Promise(r=>setTimeout(r,400));txt=(((document.querySelector('#hOv .hnotice')||{}).textContent||'')+' '+document.querySelector('#hOv .side').textContent);
-        const go=[...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs');
+        const go=[...document.querySelectorAll('#hOv .side button')].find(b=>b.textContent==='Créer les murs'&&!b.disabled);   // grisé tant que la détection tourne
         if(go){const clear=[...document.querySelectorAll('#hOv .side label')].find(l=>/Effacer d/.test(l.textContent));if(clear){const cb=clear.querySelector('input');cb.checked=true;cb.dispatchEvent(new Event('change'));}go.click();await new Promise(r=>setTimeout(r,500));txt=(((document.querySelector('#hOv .hnotice')||{}).textContent||'')+' '+document.querySelector('#hOv .side').textContent);break;}
         if(/créés d/.test(txt)||/n’ont pas pu/.test(txt))break;
       }
