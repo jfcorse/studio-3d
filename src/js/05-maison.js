@@ -795,7 +795,9 @@ async function ocrAuto(){
   if(!live()){if(tok===ocrTok)progEnd();return;}   // abandonnée sans nouvelle lecture : la barre ne doit pas rester affichée
   if(res)ocrLast={src:bg.src,W:img.W,H:img.H,names:res.names,areas:res.areas};
   if(bg.cal){st.note='';progEnd();render();return;}   // mise à l'échelle déjà faite à la main
-  if(PREFS.scale==='ask'){st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
+  // échelle à faire à la main : l'outil revient de lui-même si on était simplement en « Choisir » (plan déplacé pendant la lecture…)
+  const backToCalib=()=>{if(st.tool==='select'&&!st.sel&&!st.drag&&!st.det){st.tool='calib';st.calib=null;}};
+  if(PREFS.scale==='ask'){backToCalib();st.note='Fais la mise à l\u2019échelle (2 points) avec une cote connue, puis lance la détection des murs (réglage Paramètres : échelle demandée).';progEnd();render();return;}
   const sc=res&&res.scale,w=sc?img.W*sc.mpp:0;
   if(sc&&w>=2&&w<=300){
     bg.w=w;bg.cal=1;
@@ -805,7 +807,7 @@ async function ocrAuto(){
   if(res&&res.areas.length&&!house.walls.length&&!house.rooms.length){   // pas de cotes : échelle provisoire, corrigée ensuite d'après les surfaces écrites dans les pièces
     bg.w=Math.max(4,12*Math.min(1,img.W/img.H));bg.cal=1;ocrPass=1;st.tool='select';commit();detAuto();return;
   }
-  st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
+  backToCalib();st.note='Les cotes du plan n\u2019ont pas pu être lues : fais la mise à l\u2019échelle (2 points) avec une cote connue.';progEnd();render();
 }
 // rapport surface imprimée / surface dessinée de chaque pièce qui porte une surface lisible
 function ocrRatios(bg){
@@ -1727,8 +1729,24 @@ function renderSide(){
   }
   sideTabs();
   const TAB=st.tab||'sel';
+  if(!o&&st.tool==='calib'&&TAB==='sel'){   // mise à l'échelle : premier ou deuxième point à cliquer (l'onglet Plan reste accessible : largeur de l'image)
+    if(st.note&&PROGRESS.test(st.note))he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);
+    he('h3',{style:'margin-top:2px'},side,'Mise à l’échelle');
+    he('p',{style:'font-weight:600;margin:6px 0'},side,st.calib&&st.calib.length===1?'Clique le deuxième point de la cote.':'Clique le premier point d’une cote connue (un mur coté, une porte…).');
+    he('p',{class:'hint'},side,'Pour déplacer le plan, fais-le glisser ; pour zoomer, utilise la molette. Ça ne pose pas de point.');
+    const row=he('div',{style:'margin-top:10px;display:flex;gap:6px'},side);
+    if(st.calib&&st.calib.length){const rs=he('button',{class:'hb',type:'button'},row,'Recommencer');rs.addEventListener('click',()=>{st.calib=null;render();});}
+    const no=he('button',{class:'hb',type:'button'},row,'Plus tard');no.addEventListener('click',()=>setTool('select'));
+    return;
+  }
   if(!o||TAB!=='sel'){   // rien de sélectionné, ou onglet Plan / Niveaux demandé
     if(st.note&&PROGRESS.test(st.note))he('p',{class:'hint',style:'color:#1f6b3a;font-weight:600'},side,st.note);   // progression : s'efface seule ; les autres messages sont dans la fenêtre d'information
+    {const b=house.levels[house.cur].bg;   // image pas encore à l'échelle : on peut y revenir à tout moment (après avoir déplacé le plan, changé d'outil…)
+      if(b&&!b.cal&&st.tool!=='calib'&&!(st.note&&PROGRESS.test(st.note))){
+        const box=he('div',{class:'calbox',style:'border:1px solid var(--danger,#b4533c);background:var(--surface-2,#f1f3f4);border-radius:8px;padding:8px 10px;margin:4px 0 10px'},side);
+        he('p',{class:'hint',style:'color:var(--danger,#b4533c);margin:0 0 6px'},box,'L’image de plan n’est pas encore à l’échelle : les murs auraient de fausses dimensions.');
+        const cb=he('button',{class:'hb pri',type:'button'},box,'Mettre à l’échelle (2 points)');cb.addEventListener('click',()=>{st.tab='sel';setTool('calib');});
+      }}
     const summary=house.rooms.length?house.rooms.length+' pièce(s), '+house.walls.length+' mur(s), '+house.ops.length+' ouverture(s).':'Plan vide : commence par « Pièce rectangulaire » ou « Pièce (contour libre) ».';
     if(TAB==='sel'){
       he('h3',{style:'margin-top:2px'},side,'Sélection');
@@ -1998,7 +2016,7 @@ svg.addEventListener('pointerdown',e=>{
   closeCtx();
   if(e.button===2)return;
   const tg=e.target,hfr=tg.closest&&tg.closest('[data-fr]'),hit=tg.closest&&tg.closest('[data-k]'),hdl=tg.closest&&tg.closest('[data-h]'),hrm=tg.closest&&tg.closest('[data-hr]');
-  const startPan=()=>{st.drag={mode:'pan',sx:e.clientX,sy:e.clientY,v:Object.assign({},st.view)};svg.setPointerCapture(e.pointerId);};
+  const startPan=()=>{st.drag={mode:'pan',sx:e.clientX,sy:e.clientY,v:Object.assign({},st.view)};try{svg.setPointerCapture(e.pointerId);}catch(err){}};
   if(e.button===1){startPan();return;}
   const tool=st.tool;
   if(tool==='select'){
@@ -2026,8 +2044,8 @@ svg.addEventListener('pointerdown',e=>{
     st.sel={k:'x',id:q.id};st.tool='select';st.focus=true;commit();return;
   }
   if(tool==='bgmove'){const b=house.levels[house.cur].bg;if(b){const q=pt(e);st.drag={mode:'bg',b,px:q[0],pz:q[1],cx:b.cx,cz:b.cz,moved:false};svg.setPointerCapture(e.pointerId);}return;}
-  if(tool==='measure'){const q=pt(e);st.meas=st.meas&&st.meas.length===1?st.meas.concat([q]):[q];if(st.meas.length===2)render();else renderOver();return;}
-  if(tool==='calib'){const q=pt(e);st.calib=st.calib&&st.calib.length===1?st.calib.concat([q]):[q];if(st.calib.length===2)render();else renderOver();return;}
+  // Mesurer, Mise à l'échelle : un clic pose un point ; glisser déplace le plan sans poser de point (voir endDrag)
+  if(tool==='measure'||tool==='calib'){const q=pt(e);startPan();st.drag.pick=q;return;}
   const p=snapPt(e,st.draft&&st.draft.type==='poly'?st.draft.pts[st.draft.pts.length-1]:null);
   if(tool==='rect'||tool==='zrect'){st.draft={type:'rect',a:p,zone:tool==='zrect'};st.mouse=p;svg.setPointerCapture(e.pointerId);st.drag={mode:'rect'};renderOver();return;}
   if(tool==='room'||tool==='zone'||tool==='wall'){
@@ -2052,7 +2070,8 @@ svg.addEventListener('pointermove',e=>{
   if(!st.view)return;
   const d=st.drag;
   if(d){
-    if(d.mode==='pan'){const k=pxm();st.view.x=d.v.x-(e.clientX-d.sx)*k;st.view.y=d.v.y-(e.clientY-d.sy)*k;applyView();renderMain();renderOver();}
+    if(d.mode==='pan'){if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;   // petit tremblement d'un clic : pas de déplacement
+      d.moved=true;const k=pxm();st.view.x=d.v.x-(e.clientX-d.sx)*k;st.view.y=d.v.y-(e.clientY-d.sy)*k;applyView();renderMain();renderOver();}
     else if(d.mode==='vtx'){const p=snapPt(e,d.from,[d.ox,d.oz]);d.join=st.join;if(Math.abs(p[0]-d.ox)>1e-6||Math.abs(p[1]-d.oz)>1e-6){moveVertex(d.ox,d.oz,p[0],p[1]);d.ox=p[0];d.oz=p[1];d.moved=true;renderMain();renderOver();}}
     else if(d.mode==='op'){
       const[x,z]=pt(e);let w=wallById(d.o.w),t=null;
@@ -2082,8 +2101,14 @@ svg.addEventListener('pointermove',e=>{
   if(st.tool==='measure'||st.tool==='calib')st.mouse=pt(e);   // ces deux outils prennent le point exact, sans aimantation
   if(st.tool!=='select')renderOver();
 });
-const endDrag=()=>{
+// point de Mesurer ou de la mise à l'échelle (deux points ; un troisième clic recommence)
+function pickPoint(q){
+  const k=st.tool==='calib'?'calib':st.tool==='measure'?'meas':null;if(!k)return;
+  st[k]=st[k]&&st[k].length===1?st[k].concat([q]):[q];if(st[k].length===2)render();else{renderOver();renderSide();}
+}
+const endDrag=e=>{
   const d=st.drag;if(!d)return;st.drag=null;
+  if(d.mode==='pan'&&d.pick){if(!d.moved&&e&&e.type==='pointerup')pickPoint(d.pick);return;}   // clic sans glisser : le point est posé
   if(d.mode==='rect'&&st.draft&&st.draft.type==='rect'){
     const a=st.draft.a,m=st.mouse||a;st.draft0zone=st.draft.zone;st.draft=null;
     if(Math.abs(m[0]-a[0])>=0.3&&Math.abs(m[1]-a[1])>=0.3){

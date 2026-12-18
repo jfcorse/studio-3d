@@ -103,7 +103,7 @@ app.whenReady().then(async () => {
       const im=document.querySelector('#hOv svg.plan image'),svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
       const ev=(t,x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(ctm);svg.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:q.x,clientY:q.y,button:0,pointerId:1}));};
       const w0=+im.getAttribute('width'),tr=im.getAttribute('transform').match(/translate\\(([-\\d.e]+) ([-\\d.e]+)\\)/),cx=+tr[1],cz=+tr[2];
-      ev('pointerdown',cx-1,cz);ev('pointerdown',cx+1,cz);   // deux points distants de 2 m sur le plan
+      ev('pointerdown',cx-1,cz);ev('pointerup',cx-1,cz);ev('pointerdown',cx+1,cz);ev('pointerup',cx+1,cz);   // deux points distants de 2 m sur le plan
       const di=document.querySelector('#hOv .side input[type=number]');di.value='400';di.dispatchEvent(new Event('change'));
       const w1=+document.querySelector('#hOv svg.plan image').getAttribute('width');
       return{shown:!!im,ratio:Math.round(w1/w0*100)/100,saved:/"bg":\\{"src":"data:image\\/jpeg/.test(JSON.stringify(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>/^studio3d-/.test(k)&&localStorage.getItem(k).indexOf('"bg"')>=0)||'studio3d')||'null')||{}))};
@@ -111,15 +111,52 @@ app.whenReady().then(async () => {
     check('une image de plan importée s’affiche dans le plan 2D', bg.shown === true, JSON.stringify(bg));
     check('la mise à l’échelle (2 m mesurés = 4 m réels) double la taille de l’image', bg.ratio === 2, JSON.stringify(bg));
     check('l’image de plan est enregistrée avec le plan', bg.saved === true, JSON.stringify(bg));
-    // outil Mesurer : deux points à 3 m l'un de l'autre
+    // outil Mesurer : deux points à 3 m l'un de l'autre ; glisser entre les deux déplace le plan sans poser de point
     const ms = await run(`(()=>{
-      const svg=document.querySelector('#hOv svg.plan'),ctm=svg.getScreenCTM();
-      const ev=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;const q=p.matrixTransform(ctm);svg.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:q.x,clientY:q.y,button:0,pointerId:1}));};
+      const svg=document.querySelector('#hOv svg.plan');
+      const at=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(svg.getScreenCTM());};
+      const fire=(t,q)=>svg.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:q.x,clientY:q.y,button:0,buttons:t==='pointerup'?0:1,pointerId:1}));
+      const ev=(x,y)=>{const q=at(x,y);fire('pointerdown',q);fire('pointerup',q);};
       __ui.tool('measure');
-      ev(0,0);ev(3,0);
-      return document.querySelector('#hOv .side').textContent;
+      ev(0,0);
+      const q=at(1,1),vb0=svg.getAttribute('viewBox');fire('pointerdown',q);fire('pointermove',{x:q.x+60,y:q.y+30});fire('pointerup',{x:q.x+60,y:q.y+30});
+      const panned=svg.getAttribute('viewBox')!==vb0,still=document.querySelector('#hOv .side').textContent;
+      ev(3,0);
+      return{panned,still,txt:document.querySelector('#hOv .side').textContent};
     })()`);
-    check('l’outil Mesurer affiche la distance entre deux points', /3 m/.test(ms) && /300 cm/.test(ms), ms);
+    check('l’outil Mesurer affiche la distance entre deux points', /3 m/.test(ms.txt) && /300 cm/.test(ms.txt), JSON.stringify(ms));
+    check('Mesurer : glisser déplace le plan sans poser de point', ms.panned && /deuxième point/.test(ms.still), JSON.stringify(ms));
+    // plan sans cotes lisibles : on déplace l'image pendant la lecture, puis on revient à la mise à l'échelle par le bouton du panneau
+    const cal2 = await run(`(async()=>{
+      const wait=ms=>new Promise(r=>setTimeout(r,ms)),svg=document.querySelector('#hOv svg.plan'),side=()=>document.querySelector('#hOv .side');
+      const at=(x,y)=>{const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(svg.getScreenCTM());};
+      const fire=(t,q)=>svg.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:q.x,clientY:q.y,button:0,buttons:t==='pointerup'?0:1,pointerId:1}));
+      const click=(x,y)=>{const q=at(x,y);fire('pointerdown',q);fire('pointerup',q);};
+      const drag=(x,y,dx,dy)=>{const q=at(x,y),e={x:q.x+dx,y:q.y+dy};fire('pointerdown',q);fire('pointermove',e);fire('pointerup',e);};
+      const img=()=>{const im=document.querySelector('#hOv svg.plan image'),tr=im.getAttribute('transform').match(/translate\\(([-\\d.e]+) ([-\\d.e]+)\\)/);return{w:+im.getAttribute('width'),cx:+tr[1],cz:+tr[2]};};
+      const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,800,600);g.fillStyle='#000';
+      g.fillRect(100,100,600,20);g.fillRect(100,480,600,20);g.fillRect(100,100,20,400);g.fillRect(680,100,20,400);
+      const blob=await new Promise(r=>c.toBlob(r,'image/png')),dt=new DataTransfer();dt.items.add(new File([blob],'sans-cotes.png',{type:'image/png'}));
+      const inp=document.getElementById('bgFile');inp.files=dt.files;inp.dispatchEvent(new Event('change'));
+      await wait(600);
+      const first=/premier point/.test(side().textContent);   // l'outil de mise à l'échelle est prêt, avec ses consignes
+      __ui.tool('bgmove');const i0=img();drag(i0.cx,i0.cz,50,20);await wait(100);
+      for(let k=0;k<120&&document.querySelector('.progbar');k++)await wait(500);   // fin de la lecture des cotes (sans résultat)
+      const n=document.querySelector('#hOv .hnotice [data-a=close]');if(n)n.click();await wait(100);
+      const btn=[...side().querySelectorAll('button')].find(b=>/Mettre à l.échelle/.test(b.textContent));
+      if(!btn)return{first,err:'pas de bouton Mettre à l’échelle',side:side().textContent.slice(0,200)};
+      btn.click();await wait(100);
+      const i=img();drag(i.cx,i.cz,-40,10);   // déplacer le plan : aucun point posé
+      const afterPan=side().textContent;
+      const j=img();click(j.cx-1,j.cz);click(j.cx+1,j.cz);await wait(100);
+      const di=side().querySelector('input[type=number]');if(!di)return{first,afterPan,err:'pas de champ de distance',side:side().textContent.slice(0,200)};
+      di.value='400';di.dispatchEvent(new Event('change'));await wait(200);
+      const ratio=Math.round(img().w/j.w*100)/100;
+      const no=[...side().querySelectorAll('button')].find(b=>b.textContent==='Annuler');if(no)no.click();   // détection lancée après la mise à l'échelle : pas utile ici
+      return{first,moved:Math.abs(j.cx-i0.cx)>0.01,afterPan:/premier point/.test(afterPan),ratio};
+    })()`).catch(e => ({ err: String(e) }));
+    check('mise à l’échelle : l’outil s’ouvre avec ses consignes après l’import', cal2.first === true, JSON.stringify(cal2));
+    check('mise à l’échelle : après avoir déplacé l’image, un bouton y ramène ; glisser ne pose pas de point ; l’échelle s’applique', cal2.moved && cal2.afterPan && cal2.ratio === 2, JSON.stringify(cal2));
     // import d'un PDF (une page) : dessiné en image et placé comme une image
     const pdf = await run(`(async()=>{
       const txt='%PDF-1.4\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R>>endobj\\n4 0 obj<</Length 22>>stream\\n10 10 380 180 re S\\nendstream endobj\\ntrailer<</Root 1 0 R>>\\n%%EOF';
