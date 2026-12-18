@@ -451,12 +451,13 @@ app.whenReady().then(async () => {
     check('Réglages : thème sombre, anglais puis retour au français, réinitialisation', pf2.dark === 'dark' && /Settings/.test(pf2.en) && /Save as/.test(pf2.en) && pf2.enAria === 'Undo (Ctrl+Z)' && /Paramètres/.test(pf2.fr) && pf2.frAria === 'Annuler (Ctrl+Z)' && pf2.after === null && /"wallT":10/.test(pf2.p), JSON.stringify(pf2));
     check('Paramètres : choisir OneDrive comme dossier des plans', pc.opts && pc.opts.includes('OneDrive') && pc.opts.includes('GitHub (dépôt privé)') && pc.set && /OneDrive/.test(pc.set[1].dir) && pc.closed, JSON.stringify(pc));
 
-    // Fichier > Fermer le plan : retour à l'agencement d'origine, sans nom
+    // Fichier > Fermer le plan : plan vide, sans nom (pas de retour au studio d'origine)
     check('avant la fermeture, le plan de test est ouvert (plan vierge nommé)', await run("document.body.classList.contains('custom')"));
     await run("studioApp.__trigger('closePlan')");
     await sleep(800);
     const docs = (await run('studioApp.__calls()')).filter(c => c[0] === 'setDocument');
-    check('Fichier > Fermer le plan : le plan vierge est fermé', await run("!document.body.classList.contains('custom')"));
+    const closed = await run("(()=>{const s=JSON.parse(localStorage.getItem('studio3d-layout-v4')||'{}');return{custom:document.body.classList.contains('custom'),on:!!(s.house&&s.house.on),walls:s.house&&s.house.levels?s.house.levels.reduce((n,L)=>n+(L.walls||[]).length,0):-1,editor:!!(window.heIsOpen&&heIsOpen())};})()");
+    check('Fichier > Fermer le plan : un plan vide s’affiche (pas le studio d’origine), sans ouvrir le plan 2D', closed.custom && closed.on && closed.walls === 0 && !closed.editor, JSON.stringify(closed));
     check('Fichier > Fermer le plan : le document n’a plus de nom ni de modifications', docs.length && docs[docs.length - 1][1].name === '' && docs[docs.length - 1][1].dirty === false, JSON.stringify(docs.slice(-1)));
 
     // le titre de la fenêtre est tenu à jour (setDocument)

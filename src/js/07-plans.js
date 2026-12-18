@@ -577,13 +577,14 @@ if(desktop){
   // le plan peut être nommé dès sa création : « Enregistrer » (Ctrl+S) l'enregistre alors sous ce nom
   function startPlan(name){setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
   function newPlan(name){applyPlan(DEFAULT_STATE);startPlan(name);showMsg('Nouveau plan'+(name?' « '+name+' »':'')+' (agencement d\u2019origine).');}
-  // Fermer le plan : retour à l'agencement d'origine, sans nom (la confirmation « modifications non enregistrées » est posée par le menu)
+  const blankState=()=>Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}});
+  // Fermer le plan : plan vide, sans nom (pas de retour au studio d'origine ; la confirmation « modifications non enregistrées » est posée par le menu)
   function closePlan(){
     if(window.heIsOpen&&heIsOpen())heClose();
-    applyPlan(DEFAULT_STATE);startPlan('');showMsg('Plan fermé.');
+    applyPlan(blankState());startPlan('');showMsg('Plan fermé. Fichier › Nouveau plan ou Ouvrir pour continuer.');
   }
   function newBlank(name){
-    applyPlan(Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}}));
+    applyPlan(blankState());
     startPlan(name);showMsg('Plan vierge'+(name?' « '+name+' »':'')+' : dessine tes pièces.');
     if(window.heOpen)heOpen();
   }

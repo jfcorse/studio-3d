@@ -14,6 +14,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:26,date:'18 décembre 2026',t:'Fermer le plan : plus de retour au studio',l:[
+    'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine.',
+    'Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',
     'La fenêtre Paramètres a une navigation par catégories à gauche (Affichage, Plan 2D, Détection, Enregistrement, Vue 3D, Mises à jour).',

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : fa5f12a0cc758bbe47af9483018ca122fd96cf8b -->
+<!-- GÉNÉRÉ par build/build-html.js à partir de src/ : ne pas modifier ce fichier, modifier src/. empreinte : 4e799e706bf326b3b123199b818ba01a9d40ba8f -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -8802,13 +8802,14 @@ if(desktop){
   // le plan peut être nommé dès sa création : « Enregistrer » (Ctrl+S) l'enregistre alors sous ce nom
   function startPlan(name){setCurPlan(name||'');curPath=null;curName=name||'';dirty=false;markClean();syncTitle();}
   function newPlan(name){applyPlan(DEFAULT_STATE);startPlan(name);showMsg('Nouveau plan'+(name?' « '+name+' »':'')+' (agencement d\u2019origine).');}
-  // Fermer le plan : retour à l'agencement d'origine, sans nom (la confirmation « modifications non enregistrées » est posée par le menu)
+  const blankState=()=>Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}});
+  // Fermer le plan : plan vide, sans nom (pas de retour au studio d'origine ; la confirmation « modifications non enregistrées » est posée par le menu)
   function closePlan(){
     if(window.heIsOpen&&heIsOpen())heClose();
-    applyPlan(DEFAULT_STATE);startPlan('');showMsg('Plan fermé.');
+    applyPlan(blankState());startPlan('');showMsg('Plan fermé. Fichier › Nouveau plan ou Ouvrir pour continuer.');
   }
   function newBlank(name){
-    applyPlan(Object.assign({},DEFAULT_STATE,{house:{on:true,walls:[],ops:[],rooms:[],seq:1,ceil:2.5}}));
+    applyPlan(blankState());
     startPlan(name);showMsg('Plan vierge'+(name?' « '+name+' »':'')+' : dessine tes pièces.');
     if(window.heOpen)heOpen();
   }
@@ -8986,6 +8987,9 @@ if(!window.studioApp)window.addEventListener('keydown',e=>{if((e.ctrlKey||e.meta
 /* ---------- Nouveautés : fenêtre affichée au premier lancement après une mise à jour (et dans Aide > Nouveautés) ----------
    À chaque livraison : ajouter une entrée EN TÊTE de NEWS, avec un id plus grand que le précédent. */
 const NEWS=[
+  {id:26,date:'18 décembre 2026',t:'Fermer le plan : plus de retour au studio',l:[
+    'Fichier › Fermer le plan (Ctrl+W) laisse maintenant un plan vide, sans nom, au lieu de réafficher le studio d’origine.',
+    'Le modèle Studio Monaccia reste disponible dans Fichier › Nouveau plan.']},
   {id:25,date:'15 décembre 2026',t:'Barre de progression et choix de la pièce',l:[
     'Une barre de progression s’affiche pendant la lecture du PDF ou de l’image, la lecture des cotes et du texte, puis la détection des murs, portes et fenêtres.',
     'La fenêtre Paramètres a une navigation par catégories à gauche (Affichage, Plan 2D, Détection, Enregistrement, Vue 3D, Mises à jour).',
